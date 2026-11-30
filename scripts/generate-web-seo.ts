@@ -38,6 +38,7 @@ type RouteSpec = {
   params?: Record<string, string>;
   heading?: string;
   details?: string[];
+  foodMenu?: FoodCourtVendor['menu'];
   links?: { href: string; label: string }[];
 };
 
@@ -223,7 +224,8 @@ function makeRouteSpecs(data: AppData): RouteSpec[] {
     { path: '/favorites', routeName: 'FavoritesTab' },
     { path: '/chat', routeName: 'ChatTab' },
     { path: '/quiz', routeName: 'UletayQuiz', heading: 'Знаток Улетай' },
-    { path: '/wishes', routeName: 'ArtistWishes', heading: 'Кого ждём?', details: [
+    { path: '/packing', routeName: 'PackingList', heading: 'Собраться' },
+    { path: '/wishes', routeName: 'ArtistWishes', heading: 'Кого ждёте?', details: [
       'Пожелания гостей фестиваля и голосование за артистов. Наличие артиста в этом разделе не означает участие в объявленном лайн-апе.',
     ], links: uniqueArtists.map((artist) => ({href: `/headliners/${encodeSeoRouteId(artist.id)}`, label: artist.name})) },
     { path: '/foodcourt', routeName: 'FoodCourtMain' },
@@ -263,7 +265,8 @@ function makeRouteSpecs(data: AppData): RouteSpec[] {
     routeName: 'FoodCourtDetail',
     params: { vendorId: vendor.id },
     heading: vendor.name,
-    details: [vendor.description, vendor.hours, vendor.priceRange || vendor.priceFrom].filter(Boolean),
+    details: [vendor.description].filter(Boolean),
+    foodMenu: vendor.menu,
   }));
 
   const headlinerRoutes: RouteSpec[] = data.headliners.map((record) => {const headliner=resolveArtistProfile(data.headliners,record.id)!;return ({
@@ -281,7 +284,7 @@ function makeRouteSpecs(data: AppData): RouteSpec[] {
       ...data.schedule.filter((item) => item.headlinerId === headliner.id && isDateWithinFestival(item.date, data.festival)).slice(0, 3)
         .map((item) => `Выступление ${item.date}: ${item.startTime}–${item.endTime}, ${stageName(data.stages, item.stageId)}.`),
     ].filter(Boolean),
-    links: headliner.years.length ? headliner.years.map((year) => ({ href: `/headliners/${year}`, label: `Артисты УЛЕТАЙ ${year}` })) : [{href:'/wishes',label:'Кого ждём на фестивале'}],
+    links: headliner.years.length ? headliner.years.map((year) => ({ href: `/headliners/${year}`, label: `Артисты УЛЕТАЙ ${year}` })) : [{href:'/wishes',label:'Кого ждёте на фестивале'}],
   });});
 
   const headlinerYears = getSelectableHeadlinerYears(data.headliners, data.festival.year);
@@ -389,7 +392,7 @@ const primaryNavigation = (festivalYear: number) => [
   { href: '/map', label: 'Карта' },
   { href: '/autographs', label: 'Автографы' },
   { href: '/foodcourt', label: 'Фудкорт' },
-  { href: '/wishes', label: 'Кого ждём?' },
+  { href: '/wishes', label: 'Кого ждёте?' },
   { href: '/rules', label: 'Правила и быт' },
   { href: '/help', label: 'Помощь' },
 ];
@@ -422,12 +425,14 @@ function fallbackMarkup(route: GeneratedRoute, festivalYear: number): string {
         )
         .join('')}</ul></section>`
     : '';
+  const menuMarkup = (route.foodMenu ?? []).map((section) => `<section><h2>${htmlEscape(plainText(section.title))}</h2><ul>${section.items.map((item) => `<li>${[item.name, item.description, item.portion, item.price].filter(Boolean).map((value) => htmlEscape(plainText(value!))).join(' · ')}</li>`).join('')}</ul></section>`).join('');
 
   return `<section id="seo-fallback" aria-label="Содержание страницы">
       <article>
         <h1>${htmlEscape(heading)}</h1>
         <p>${htmlEscape(route.meta.description)}</p>
         ${detailMarkup}
+        ${menuMarkup}
         ${linksMarkup}
         <nav aria-label="Основные разделы">${nav}</nav>
       </article>

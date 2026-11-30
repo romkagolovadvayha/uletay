@@ -41,8 +41,8 @@ export function UletayQuizScreen({ navigation }: NativeStackScreenProps<MoreStac
   const usableHeight = height - menuSpace - insets.top - insets.bottom;
   const small = usableHeight < 700;
   const tiny = usableHeight < 640;
-  const split = width >= 900 || (width > height * 1.25 && height < 600);
-  const compactLandscape = split && usableHeight < 400;
+  const split = Platform.OS !== 'web' && (width >= 900 || (width > height * 1.25 && height < 600));
+  const compactLandscape = (split || isTablet) && usableHeight <= 400;
   const backgroundId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const focused = useIsFocused();
   const reduced = useReducedMotion();
@@ -135,7 +135,7 @@ export function UletayQuizScreen({ navigation }: NativeStackScreenProps<MoreStac
       <Path d="M0 330L500 100 1000 330M0 680L500 900 1000 680" stroke={c.gold} strokeOpacity=".035" strokeWidth="1" fill="none" />
       {Array.from({ length: 24 }, (_, i) => <Circle key={i} cx={((i * 173) % 970) + 15} cy={((i * 293) % 970) + 15} r={i % 3 ? 1 : 1.8} fill={c.gold} opacity={i % 2 ? 0.14 : 0.07} />)}
     </Svg>
-    <View style={[s.shell, small && s.shellSmall, { paddingTop: Math.max(insets.top, small ? 4 : 8), paddingBottom: menuSpace + Math.max(insets.bottom, small ? 6 : 12) }]}>
+    <View style={[s.shell, Platform.OS === 'web' && s.shellColumn, small && s.shellSmall, { paddingTop: Math.max(insets.top, small ? 4 : 8), paddingBottom: menuSpace + Math.max(insets.bottom, small ? 6 : 12) }]}>
       <View style={[s.header, small && s.headerSmall]}>
         <MotionPressable accessibilityRole="button" accessibilityLabel="Закрыть игру" onPress={leave} style={s.close}><Icon name="close-outline" size={23} color={c.muted} /></MotionPressable>
         {game ? <Text style={s.brand}>Знаток Улетай</Text> : <View style={s.headerSpacer} />}
@@ -171,6 +171,7 @@ export function UletayQuizScreen({ navigation }: NativeStackScreenProps<MoreStac
               const tone: QuizFrameTone = right ? 'correct' : wrong ? 'wrong' : gold ? 'gold' : 'idle';
               return <MotionPressable key={i} testID={`quiz-answer-${i}`} accessibilityRole="button" accessibilityLabel={`${letters[i]}: ${hidden ? 'Вариант исключён' : question.answers[original]}`} accessibilityState={{ disabled: game.status !== 'playing' || hidden }} disabled={game.status !== 'playing' || hidden} onPress={() => answer(i)} style={[s.answer, s.answerGrid, { height: answerHeight, opacity: hidden ? 0.3 : 1 }]}>
                 <QuizFrameArt tone={tone} />
+                {Platform.OS === 'web' && game.status === 'playing' && !hidden && <View testID="quiz-hover-frame" aria-hidden pointerEvents="none" style={s.answerHover}><QuizFrameArt tone="hover" /></View>}
                 <View style={s.answerInner}><Text style={[s.answerLetter, gold && s.answerOnGold]}>{letters[i]}</Text><Text style={[s.answerText, width < 360 && s.answerTextSmall, gold && s.answerOnGold]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{hidden ? '—' : question.answers[original]}</Text></View>
               </MotionPressable>;
             })}</View>

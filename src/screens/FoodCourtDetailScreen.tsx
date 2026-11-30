@@ -1,272 +1,47 @@
-import { BackButton } from '../components/BackButton';
-import { ios, webStyle, webLabel } from '../theme/ios';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { FoodCourtCard } from '../components/FoodCourtCard';
-import { FavoriteBurst } from '../components/FavoriteBurst';
-import { MotionPressable } from '../components/MotionPressable';
-import { ScreenTitle } from '../components/ScreenTitle';
+import React from 'react';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppData } from '../context/DataContext';
 import { useFavorites } from '../hooks/useFavorites';
-import { MoreStackParamList, RootTabParamList } from '../navigation/types';
-import { colors } from '../theme/colors';
-import { spacing } from '../theme/spacing';
-import { typography } from '../theme/typography';
+import { FavoriteBurst } from '../components/FavoriteBurst';
+import { FoodCourtReviews } from '../components/FoodCourtReviews';
+import { NativeIconButton, NativeEmpty } from '../components/festival-native/native-controls';
+import { festivalNative as f } from '../theme/native-festival';
+import { appFont } from '../theme/typography';
+import { getRemoteImageSource } from '../utils/imageSource';
+import { splitFoodCourtMenuTitle } from '../utils/foodCourtHelpers';
+import type { MoreStackParamList } from '../navigation/types';
 
-type Props = NativeStackScreenProps<MoreStackParamList, 'FoodCourtDetail'>;
-
-export function FoodCourtDetailScreen({ navigation, route }: Props) {
-  const { data } = useAppData();
-  const { isFoodFavorite, toggleFoodFavorite } = useFavorites();
-
-  const vendor = useMemo(
-    () => data.foodcourt.find((item) => item.id === route.params.vendorId),
-    [data.foodcourt, route.params.vendorId],
-  );
-  const mapPoi = useMemo(
-    () =>
-      data.mapPois?.features.find(
-        (poi) => poi.properties.link?.type === 'foodcourt' && poi.properties.link.id === route.params.vendorId,
-      ) ?? data.mapPois?.features.find((poi) => poi.properties.category === 'foodcourt'),
-    [data.mapPois, route.params.vendorId],
-  );
-
-  if (!vendor) {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <ScreenTitle style={styles.empty}>Точка не найдена</ScreenTitle>
-      </SafeAreaView>
-    );
-  }
-
-  const isFavorite = isFoodFavorite(vendor.id);
-
-  return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.topBar}>
-        <BackButton
-          accessibilityHint="Вернуться к списку фудкорта"
-          onPress={() => navigation.goBack()}
-          hitSlop={12}
-          style={styles.iconButton}
-        >
-          <Ionicons name="chevron-back" size={24} color={colors.text} />
-        </BackButton>
-        <FavoriteBurst isFavorite={isFavorite} onToggleFavorite={() => toggleFoodFavorite(vendor.id)} label={vendor.name} />
+export function FoodCourtDetailScreen({ navigation, route }: NativeStackScreenProps<MoreStackParamList, 'FoodCourtDetail'>) {
+  const { data } = useAppData(), favorites = useFavorites(), insets = useSafeAreaInsets(), { width } = useWindowDimensions();
+  const vendor = data.foodcourt.find(item => item.id === route.params.vendorId);
+  const back = () => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('FoodCourtMain');
+  if (!vendor) return <View style={[f.screen, { paddingTop: insets.top }]}><NativeIconButton name="arrow-back" label="Назад к фудкорту" onPress={back} /><NativeEmpty title="Заведение не найдено" /></View>;
+  return <View style={f.screen}><ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: f.content.paddingBottom + insets.bottom }}>
+    <View style={vendor.imageUrl ? { minHeight: Math.min(560, width * 1.16), backgroundColor: vendor.imageTint } : undefined}>
+      {vendor.imageUrl ? <><Image source={getRemoteImageSource(vendor.imageUrl)} contentFit="cover" style={StyleSheet.absoluteFill} accessible={false} /><LinearGradient colors={['rgba(10,4,9,.2)', 'rgba(10,4,9,.05)', '#260b1d']} locations={[0, .32, 1]} style={StyleSheet.absoluteFill} /></> : null}
+      <View style={[styles.toolbar, { paddingTop: insets.top + 10 }]}><NativeIconButton name="arrow-back" label="Назад к фудкорту" onPress={back} /><View style={styles.favorite}><FavoriteBurst label={vendor.name} isFavorite={favorites.isFoodFavorite(vendor.id)} onToggleFavorite={() => favorites.toggleFoodFavorite(vendor.id)} /></View></View>
+      <View style={[styles.copy, !vendor.imageUrl && { paddingTop: 36 }]}><Text accessibilityRole="header" style={[f.display, { fontSize: Math.min(50, width * .115), lineHeight: Math.min(54, width * .125), textAlign: 'center' }]}>{vendor.name}</Text><Text style={[f.muted, { textAlign: 'center', marginTop: 10, fontSize: 14, lineHeight: 21 }]}>{vendor.description}</Text></View>
+    </View>
+    <View style={[f.content, { paddingBottom: 0, maxWidth: 900, width: '100%', alignSelf: 'center' }]}>
+      <FoodCourtReviews key={vendor.id} vendorId={vendor.id} name={vendor.name} />
+      <View style={{ gap: 22, paddingTop: 8 }}>
+        {vendor.menu?.length ? vendor.menu.map((section, index) => {
+          const heading = splitFoodCourtMenuTitle(section.title);
+          return <View key={index} style={{ gap: 10 }}>
+          <View style={{ gap: 4 }}><Text accessibilityRole="header" style={[f.sectionTitle, { fontSize: 23, lineHeight: 27 }]}>{heading.title}</Text>{heading.subtitle ? <Text style={f.muted}>{heading.subtitle}</Text> : null}</View>
+          {section.items.map((item, itemIndex) => <View key={itemIndex} style={styles.menuRow}><View style={{ flex: 1, minWidth: 0, gap: 3 }}><Text style={[f.body, appFont('semiBold')]}>{item.name}</Text>{item.description ? <Text style={f.muted}>{item.description}</Text> : null}{item.portion ? <Text style={f.muted}>{item.portion}</Text> : null}</View>{item.price ? <Text style={[f.body, appFont('semiBold'), { flexShrink: 0, maxWidth: '35%' }]}>{item.price}</Text> : null}</View>)}
+        </View>; }) : <Text style={f.muted}>Меню скоро появится.</Text>}
       </View>
-
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <FoodCourtCard vendor={vendor} large />
-
-        <ScreenTitle style={styles.name}>{webLabel(vendor.name)}</ScreenTitle>
-        <Text style={styles.description}>{vendor.description}</Text>
-        <Text style={styles.price}>{vendor.priceFrom.replace('от ', '')}</Text>
-
-        <View style={styles.locationRow}>
-          <Ionicons name="location" size={16} color={colors.text} />
-          <Text style={styles.locationText}>{vendor.location}</Text>
-        </View>
-        {mapPoi ? (
-          <MotionPressable
-            accessibilityRole="button"
-            onPress={() => {
-              const tabs = navigation.getParent() as BottomTabNavigationProp<RootTabParamList> | undefined;
-              tabs?.navigate('MapTab', { poiId: mapPoi.properties.id });
-            }}
-            style={styles.mapButton}
-          >
-            <Ionicons name="map" size={19} color={colors.primaryText} />
-            <Text style={styles.mapButtonText}>Показать на карте</Text>
-          </MotionPressable>
-        ) : null}
-
-        {vendor.legalName ? (
-          <Text style={styles.metaLine}>{vendor.legalName}</Text>
-        ) : null}
-        {vendor.contacts ? (
-          <Text style={styles.metaLine}>{vendor.contacts}</Text>
-        ) : null}
-        {vendor.notes ? (
-          <Text style={styles.notes}>{vendor.notes}</Text>
-        ) : null}
-
-        {vendor.menu?.map((section) => (
-          <View key={section.title} style={styles.menuSection}>
-            <Text style={styles.menuTitle}>{section.title}</Text>
-            {section.items.map((item) => (
-              <View key={`${section.title}-${item.name}`} style={styles.menuRow}>
-                <View style={styles.menuItemText}>
-                  <Text style={styles.menuItemName}>{item.name}</Text>
-                  {item.portion ? (
-                    <Text style={styles.menuItemPortion}>{item.portion}</Text>
-                  ) : null}
-                  {item.description ? (
-                    <Text style={styles.menuItemDesc}>{item.description}</Text>
-                  ) : null}
-                </View>
-                <Text style={styles.menuItemPrice}>{item.price}</Text>
-              </View>
-            ))}
-          </View>
-        ))}
-
-      </ScrollView>
-    </SafeAreaView>
-  );
+    </View>
+  </ScrollView></View>;
 }
-
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.pageBackground,
-  },
-  topBar: {
-    ...webStyle({ paddingTop: spacing.headerTop, width: '100%', maxWidth: 820, alignSelf: 'center' }),
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.screen,
-    paddingBottom: spacing.xs,
-  },
-  iconButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...ios.iconButton,
-  },
-  content: {
-    ...webStyle({ width: '100%', maxWidth: 820, alignSelf: 'center' }),
-    paddingHorizontal: spacing.screen,
-    paddingBottom: spacing.xxl,
-  },
-  name: {
-    ...typography.screenTitle,
-    color: colors.text,
-    fontSize: 22,
-    marginBottom: spacing.sm,
-    ...ios.title,
-  },
-  description: {
-    ...typography.body,
-    color: colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: spacing.md,
-    ...webStyle({ fontSize: 17, lineHeight: 24 }),
-  },
-  price: {
-    ...typography.heroArtist,
-    color: colors.primary,
-    fontSize: 28,
-    marginBottom: spacing.lg,
-  },
-  locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  locationText: {
-    ...typography.body,
-    color: colors.text,
-    fontSize: 14,
-    ...ios.secondary,
-  },
-  mapButton: {
-    minHeight: 48,
-    marginTop: spacing.md,
-    borderRadius: 24,
-    backgroundColor: colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    ...ios.button,
-  },
-  mapButtonText: {
-    ...typography.button,
-    color: colors.primaryText,
-  },
-  metaLine: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    fontSize: 13,
-    marginTop: spacing.sm,
-  },
-  notes: {
-    ...typography.body,
-    color: colors.textSecondary,
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-    ...ios.secondary,
-  },
-  menuSection: {
-    marginTop: spacing.lg,
-    gap: spacing.sm,
-  },
-  menuTitle: {
-    ...typography.artistName,
-    color: colors.primary,
-    fontSize: 15,
-    marginBottom: spacing.xs,
-    ...webStyle({ fontSize: 20, lineHeight: 26 }),
-  },
-  menuRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    paddingVertical: spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    ...webStyle({ paddingVertical: 12 }),
-  },
-  menuItemText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  menuItemName: {
-    ...typography.body,
-    color: colors.text,
-    fontSize: 14,
-    ...ios.secondary,
-  },
-  menuItemPortion: {
-    ...typography.caption,
-    color: colors.textMuted,
-    fontSize: 12,
-    textTransform: 'none',
-    letterSpacing: 0,
-    marginTop: 2,
-    ...ios.caption,
-  },
-  menuItemDesc: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    fontSize: 12,
-    textTransform: 'none',
-    letterSpacing: 0,
-    marginTop: 2,
-    lineHeight: 16,
-    ...ios.caption,
-  },
-  menuItemPrice: {
-    ...typography.body,
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '600',
-    ...ios.secondary,
-  },
-  empty: {
-    ...typography.body,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginTop: spacing.xxxl,
-  },
+  toolbar: { paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  favorite: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(10,5,9,.3)', alignItems: 'center', justifyContent: 'center' },
+  copy: { flex: 1, justifyContent: 'flex-end', padding: 24, paddingTop: 160, paddingBottom: 10, alignItems: 'center' },
+  menuRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,.12)' },
 });

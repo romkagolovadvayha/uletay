@@ -73,6 +73,7 @@ export type NavState = {
 };
 
 const STATIC_SEO: Record<string, Omit<SeoMeta, 'path' | 'siteName'> & { path: string }> = {
+  PackingList: { title: 'Собраться на Улетай — мой список', description: 'Личный список вещей на Улетай: отметки, свои пункты и возможность поделиться.', path: '/packing', noIndex: true },
   UletayQuiz: {
     title: 'Знаток Улетай — фестивальная игра',
     description: 'Проверь свои знания о группах и истории Улетай: 12 вопросов, три подсказки и рисованные персонажи.',
@@ -91,7 +92,7 @@ const STATIC_SEO: Record<string, Omit<SeoMeta, 'path' | 'siteName'> & { path: st
     noIndex: true,
   },
   ArtistWishes: {
-    title: `Кого ждём на УЛЕТАЙ — голосование за артистов`,
+    title: `Кого ждёте на УЛЕТАЙ — голосование за артистов`,
     description: 'Кого хотят видеть гости фестиваля УЛЕТАЙ: голосуйте за любимых артистов, смотрите ожидания и открывайте их карточки.',
     path: '/wishes',
   },
@@ -222,6 +223,8 @@ function buildPath(chain: RouteNode[]): string {
       return '/wishes';
     case 'UletayQuiz':
       return '/quiz';
+    case 'PackingList':
+      return '/packing';
     case 'PlaylistTab':
       return '/playlist';
     case 'MoreHome':

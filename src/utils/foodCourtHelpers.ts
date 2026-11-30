@@ -15,3 +15,10 @@ export function getFoodCourtCategoryLabel(category: FoodCourtCategory): string {
 export function getFoodCourtPriceLabel(vendor: { priceRange?: string; priceFrom: string }): string {
   return vendor.priceRange ?? vendor.priceFrom;
 }
+
+export function splitFoodCourtMenuTitle(value: string): { title: string; subtitle?: string } {
+  const match = value.match(/^(.+?)\s*\(([^()]+)\)\s*$/u);
+  if (!match) return { title: value };
+  const subtitle = match[2].trim();
+  return { title: match[1].trim(), subtitle: subtitle.charAt(0).toLocaleUpperCase('ru-RU') + subtitle.slice(1) };
+}

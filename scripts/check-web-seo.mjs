@@ -73,6 +73,8 @@ if (!existsSync(sitemapPath)) {
     'https://uletayapp.ru/settings',
     'https://uletayapp.ru/schedule/full',
     'https://uletayapp.ru/chat',
+    'https://uletayapp.ru/quiz',
+    'https://uletayapp.ru/packing',
   ]) {
     if (urls.includes(privateUrl)) {
       fail(`noindex URL is present in sitemap: ${privateUrl}`);
@@ -198,7 +200,7 @@ if (!existsSync(sitemapPath)) {
 
   console.log(`check-web-seo: checked ${urls.length} sitemap URLs`);
 
-  for (const pathname of ['/favorites', '/settings', '/schedule/full', '/chat']) {
+  for (const pathname of ['/favorites', '/settings', '/schedule/full', '/chat', '/quiz', '/packing']) {
     const url = new URL(pathname, 'https://uletayapp.ru').href;
     const file = routeFile(url);
     if (!existsSync(file)) {
@@ -225,6 +227,7 @@ if (!existsSync(robotsPath)) {
   if (!/^Allow:\s*\/$/im.test(robots)) fail('robots.txt does not allow public crawling');
   if (!/^Allow:\s*\/api\/data\$$/m.test(robots)) fail('robots.txt does not allow the public catalog endpoint');
   if (!/^Allow:\s*\/api\/uploads\/$/m.test(robots)) fail('robots.txt blocks public artist images');
+  if (!/^Allow:\s*\/api\/fest-assets\/$/m.test(robots)) fail('robots.txt blocks public festival and foodcourt images');
   if (!/^Sitemap:\s*https?:\/\/.+\/sitemap\.xml$/im.test(robots)) {
     fail('robots.txt has no absolute sitemap URL');
   }

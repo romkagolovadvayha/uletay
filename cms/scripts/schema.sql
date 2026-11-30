@@ -137,6 +137,21 @@ CREATE TABLE IF NOT EXISTS chat_sessions (
   FOREIGN KEY (user_id) REFERENCES chat_users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS chat_push_subscriptions (
+  provider ENUM('expo', 'rustore', 'web') NOT NULL,
+  subscription_id BIGINT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  PRIMARY KEY (provider, subscription_id),
+  KEY idx_chat_push_user (user_id, provider),
+  CONSTRAINT fk_chat_push_user FOREIGN KEY (user_id) REFERENCES chat_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS chat_reply_notifications (
+  message_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_chat_reply_notification FOREIGN KEY (message_id) REFERENCES chat_messages(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS chat_native_auth (
   state_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
   client_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -193,4 +208,30 @@ CREATE TABLE IF NOT EXISTS artist_wish_mentions (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (festival_year,artist_id,platform,author_hash),
   KEY idx_artist_wish_source (festival_year,platform)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS foodcourt_reviews (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  vendor_id VARCHAR(191) COLLATE utf8mb4_bin NOT NULL,
+  review_year SMALLINT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  stars TINYINT UNSIGNED NOT NULL,
+  body TEXT NOT NULL,
+  created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  deleted_at TIMESTAMP NULL,
+  moderated_at TIMESTAMP NULL,
+  UNIQUE KEY uq_foodcourt_review (vendor_id,review_year,user_id),
+  KEY idx_foodcourt_review_history (vendor_id,id),
+  CONSTRAINT ck_foodcourt_review_stars CHECK (stars BETWEEN 1 AND 5),
+  CONSTRAINT fk_foodcourt_review_user FOREIGN KEY (user_id) REFERENCES chat_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS foodcourt_review_reports (
+  review_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (review_id,user_id),
+  CONSTRAINT fk_foodcourt_report_review FOREIGN KEY (review_id) REFERENCES foodcourt_reviews(id) ON DELETE CASCADE,
+  CONSTRAINT fk_foodcourt_report_user FOREIGN KEY (user_id) REFERENCES chat_users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

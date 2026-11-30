@@ -1,23 +1,21 @@
-import { webLabel, webStyle } from '../theme/ios';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { CategoryPillBar } from '../components/CategoryPillBar';
+import { ScrollView, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FoodCourtCard } from '../components/FoodCourtCard';
-import { ScreenTitle } from '../components/ScreenTitle';
+import { NativeHeading, NativePills, NativeEmpty } from '../components/festival-native/native-controls';
 import { useAppData } from '../context/DataContext';
 import { MoreStackParamList } from '../navigation/types';
 import { FOOD_COURT_CATEGORIES, FoodCourtFilter } from '../utils/foodCourtHelpers';
-import { colors } from '../theme/colors';
-import { screenHeaderStyle } from '../theme/layout';
-import { spacing } from '../theme/spacing';
-import { typography } from '../theme/typography';
+import { festivalNative as f } from '../theme/native-festival';
+import { useFoodReviews } from '../hooks/useFoodReviews';
 
 type Props = NativeStackScreenProps<MoreStackParamList, 'FoodCourtMain'>;
 
 export function FoodCourtScreen({ navigation }: Props) {
+  useFoodReviews();
   const { data } = useAppData();
+  const insets = useSafeAreaInsets();
   const [selectedCategory, setSelectedCategory] = useState<FoodCourtFilter>('all');
 
   const vendors = useMemo(() => {
@@ -28,21 +26,19 @@ export function FoodCourtScreen({ navigation }: Props) {
   }, [data.foodcourt, selectedCategory]);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <ScreenTitle style={styles.title}>{webLabel('Фудкорт')}</ScreenTitle>
-      </View>
+    <SafeAreaView style={f.screen} edges={['top']}>
+      <NativeHeading title="Фудкорт" kicker={`Улетай ${data.festival.year}`} />
 
-      <View style={styles.tabsWrap}>
-        <CategoryPillBar
-          categories={FOOD_COURT_CATEGORIES}
-          selectedId={selectedCategory}
+      <View style={{ marginBottom: 10 }}>
+        <NativePills
+          items={FOOD_COURT_CATEGORIES}
+          selected={selectedCategory}
           onSelect={(id) => setSelectedCategory(id as FoodCourtFilter)}
-          variant="food"
+          label="Категории фудкорта"
         />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[f.content, { paddingBottom: f.content.paddingBottom + insets.bottom }]} showsVerticalScrollIndicator={false}>
         {vendors.length > 0 ? (
           vendors.map((vendor) => (
             <FoodCourtCard
@@ -52,41 +48,9 @@ export function FoodCourtScreen({ navigation }: Props) {
             />
           ))
         ) : (
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>Нет точек в этой категории</Text>
-          </View>
+          <NativeEmpty title="Нет точек в этой категории" />
         )}
       </ScrollView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.pageBackground,
-  },
-  header: { ...screenHeaderStyle, ...webStyle({ width: '100%', maxWidth: 960, alignSelf: 'center' }) },
-  title: {
-    ...typography.screenTitle,
-    color: colors.text,
-  },
-  tabsWrap: {
-    ...webStyle({ width: '100%', maxWidth: 960, alignSelf: 'center' }),
-    paddingHorizontal: spacing.screen,
-  },
-  content: {
-    ...webStyle({ width: '100%', maxWidth: 960, alignSelf: 'center' }),
-    paddingHorizontal: spacing.screen,
-    paddingBottom: spacing.xxl,
-  },
-  empty: {
-    paddingVertical: spacing.xxxl,
-    alignItems: 'center',
-  },
-  emptyText: {
-    ...typography.body,
-    color: colors.textSecondary,
-    fontSize: 13,
-  },
-});

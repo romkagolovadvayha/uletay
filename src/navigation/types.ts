@@ -23,6 +23,7 @@ export type MoreStackParamList = {
   Chat: undefined;
   ArtistWishes: undefined;
   UletayQuiz: undefined;
+  PackingList: undefined;
   HeadlinersMain: { year?: string; search?: boolean } | undefined;
   HeadlinerDetail: { headlinerId: string };
 };

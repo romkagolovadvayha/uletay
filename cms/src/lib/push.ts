@@ -90,7 +90,7 @@ const SAFE_PATHS = [
   /^\/playlist$/,
   /^\/headliners(?:\/[^/?#]+)?$/,
   /^\/foodcourt(?:\/[^/?#]+)?$/,
-  /^\/(?:about|rules|settings|legal)$/,
+  /^\/(?:about|rules|settings|legal|chat)$/,
 ];
 
 function endpointHash(endpoint: string): string {
@@ -434,11 +434,13 @@ async function expoFetch(messages: unknown[]): Promise<ExpoTicket[]> {
   throw lastError ?? new Error('Expo Push недоступен');
 }
 
-async function sendExpoNative(input: PushBroadcastInput): Promise<Pick<PushSendResult, 'nativeAccepted' | 'nativeFailed' | 'errors'>> {
+async function sendExpoNative(input: PushBroadcastInput, chatUserId?: number): Promise<Pick<PushSendResult, 'nativeAccepted' | 'nativeFailed' | 'errors'>> {
   const [rows] = await getPool().query<ExpoSubscriptionRow[]>(
     `SELECT id, expo_token
      FROM push_subscriptions
-     WHERE active = TRUE AND platform IN ('ios', 'android') AND expo_token IS NOT NULL`,
+     WHERE active = TRUE AND platform IN ('ios', 'android') AND expo_token IS NOT NULL
+       ${chatUserId === undefined ? '' : "AND id IN (SELECT subscription_id FROM chat_push_subscriptions WHERE provider = 'expo' AND user_id = ?)"}`,
+    chatUserId === undefined ? [] : [chatUserId],
   );
   let nativeAccepted = 0;
   let nativeFailed = 0;
@@ -486,11 +488,13 @@ async function sendExpoNative(input: PushBroadcastInput): Promise<Pick<PushSendR
   return { nativeAccepted, nativeFailed, errors };
 }
 
-async function sendRuStoreNative(input: PushBroadcastInput): Promise<Pick<PushSendResult, 'nativeAccepted' | 'nativeFailed' | 'errors'>> {
+async function sendRuStoreNative(input: PushBroadcastInput, chatUserId?: number): Promise<Pick<PushSendResult, 'nativeAccepted' | 'nativeFailed' | 'errors'>> {
   const [rows] = await getPool().query<RuStoreSubscriptionRow[]>(
     `SELECT id, push_token
      FROM push_rustore_subscriptions
-     WHERE active = TRUE`,
+     WHERE active = TRUE
+       ${chatUserId === undefined ? '' : "AND id IN (SELECT subscription_id FROM chat_push_subscriptions WHERE provider = 'rustore' AND user_id = ?)"}`,
+    chatUserId === undefined ? [] : [chatUserId],
   );
   if (!rows.length) {
     return { nativeAccepted: 0, nativeFailed: 0, errors: [] };
@@ -540,10 +544,10 @@ async function sendRuStoreNative(input: PushBroadcastInput): Promise<Pick<PushSe
   return { nativeAccepted, nativeFailed, errors };
 }
 
-async function sendNative(input: PushBroadcastInput): Promise<Pick<PushSendResult, 'nativeAccepted' | 'nativeFailed' | 'errors'>> {
+async function sendNative(input: PushBroadcastInput, chatUserId?: number): Promise<Pick<PushSendResult, 'nativeAccepted' | 'nativeFailed' | 'errors'>> {
   const [expo, rustore] = await Promise.all([
-    sendExpoNative(input),
-    sendRuStoreNative(input),
+    sendExpoNative(input, chatUserId),
+    sendRuStoreNative(input, chatUserId),
   ]);
   return {
     nativeAccepted: expo.nativeAccepted + rustore.nativeAccepted,
@@ -552,11 +556,13 @@ async function sendNative(input: PushBroadcastInput): Promise<Pick<PushSendResul
   };
 }
 
-async function sendWeb(input: PushBroadcastInput): Promise<Pick<PushSendResult, 'webSent' | 'webFailed' | 'errors'>> {
+async function sendWeb(input: PushBroadcastInput, chatUserId?: number): Promise<Pick<PushSendResult, 'webSent' | 'webFailed' | 'errors'>> {
   const [rows] = await getPool().query<WebSubscriptionRow[]>(
     `SELECT id, endpoint, p256dh, auth_secret
      FROM push_subscriptions
-     WHERE active = TRUE AND platform = 'web' AND endpoint IS NOT NULL`,
+     WHERE active = TRUE AND platform = 'web' AND endpoint IS NOT NULL
+       ${chatUserId === undefined ? '' : "AND id IN (SELECT subscription_id FROM chat_push_subscriptions WHERE provider = 'web' AND user_id = ?)"}`,
+    chatUserId === undefined ? [] : [chatUserId],
   );
   if (!rows.length) {
     return { webSent: 0, webFailed: 0, errors: [] };
@@ -633,6 +639,20 @@ export async function sendWebPushToSubscription(
     }),
     { TTL: payload.ttlSeconds ?? 86_400, urgency: 'high' },
   );
+}
+
+export async function sendPushToChatUser(
+  rawInput: Omit<PushBroadcastInput, 'audience'>,
+  userId: number,
+): Promise<PushSendResult> {
+  if (!Number.isSafeInteger(userId) || userId <= 0) throw new Error('Неверный получатель уведомления');
+  const input = validatePushBroadcast({ ...rawInput, audience: 'all' });
+  const [native, web] = await Promise.all([sendNative(input, userId), sendWeb(input, userId)]);
+  return {
+    nativeAccepted: native.nativeAccepted, nativeFailed: native.nativeFailed,
+    webSent: web.webSent, webFailed: web.webFailed,
+    errors: [...new Set([...native.errors, ...web.errors])].slice(0, 5),
+  };
 }
 
 export async function sendPushBroadcast(

@@ -145,6 +145,13 @@ jobs:
           npm run test:audit-fixes
           npm run test:sw
           npm run test:api-url
+          npm run test:api-failover
+          npm run test:hero-video
+          npm run test:wishes
+          npm run test:chat-preload
+          npm run test:food-reviews
+          npm run test:packing
+          npm run test:quiz
           npm run test:notification-settings
           npm run test:push-registration
           npm run test:festival-activity
@@ -175,7 +182,10 @@ jobs:
           SEO_REQUIRE_LIVE_DATA: '1'
         run: |
           npm run build:web
-          npm run seo:check
+          npm run test:seo
+          mkdir -p tmp
+          curl --fail --silent --show-error --retry 2 "https://${DOMAIN}/api/data" -o tmp/seo-http-public-data.json
+          PREVIEW_DATA_FILE="${PWD}/tmp/seo-http-public-data.json" PREVIEW_MEDIA_ORIGIN="https://${DOMAIN}" node scripts/test-seo-http.mjs --spawn-preview
           node scripts/check-indexed-routes.mjs
           npm run test:push-web
           test -f dist/index.html

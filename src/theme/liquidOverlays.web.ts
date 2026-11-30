@@ -11,7 +11,7 @@ export const LIQUID_OVERLAY_CSS = `
   -webkit-backdrop-filter: blur(36px) saturate(150%); backdrop-filter: blur(36px) saturate(150%);
   -webkit-tap-highlight-color: transparent;
 }
-.liquid-dialog { position: fixed; padding: 0; margin: auto; width: min(340px,calc(100vw - 40px)); max-height: calc(100dvh - 32px); overflow: hidden; }
+.liquid-dialog { position: fixed; padding: 0; margin: auto; width: min(340px,calc(100vw - 40px)); max-height: calc(100dvh - 32px); overflow: hidden; text-align:left; }
 .liquid-dialog[open] { display: flex; flex-direction: column; animation: liquid-appear 260ms cubic-bezier(.2,.8,.2,1) both; }
 .liquid-dialog[data-closing="true"] { animation: liquid-disappear 160ms ease-in both; pointer-events:none; }
 .liquid-dialog::backdrop { background:rgba(0,0,0,.32); animation:liquid-dim 220ms ease-out both; }

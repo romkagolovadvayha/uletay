@@ -1,11 +1,12 @@
 import { ios, webStyle } from '../theme/ios';
 import React from 'react';
-import { StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { Platform, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import { useNow } from '../hooks/useNow';
 import { colors } from '../theme/colors';
 import { radius } from '../theme/radius';
 import { spacing } from '../theme/spacing';
-import { typography } from '../theme/typography';
+import { appFont, typography } from '../theme/typography';
+import { homeHero } from '../theme/homeHero';
 import { SchedulePerformance } from '../types';
 import {
   getCountdown,
@@ -22,6 +23,7 @@ type Props = {
   prominent?: boolean;
   textStyle?: StyleProp<TextStyle>;
   showLiveBadge?: boolean;
+  appearance?: 'default' | 'hero';
 };
 
 function pad(value: number) {
@@ -37,8 +39,10 @@ export function CountdownTimer({
   prominent = false,
   textStyle,
   showLiveBadge = true,
+  appearance = 'default',
 }: Props) {
   const now = useNow(1000);
+  const hero = appearance === 'hero';
 
   const showFestivalEnded = isFestivalFinished(
     festivalStartDate,
@@ -51,7 +55,7 @@ export function CountdownTimer({
     return (
       <View style={styles.liveContainer}>
         <View style={styles.endedBadge}>
-          <Text style={[styles.endedText, textStyle]}>ФЕСТИВАЛЬ ОКОНЧЕН</Text>
+          <Text style={[styles.endedText, hero && styles.heroTitle, textStyle]}>ФЕСТИВАЛЬ ОКОНЧЕН</Text>
         </View>
       </View>
     );
@@ -60,7 +64,7 @@ export function CountdownTimer({
   if (isFestivalOngoing(festivalStartDate, festivalEndDate, now)) {
     return (
       <View style={styles.liveContainer}>
-        <Text style={[styles.title, textStyle]}>ФЕСТИВАЛЬ ИДЁТ</Text>
+        <Text style={[styles.title, hero && styles.heroTitle, textStyle]}>ФЕСТИВАЛЬ ИДЁТ</Text>
         {showLiveBadge ? <View style={styles.liveBadge}>
           <Text style={[styles.liveText, textStyle]}>LIVE</Text>
         </View> : null}
@@ -78,17 +82,17 @@ export function CountdownTimer({
   ];
 
   return (
-    <View>
-      <Text style={[styles.title, compact && styles.titleCompact, prominent && styles.titleProminent, prominent && compact && styles.titleProminentCompact, textStyle]}>ДО ФЕСТИВАЛЯ</Text>
+    <View style={hero && styles.hero}>
+      <Text style={[styles.title, compact && styles.titleCompact, prominent && styles.titleProminent, prominent && compact && styles.titleProminentCompact, hero && styles.heroTitle, hero && homeHero.textShadow, textStyle]}>ДО ФЕСТИВАЛЯ</Text>
       <View style={styles.row}>
         {items.map((item, index) => (
           <React.Fragment key={item.label}>
             <View style={styles.cell}>
-              <Text style={[styles.value, compact && styles.valueCompact, prominent && styles.valueProminent, prominent && compact && styles.valueProminentCompact, textStyle]}>{item.value}</Text>
-              <Text style={[styles.label, compact && styles.labelCompact, prominent && styles.labelProminent, textStyle]}>{item.label}</Text>
+              <Text style={[styles.value, compact && styles.valueCompact, prominent && styles.valueProminent, prominent && compact && styles.valueProminentCompact, hero && styles.heroValue, hero && homeHero.textShadow, textStyle]}>{item.value}</Text>
+              <Text style={[styles.label, compact && styles.labelCompact, prominent && styles.labelProminent, hero && styles.heroLabel, hero && homeHero.textShadow, textStyle]}>{item.label}</Text>
             </View>
             {index < items.length - 1 ? (
-              <View style={[styles.divider, compact && styles.dividerCompact]} />
+              <View style={[styles.divider, (compact || hero) && styles.dividerCompact]} />
             ) : null}
           </React.Fragment>
         ))}
@@ -98,6 +102,10 @@ export function CountdownTimer({
 }
 
 const styles = StyleSheet.create({
+  hero: { width: '100%', maxWidth: homeHero.countdown.maxWidth, alignSelf: 'center' },
+  heroTitle: { ...appFont('medium'), ...(Platform.OS !== 'web' ? { includeFontPadding: false } : {}), fontSize: 13, lineHeight: homeHero.countdown.titleLineHeight, letterSpacing: 1.3, color: '#d2c3cc', textAlign: 'center', marginBottom: homeHero.countdown.titleBottom },
+  heroValue: { ...(Platform.OS !== 'web' ? { includeFontPadding: false } : {}), fontFamily: 'FestivalDisplay', ...(Platform.OS === 'web' ? { fontWeight: '900' as const, fontStyle: 'italic' as const } : { fontWeight: 'normal' as const }), fontSize: homeHero.countdown.valueSize, lineHeight: homeHero.countdown.valueLineHeight, color: colors.primary, marginBottom: 0, letterSpacing: 0, fontVariant: ['tabular-nums'] },
+  heroLabel: { ...appFont('regular'), ...(Platform.OS !== 'web' ? { includeFontPadding: false } : {}), fontSize: 11, lineHeight: homeHero.countdown.labelLineHeight, letterSpacing: 0, color: '#c9bac4' },
   title: {
     ...typography.countdownTitle,
     color: colors.textSecondary,
@@ -132,7 +140,7 @@ const styles = StyleSheet.create({
   },
   value: {
     ...typography.countdownValue,
-    color: colors.text,
+    color: colors.primary,
     marginBottom: spacing.xs,
   },
   valueCompact: {

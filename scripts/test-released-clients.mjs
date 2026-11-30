@@ -16,6 +16,8 @@ const payload = await payloadResponse.json();
 const reports = [];
 for (const release of sources) {
   const { version } = release;
+  const platform = release.platform ?? 'android';
+  assert(['android', 'ios'].includes(platform), 'Only native client platforms are supported.');
   const root = path.resolve(release.source);
   const hashes = release.hashes ? JSON.parse(await readFile(release.hashes, 'utf8')) : null;
   for (const file of ['src/api/appDataApi.ts', 'shared/app-data-validation.ts', 'src/utils/appDataNormalize.ts', 'src/config/api.ts', 'src/api/radioNowPlayingApi.ts']) {
@@ -28,7 +30,7 @@ for (const release of sources) {
     nodePaths: [path.resolve('node_modules')], define: { __DEV__: 'false' },
     plugins: [{ name: 'native-environment', setup(b) {
       b.onResolve({ filter: /^(react-native|@react-native-async-storage\/async-storage)$/ }, args => ({ path: args.path, namespace: 'native-environment' }));
-      b.onLoad({ filter: /.*/, namespace: 'native-environment' }, args => ({ contents: args.path === 'react-native' ? 'export const Platform = { OS: "android" };' : 'export default globalThis.__storage;' }));
+      b.onLoad({ filter: /.*/, namespace: 'native-environment' }, args => ({ contents: args.path === 'react-native' ? `export const Platform = { OS: ${JSON.stringify(platform)} };` : 'export default globalThis.__storage;' }));
       b.onResolve({ filter: /\.(png|jpe?g|webp|webm|mp4|ttf)$/i }, args => ({ path: args.path, namespace: 'image' }));
       b.onLoad({ filter: /.*/, namespace: 'image' }, () => ({ contents: 'export default 1;' }));
     } }],
@@ -37,7 +39,7 @@ for (const release of sources) {
   const values = new Map([['@uletay_favorites', '["keep-existing"]']]);
   const requests = [];
   runInNewContext(result.outputFiles[0].text, {
-    module, exports: module.exports, URL, console, Date, AbortController,
+    module, exports: module.exports, URL, console, Date, AbortController, Headers, Request, Response, DOMException,
     setTimeout, clearTimeout, structuredClone, process: { env: {} },
     __storage: { async getItem(key) { return values.get(key) ?? null; }, async setItem(key, value) { values.set(key, value); } },
     fetch: async (address, init) => {
@@ -70,7 +72,7 @@ for (const release of sources) {
     assert.equal(typeof snapshot.title, 'string');
     radio = 'accepted actual local server response';
   } catch (error) { radio = `upstream not confirmed: ${error.message}`; }
-  reports.push({ version, sourceVerification: hashes ? 'SHA-256 manifest' : (release.gitCommit || 'caller-provided snapshot'), acceptedCurrentData: true, coldStart: 'fresh', conditionalReload: '304 handled', favoritesPreserved: true, radio, requests });
+  reports.push({ version, platform, gitCommit: release.gitCommit, sourceVerification: hashes ? 'SHA-256 manifest' : (release.gitCommit || 'caller-provided snapshot'), acceptedCurrentData: true, coldStart: 'fresh', conditionalReload: '304 handled', favoritesPreserved: true, radio, requests });
 }
 await mkdir('tmp', { recursive: true });
 await writeFile('tmp/native-release-compat-results.json', JSON.stringify(reports, null, 2));

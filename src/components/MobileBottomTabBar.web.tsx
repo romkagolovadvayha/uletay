@@ -4,7 +4,7 @@ import { BottomTabBarHeightCallbackContext } from '@react-navigation/bottom-tabs
 import { CommonActions } from '@react-navigation/native';
 import { FestivalIcon } from './FestivalIcon.web';
 import { TabSpotlight } from './TabSpotlight';
-import {festivalNavigationOutline} from '../../shared/navigation-bar';
+import {festivalNavigationOutline,festivalNavigationShadow as shadow,festivalNavigationShadowMatrix} from '../../shared/navigation-bar';
 
 export const TAB_BAR_INNER_PADDING=8;
 const tabs=[{name:'HeadlinersTab',label:'Лайн-ап',icon:'music'},{name:'ChatTab',label:'Общий чат',icon:'chat'},{name:'HomeTab',label:'Домой',icon:'home'},{name:'ScheduleTab',label:'Расписание',icon:'calendar'},{name:'MoreTab',label:'Ещё',icon:'more'}];
@@ -20,7 +20,7 @@ export function MobileBottomTabBar({state,navigation}:BottomTabBarProps) {
   const outline=festivalNavigationOutline(size.width,size.height);
   const cutout={clipPath:`path("${outline}")`};
   return <nav ref={nav} className="fest-nav" aria-label="Основная навигация" role="tablist">
-    <svg className="fest-nav-shadow" viewBox={`0 0 ${size.width} ${size.height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><filter id={shadowId} filterUnits="userSpaceOnUse" x="-40" y="-65" width={size.width+80} height={size.height+120} colorInterpolationFilters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="12" result="blur"/><feOffset in="blur" dy="-10" result="offset"/><feComposite in="offset" in2="SourceAlpha" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .65 0"/></filter></defs><path d={outline} fill="black" filter={`url(#${shadowId})`}/></svg>
+    <svg className="fest-nav-shadow" viewBox={`0 0 ${size.width} ${size.height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><filter id={shadowId} filterUnits="userSpaceOnUse" x="-40" y="-65" width={size.width+80} height={size.height+120} colorInterpolationFilters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation={shadow.blur} result="blur"/><feOffset in="blur" dy={shadow.offsetY} result="offset"/><feComposite in="offset" in2="SourceAlpha" operator="out"/><feColorMatrix type="matrix" values={festivalNavigationShadowMatrix}/></filter></defs><path d={outline} fill="black" filter={`url(#${shadowId})`}/></svg>
     <div className="fest-nav-surface" style={cutout} aria-hidden="true"/>
     <svg className="fest-nav-edge" viewBox={`0 0 ${size.width} ${size.height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d={outline} fill="none"/></svg>
     <div className="fest-nav-beam-clip" style={cutout} aria-hidden="true"><div className="fest-nav-beam-track" data-visible={sideIndex!==2}><TabSpotlight activeIndex={sideIndex} tabCount={5} width={Math.max(0,size.width-20)} height={54}/></div></div>

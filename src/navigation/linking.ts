@@ -203,6 +203,7 @@ export const linking: LinkingOptions<RootTabParamList> = {
           Settings: 'settings',
           ArtistWishes: 'wishes',
           UletayQuiz: 'quiz',
+          PackingList: 'packing',
           Legal: 'legal',
         },
       },

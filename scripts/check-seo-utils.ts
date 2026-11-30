@@ -45,6 +45,10 @@ for (const name of ['ChatTab', 'Chat']) {
 }
 const wishesMeta=resolveSeoMeta({routes:[{name:'ArtistWishes'}],index:0},data);
 assert(wishesMeta.path === '/wishes' && !wishesMeta.noIndex, 'wishes must be an indexable page of its own');
+for (const [name, path] of [['PackingList', '/packing'], ['UletayQuiz', '/quiz']]) {
+  const meta = resolveSeoMeta({ routes: [{ name }], index: 0 }, data);
+  assert(meta.path === path && meta.noIndex, `${name} must retain its own non-indexable metadata`);
+}
 assert(resolveSeoMeta({routes:[{name:'HelpTab'}],index:0},data).path === '/help','help must not canonicalize to the homepage');
 const requestedArtist={...lumen,id:'requested-artist',name:'Желаемый артист',years:[]};
 const requestedMeta=resolveSeoMeta({routes:[{name:'HeadlinerDetail',params:{headlinerId:requestedArtist.id}}],index:0},{...data,headliners:[requestedArtist]});

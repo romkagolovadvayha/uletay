@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "test:chat:http": "tsx scripts/test-chat-http.ts",
+    "test:chat-push": "tsx scripts/test-chat-push.ts",
+    "test:compat:migration": "tsx scripts/test-backward-migration.ts",
     "test:wishes:http": "tsx scripts/test-wishes-http.ts",
     "test:http-cache": "tsx scripts/test-http-cache.ts",
     "test:auth:http": "tsx scripts/test-admin-http.ts",
@@ -65,6 +67,7 @@
     "test:live-activities:db": "tsx scripts/test-festival-activities-integration.ts",
     "test:push-favorites": "tsx scripts/test-push-favorites-integration.ts",
     "typecheck": "tsc --noEmit",
+    "test:food-reviews:http": "tsx scripts/test-food-reviews-http.ts",
     "test:auth": "tsx scripts/test-vk-auth.ts && tsx scripts/test-apple-auth.ts && tsx scripts/test-public-images.ts",
     "test:auth:apple:db": "tsx scripts/test-apple-chat-auth.ts",
     "test:auth:db": "tsx scripts/test-admin-auth-db.ts",

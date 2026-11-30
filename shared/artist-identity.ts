@@ -2,6 +2,7 @@
 import identities from '../cms/data/wish-artist-identities.json';
 
 const aliases:Record<string,string>=identities;
+export function getArtistWishId(id:string):string{return aliases[id]||id;}
 type ArtistIdentity={id:string;years:number[];imageUrl?:string};
 export function resolveArtistProfile<T extends ArtistIdentity>(artists:readonly T[],id:string):T|undefined {
   const ballot=aliases[id]||id;

@@ -5,6 +5,9 @@ import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppDownloadBanner } from './src/components/AppDownloadBanner';
+import { ArtistWishesPreloader } from './src/components/ArtistWishesPreloader';
+import { ChatPreloader } from './src/components/ChatPreloader';
+import { PackingListPreloader } from './src/components/PackingListPreloader';
 import {
   DEMO_MODE_BANNER_HEIGHT,
   DemoModeBanner,
@@ -126,6 +129,9 @@ export default function App() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <DataProvider>
+          <ArtistWishesPreloader />
+          <ChatPreloader />
+          <PackingListPreloader />
           <WebMcpBridge />
           <DemoModeProvider>
               <FavoritesProvider>

@@ -175,7 +175,7 @@ const SAFE_PATHS = [
   /^\/playlist$/,
   /^\/headliners(?:\/[^/?#]+)?$/,
   /^\/foodcourt(?:\/[^/?#]+)?$/,
-  /^\/(?:about|rules|settings|legal)$/,
+  /^\/(?:about|rules|settings|legal|chat)$/,
 ];
 
 function safeTarget(value) {

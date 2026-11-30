@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useIsFocused } from '@react-navigation/native';
+import { useChatMessages } from '../hooks/useChatMessages';
+import { chatStore, type ChatMessage as Message } from '../api/chatStore';
 import { apiFetch } from '../api/apiFetch';
 import { API_BASE_URL } from '../config/api';
 import { FestivalIcon } from '../components/FestivalIcon.web';
 import { LiquidDialog } from '../components/LiquidDialog';
 import { DeferredIonicons } from '../components/DeferredIonicons';
+import { setRemotePushChatSession } from '../utils/remotePushNotifications';
+import { artistWishesStore } from '../api/artistWishesStore';
+import { foodReviewsStore } from '../api/foodReviewsStore';
 
 import {CHAT_BLOCKED_KEY,readBlockedUsers,visibleChatMessages} from '../../shared/chat-safety';
-type Message={example?:boolean;id:number;userId:number;name:string;avatar:string|null;text:string;deleted:boolean;createdAt:string;reply:{id:number;userId?:number;name:string;text:string}|null};
 type Session={user:{id:number;name:string;avatar:string|null}|null;csrf:string;bearer:string|null;loginAvailable:boolean};
 const DRAFT_KEY='uletay_chat_draft_v1';
 function readDraft(){try{return localStorage.getItem(DRAFT_KEY)||'';}catch{return '';}}
@@ -25,14 +28,13 @@ function Avatar({name,src}:{name:string;src:string|null}){
   return src&&!failed?<img className="fest-avatar" src={src} alt="" referrerPolicy="no-referrer" loading="lazy" onError={()=>setFailed(true)}/>:<span className="fest-avatar" aria-hidden="true">{name.slice(0,1).toLocaleUpperCase('ru')}</span>;
 }
 async function result<T>(response:Response):Promise<T>{const payload=await response.json().catch(()=>({error:'Сервис временно недоступен'}));if(!response.ok)throw Object.assign(new Error(payload.error||'Не удалось выполнить запрос'),{status:response.status});return payload as T;}
-function mergeMessages(current:Message[],incoming:Message[],removed:number[]=[]){const rows=new Map(current.map(row=>[row.id,row]));for(const row of incoming)rows.set(row.id,row);return [...rows.values()].sort((a,b)=>a.id-b.id).map(row=>({...row,...(removed.includes(row.id)?{deleted:true,text:''}:{}),reply:row.reply&&removed.includes(row.reply.id)?{...row.reply,text:'Сообщение удалено'}:row.reply}));}
+
 
 export function ChatScreen() {
-  const focused=useIsFocused();const [session,setSession]=useState<Session|null>(null);const sessionRef=useRef<Session|null>(null);
-  const streamLive=useRef(false);
-  const [messages,setMessages]=useState<Message[]>([]);const messagesRef=useRef<Message[]>([]);
+  const {messages,loading,loadingOlder,hasMore,error:feedError,focused}=useChatMessages();const [session,setSession]=useState<Session|null>(null);const sessionRef=useRef<Session|null>(null);
+  const messagesRef=useRef<Message[]>([]);
   const [draft,setDraft]=useState(readDraft);const [reply,setReply]=useState<Message|null>(null);const [sending,setSending]=useState(false);const sendingRef=useRef(false);
-  const [loading,setLoading]=useState(true);const [loadingOlder,setLoadingOlder]=useState(false);const [hasMore,setHasMore]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('');const [newCount,setNewCount]=useState(0);const [deleteTarget,setDeleteTarget]=useState<number|null>(null);
+  const [error,setError]=useState('');const [notice,setNotice]=useState('');const [newCount,setNewCount]=useState(0);const [deleteTarget,setDeleteTarget]=useState<number|null>(null);
   const [accountOpen,setAccountOpen]=useState(false);const [loginOpen,setLoginOpen]=useState(false);const feed=useRef<HTMLDivElement>(null);const input=useRef<HTMLTextAreaElement>(null);
   const [selectedMessageId,setSelectedMessageId]=useState<number|null>(null);
   const [blocked,setBlocked]=useState<number[]>(()=>typeof window==='undefined'?[]:readBlockedUsers(localStorage.getItem(CHAT_BLOCKED_KEY)));
@@ -41,59 +43,44 @@ export function ChatScreen() {
   const selectedMessage=messages.find(message=>message.id===selectedMessageId&&!message.deleted)||null;
   const scrollIntent=useRef<{type:'bottom'}|{type:'preserve';height:number;top:number}|null>(null);const nearBottom=useRef(true);const requestRef=useRef<{text:string;replyTo:number|null;id:string}|null>(null);const alive=useRef(true);
   const headers=useCallback(()=>({'Content-Type':'application/json',Accept:'application/json',...(sessionRef.current?{'X-Chat-CSRF':sessionRef.current.csrf,...(sessionRef.current.bearer?{Authorization:`Bearer ${sessionRef.current.bearer}`}:{})}:{})}),[]);
-  useEffect(()=>{sessionRef.current=session;},[session]);
-  useEffect(()=>{messagesRef.current=messages;},[messages]);
+  useEffect(()=>{sessionRef.current=session;if(session!==null){artistWishesStore.setSession(session);foodReviewsStore.setSession(session);}void setRemotePushChatSession(session).catch(()=>{});},[session]);
   useEffect(()=>{const timer=setTimeout(()=>{try{localStorage.setItem(DRAFT_KEY,draft);}catch{}},200);return()=>clearTimeout(timer);},[draft]);
-  useLayoutEffect(()=>{const intent=scrollIntent.current;const node=feed.current;if(!intent||!node)return;if(intent.type==='bottom'){node.scrollTop=node.scrollHeight;nearBottom.current=true;setNewCount(0);}else node.scrollTop=intent.top+node.scrollHeight-intent.height;scrollIntent.current=null;},[messages]);
+  useLayoutEffect(()=>{
+    const node=feed.current;if(!focused||!node)return;
+    const previous=messagesRef.current,latest=previous.at(-1)?.id||0;
+    const added=messages.filter(row=>row.id>latest&&!row.deleted).length;
+    const intent=scrollIntent.current;
+    if(intent?.type==='preserve')node.scrollTop=intent.top+node.scrollHeight-intent.height;
+    else if(intent?.type==='bottom'||nearBottom.current){node.scrollTop=node.scrollHeight;nearBottom.current=true;setNewCount(0);}
+    else if(latest&&added)setNewCount(count=>count+added);
+    scrollIntent.current=null;messagesRef.current=messages;
+  },[messages,focused,loading]);
+  useEffect(()=>{if(!loadingOlder&&scrollIntent.current?.type==='preserve')scrollIntent.current=null;},[loadingOlder]);
+  useEffect(()=>{
+    const node=feed.current;if(!focused||!node||typeof ResizeObserver==='undefined')return;
+    // Account details, the keyboard and route layout can change feed height
+    // after its already-cached messages have been painted.
+    const resize=new ResizeObserver(()=>{if(nearBottom.current)node.scrollTop=node.scrollHeight;});
+    resize.observe(node);
+    return()=>resize.disconnect();
+  },[focused]);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),5000);return()=>clearTimeout(timer);},[notice]);
-  useEffect(()=>{
-    if(!focused||typeof EventSource==='undefined')return;
-    let stream:EventSource|null=null;let retry:ReturnType<typeof setTimeout>|null=null;let disposed=false;
-    const close=()=>{stream?.close();stream=null;streamLive.current=false;};
-    const connect=()=>{if(disposed||document.hidden||stream)return;stream=new EventSource(`${API_BASE_URL}/chat/events`);
-      stream.onopen=()=>{streamLive.current=true;};
-      stream.addEventListener('chat',event=>{try{const value=JSON.parse((event as MessageEvent).data);if(value.type==='removed'&&Number.isSafeInteger(value.id)){setMessages(current=>mergeMessages(current,[],[value.id]));return;}const message=value.message as Message;if(value.type!=='message'||!Number.isSafeInteger(message?.id)||typeof message.text!=='string')return;const exists=messagesRef.current.some(row=>row.id===message.id);if(nearBottom.current)scrollIntent.current={type:'bottom'};else if(!exists)setNewCount(count=>count+1);setMessages(current=>mergeMessages(current,[message]));}catch{/* Polling will recover malformed or interrupted events. */}});
-      stream.onerror=()=>{close();if(!disposed)retry=setTimeout(connect,30000);};
-    };
-    const visibility=()=>{if(document.hidden)close();else connect();};
-    connect();document.addEventListener('visibilitychange',visibility);window.addEventListener('online',connect);
-    return()=>{disposed=true;if(retry)clearTimeout(retry);close();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('online',connect);};
-  },[focused]);
-
   const refreshSession=useCallback(async(signal?:AbortSignal)=>{
     const data=await result<Session>(await apiFetch('/chat/session',{headers:{Accept:'application/json'},credentials:'include',signal}));if(alive.current){sessionRef.current=data;setSession(data);if(data.user)setLoginOpen(false);}return data;
   },[]);
   useEffect(()=>{
-    if(!focused)return;const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;let running=false;
-    const poll=async(initial=false)=>{
-      if(running||controller.signal.aborted)return;
-      if(document.hidden){timer=setTimeout(()=>void poll(),4000);return;}
-      running=true;let nextPoll=streamLive.current?20000:4000;
-      try{
-        if(initial)await refreshSession(controller.signal).catch(error=>{if(!controller.signal.aborted)setError(error.message);});
-        const latest=messagesRef.current.at(-1)?.id;const path=latest?`/chat/messages?after=${latest}`:'/chat/messages';
-        const data=await result<{messages:Message[];hasMore:boolean;removed?:number[]}>(await apiFetch(path,{headers:{Accept:'application/json'},signal:controller.signal}));
-        if(controller.signal.aborted)return;
-        if(latest&&data.hasMore)nextPoll=100;
-        if(!latest)setHasMore(data.hasMore);
-        if(data.messages.length||data.removed?.length){
-          if(nearBottom.current||!latest)scrollIntent.current={type:'bottom'};else setNewCount(count=>count+data.messages.filter(row=>row.id>(latest||0)).length);
-          setMessages(current=>mergeMessages(current,data.messages,data.removed));
-        }
-        if(!initial)setError('');setLoading(false);
-      }catch(error){if(!controller.signal.aborted){setError((error as Error).message);setLoading(false);}}
-      finally{running=false;if(!controller.signal.aborted)timer=setTimeout(()=>void poll(),nextPoll);}
-    };
-    void poll(true);
-    const wake=()=>{if(!document.hidden&&!running){if(timer)clearTimeout(timer);void poll();}};
-    document.addEventListener('visibilitychange',wake);window.addEventListener('online',wake);
-    return()=>{controller.abort();if(timer)clearTimeout(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake);};
+    if(!focused)return;const controller=new AbortController();
+    const refresh=()=>{if(!document.hidden)void refreshSession(controller.signal).catch(error=>{if(!controller.signal.aborted)setError(error.message);});};
+    refresh();const timer=setInterval(refresh,20*60*1000);
+    document.addEventListener('visibilitychange',refresh);window.addEventListener('online',refresh);
+    return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('online',refresh);};
   },[focused,refreshSession]);
 
   const older=async()=>{
-    if(loadingOlder||!messages.length)return;setLoadingOlder(true);
-    try{const data=await result<{messages:Message[];hasMore:boolean}>(await apiFetch(`/chat/messages?before=${messages[0].id}`,{headers:{Accept:'application/json'}}));if(feed.current)scrollIntent.current={type:'preserve',height:feed.current.scrollHeight,top:feed.current.scrollTop};setMessages(current=>mergeMessages(current,data.messages));setHasMore(data.hasMore);}catch(error){setError((error as Error).message);}finally{setLoadingOlder(false);}
+    if(loadingOlder||!hasMore)return;
+    if(feed.current)scrollIntent.current={type:'preserve',height:feed.current.scrollHeight,top:feed.current.scrollTop};
+    await chatStore.loadOlder();
   };
   const requestLogin=()=>{
     // Blur before opening so dismissing the dialog cannot restore focus to the
@@ -121,13 +108,13 @@ export function ChatScreen() {
     if(!requestRef.current||requestRef.current.text!==text||requestRef.current.replyTo!==replyTo)requestRef.current={text,replyTo,id:crypto.randomUUID()};
     try{
       const data=await result<{message:Message}>(await apiFetch('/chat/messages',{method:'POST',headers:headers(),credentials:'include',body:JSON.stringify({text,replyTo,requestId:requestRef.current.id}),replaySafe:true}));
-      scrollIntent.current={type:'bottom'};setMessages(current=>mergeMessages(current,[data.message]));setDraft(current=>current.trim()===text?'':current);setReply(current=>current?.id===replyTo?null:current);requestRef.current=null;setNotice('Сообщение отправлено');input.current?.focus({preventScroll:true});
+      scrollIntent.current={type:'bottom'};chatStore.ingest(data.message);setDraft(current=>current.trim()===text?'':current);setReply(current=>current?.id===replyTo?null:current);requestRef.current=null;setNotice('Сообщение отправлено');input.current?.focus({preventScroll:true});
     }catch(error){if((error as {status?:number}).status===401){sessionRef.current=null;setSession(null);setError('');requestLogin();void refreshSession().catch(()=>{});}else setError((error as Error).message);}
     finally{sendingRef.current=false;setSending(false);}
   };
-  const remove=async()=>{if(!deleteTarget)return;const id=deleteTarget;try{await result(await apiFetch(`/chat/messages/${id}`,{method:'DELETE',headers:headers(),credentials:'include'}));setMessages(current=>mergeMessages(current,[],[id]));setDeleteTarget(null);}catch(error){setError((error as Error).message);}};
+  const remove=async()=>{if(!deleteTarget)return;const id=deleteTarget;try{await result(await apiFetch(`/chat/messages/${id}`,{method:'DELETE',headers:headers(),credentials:'include'}));chatStore.remove(id);setDeleteTarget(null);}catch(error){setError((error as Error).message);}};
   const report=async(id:number)=>{try{await result(await apiFetch('/chat/report',{method:'POST',headers:headers(),credentials:'include',body:JSON.stringify({messageId:id})}));setNotice('Жалоба отправлена модератору');}catch(error){setError((error as Error).message);}};
-  const logout=async()=>{try{await result(await apiFetch('/chat/session',{method:'DELETE',headers:headers(),credentials:'include'}));setSession(null);sessionRef.current=null;setAccountOpen(false);setDraft('');setReply(null);try{localStorage.removeItem(DRAFT_KEY);}catch{}await refreshSession();}catch(error){setError((error as Error).message);}};
+  const logout=async()=>{try{await result(await apiFetch('/chat/session',{method:'DELETE',headers:headers(),credentials:'include'}));artistWishesStore.setSession(null);foodReviewsStore.setSession(null);setSession(null);sessionRef.current=null;setAccountOpen(false);setDraft('');setReply(null);try{localStorage.removeItem(DRAFT_KEY);}catch{}await refreshSession();}catch(error){setError((error as Error).message);}};
   const jumpBottom=()=>{if(feed.current){feed.current.scrollTo({top:feed.current.scrollHeight,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});setNewCount(0);nearBottom.current=true;}};
   const authError=typeof window!=='undefined'?new URLSearchParams(window.location.search).get('auth'):null;
   return <section className="fest-chat" aria-label="Общий чат фестиваля">
@@ -155,10 +142,9 @@ export function ChatScreen() {
       {newCount>0?<button type="button" className="fest-pill fest-chat-new" onClick={jumpBottom}>Новых сообщений: {newCount}</button>:null}
     </div>
     <div className="fest-chat-compose">
-      {error?<div className="fest-notice fest-error" role="alert" style={{margin:'0 0 10px'}}>{error} <button className="fest-text-button" type="button" onClick={()=>void refreshSession().then(()=>setError('')).catch(e=>setError(e.message))}>Повторить</button></div>:null}
+      {error||feedError?<div className="fest-notice fest-error" role="alert" style={{margin:'0 0 10px'}}>{error||feedError} <button className="fest-text-button" type="button" onClick={()=>{void chatStore.refresh(true);void refreshSession().then(()=>setError('')).catch(e=>setError(e.message));}}>Повторить</button></div>:null}
       {authError?<p className="fest-notice fest-error" role="status">{authError==='unavailable'?'Вход через VK временно недоступен. Попробуйте позже.':'Вход не завершён. Попробуйте войти через VK ещё раз.'}</p>:null}
       {notice?<p className="fest-live-note" role="status">{notice}</p>:null}
-      {session?.user?<div className="fest-live-note" style={{marginBottom:8}}>Вы пишете как {session.user.name}</div>:null}
       {reply?<div className="fest-reply"><div><strong>Ответ: {reply.name}</strong>{reply.text.slice(0,160)}</div><button type="button" className="fest-icon" aria-label="Отменить ответ" onClick={()=>setReply(null)}><FestivalIcon name="close" size={18}/></button></div>:null}
       <form onSubmit={event=>void send(event)}>
         <textarea

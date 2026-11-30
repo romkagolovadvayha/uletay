@@ -118,8 +118,8 @@ export function TabletSidebar({ state, descriptors, navigation }: BottomTabBarPr
   const currentRoute = state.routes[state.index];
   const currentTabName = currentRoute.name as keyof RootTabParamList;
   const moreNestedRoute =
-    currentTabName === 'MoreTab' && currentRoute.state
-      ? currentRoute.state.routes[currentRoute.state.index ?? 0]?.name
+    currentTabName === 'MoreTab'
+      ? currentRoute.state?.routes[currentRoute.state.index ?? 0]?.name ?? (currentRoute.params as { screen?: string } | undefined)?.screen
       : null;
 
   const mainItems = useMemo(
@@ -155,7 +155,8 @@ export function TabletSidebar({ state, descriptors, navigation }: BottomTabBarPr
 
   const extraItems: ExtraItem[] = [
     {key:'quiz',icon:'game-controller',label:'Знаток Улетай',isActive:moreNestedRoute==='UletayQuiz',onPress:()=>tabNavigation.navigate('MoreTab',{screen:'UletayQuiz'})},
-    {key:'wishes',icon:'sparkles',label:'Кого хотите видеть?',isActive:moreNestedRoute==='ArtistWishes',onPress:()=>tabNavigation.navigate('MoreTab',{screen:'ArtistWishes'})},
+    {key:'wishes',icon:'sparkles',label:'Кого ждёте?',isActive:moreNestedRoute==='ArtistWishes',onPress:()=>tabNavigation.navigate('MoreTab',{screen:'ArtistWishes'})},
+    {key:'packing',icon:'bag-handle',label:'Что взять с собой?',isActive:moreNestedRoute==='PackingList',onPress:()=>tabNavigation.navigate('MoreTab',{screen:'PackingList'})},
     {key:'map',icon:'map',label:'Карта фестиваля',isActive:currentTabName==='MapTab',onPress:()=>tabNavigation.navigate('MapTab')},
     {key:'favorites',icon:'heart',label:'Моё избранное',isActive:currentTabName==='FavoritesTab',onPress:()=>tabNavigation.navigate('FavoritesTab')},
     ...(headlinersInMore

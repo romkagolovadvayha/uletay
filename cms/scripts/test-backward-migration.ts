@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import mysql, { type RowDataPacket } from 'mysql2/promise';
+
+async function main() {
+  const port = Number(process.env.TEST_DB_PORT);
+  assert(Number.isInteger(port) && port > 1024 && port <= 65535 && port !== 3306,
+    'Set TEST_DB_PORT to an isolated local database instance, never the default production port.');
+  const name = `uletay_migration_test_${randomUUID().replaceAll('-', '')}`;
+  assert(/^uletay_migration_test_[0-9a-f]{32}$/.test(name));
+  const cms = path.resolve(__dirname, '..');
+  const original = await readFile(path.join(cms, '../tests/compat/schema-1.0.21.sql.txt'), 'utf8');
+  assert.equal(createHash('sha256').update(original.replaceAll('\r\n', '\n')).digest('hex'),
+    '089c52603dd6585335ea23b325123f420ce9eac48bb1aa5b5f69d7afdf36434a',
+    'The released schema fixture must remain unchanged.');
+  const user = process.env.TEST_DB_USER || 'root', password = process.env.TEST_DB_PASS || '';
+  const db = await mysql.createConnection({ host: '127.0.0.1', port, user, password, multipleStatements: true });
+  const quotedName = mysql.escapeId(name);
+  try {
+    await db.query(original.replace('CREATE DATABASE IF NOT EXISTS uletay', `CREATE DATABASE IF NOT EXISTS ${quotedName}`)
+      .replace('USE uletay;', `USE ${quotedName};`));
+    const content = await readFile(path.join(cms, 'seed/content.json'), 'utf8');
+    await db.execute('INSERT INTO app_content(id,content) VALUES(1,?)', [content]);
+    await db.query("INSERT INTO push_subscriptions(platform,expo_token,active) VALUES('android','ExponentPushToken[legacy-qa]',1),('ios','ExpoPushToken[legacy-ios-qa]',0)");
+    await db.query("INSERT INTO push_subscriptions(platform,endpoint,endpoint_hash,p256dh,auth_secret) VALUES('web','https://push.invalid/legacy',REPEAT('a',64),'existing-key','existing-auth')");
+    await db.query("INSERT INTO push_rustore_subscriptions(push_token,token_hash) VALUES('legacy-rustore-token',REPEAT('b',64))");
+    await db.query("INSERT INTO push_subscription_favorites(subscription_id,favorite_key) VALUES(1,'headliner:existing-artist')");
+    await db.query("INSERT INTO chat_users(vk_id,display_name) VALUES('90000000001','Существующий участник')");
+    await db.query("INSERT INTO chat_messages(user_id,body,request_id) VALUES(1,'Сохранённое сообщение','legacy-request')");
+    await db.query("INSERT INTO chat_sessions(token_hash,user_id,expires_at) VALUES(REPEAT('c',64),1,DATE_ADD(NOW(),INTERVAL 1 DAY))");
+    const [tables] = await db.query<RowDataPacket[]>('SHOW TABLES');
+    async function snapshot() {
+      const result: Record<string, string> = {};
+      for (const row of tables) {
+        const table = String(Object.values(row)[0]);
+        const [rows] = await db.query<RowDataPacket[]>(`SELECT * FROM ${mysql.escapeId(table)}`);
+        result[table] = JSON.stringify(rows.map(item => JSON.stringify(item)).sort());
+      }
+      return result;
+    }
+    const before = await snapshot();
+    const require = createRequire(import.meta.url);
+    for (let index = 0; index < 2; index++) {
+      const migration = spawnSync(process.execPath, [require.resolve('tsx/cli'), 'scripts/migrate.ts'], {
+        cwd: cms, encoding: 'utf8', windowsHide: true,
+        env: { ...process.env, DB_HOST: '127.0.0.1', DB_PORT: String(port), DB_NAME: name, DB_USER: user, DB_PASS: password,
+          UPLOAD_DIR: path.join(cms, '../tmp/release-readiness/migration-uploads') },
+      });
+      assert.equal(migration.status, 0, migration.error?.message || migration.stderr);
+      assert.deepEqual(await snapshot(), before, 'Migration changed existing rows, tokens, favorites or messages.');
+    }
+    for (const table of ['chat_push_subscriptions', 'chat_reply_notifications', 'foodcourt_reviews', 'foodcourt_review_reports']) {
+      const [rows] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS count FROM ${mysql.escapeId(table)}`);
+      assert.equal(rows[0].count, 0, `${table} must be added without fabricated data`);
+    }
+    console.log(`PASS: actual cms:migrate twice from frozen 1.0.21 schema; ${tables.length} legacy tables unchanged, catalog bytes, Expo/iOS/RuStore/Web tokens, favorites, messages and login preserved.`);
+  } finally {
+    // Only the unique database created above on the explicit local QA port.
+    await db.query(`DROP DATABASE IF EXISTS ${quotedName}`);
+    await db.end();
+  }
+}
+void main().catch(error => { console.error(error); process.exitCode = 1; });

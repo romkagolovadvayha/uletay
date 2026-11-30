@@ -27,7 +27,8 @@ export function MoreMenuSheet() {
   if (isTablet) return null;
   const menuItems: MenuItem[] = [
     {icon:'game-controller-outline',label:'Знаток Улетай',onPress:()=>{close();navigation.navigate('MoreTab',{screen:'UletayQuiz'});}},
-    {icon:'sparkles-outline',label:'Кого ждём?',onPress:()=>{close();navigation.navigate('MoreTab',{screen:'ArtistWishes'});}},
+    {icon:'sparkles-outline',label:'Кого ждёте?',onPress:()=>{close();navigation.navigate('MoreTab',{screen:'ArtistWishes'});}},
+    {icon:'bag-handle-outline',label:'Что взять с собой?',onPress:()=>{close();navigation.navigate('MoreTab',{screen:'PackingList'});}},
     {icon:'map-outline',label:'Карта фестиваля',onPress:()=>{close();navigation.navigate('MapTab');}},
     {icon:'heart-outline',label:'Моё избранное',onPress:()=>{close();navigation.navigate('FavoritesTab');}},
     ...(headlinersInMore

@@ -53,6 +53,7 @@ export function FoodcourtEditor({ items, editId, query = '', categoryFilter }: P
 
   return (
     <>
+      <p><Link href="/admin/food-reviews">Отзывы и оценки заведений</Link></p>
       {!editId ? (
         <CollectionToolbar
           key={listHref}

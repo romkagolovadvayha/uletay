@@ -98,4 +98,8 @@ await dispatch('push', {
 });
 
 assert.equal(shown[1].options.data.url, '/');
+await dispatch('push', {data:{json:()=>({title:'Вам ответили в общем чате',body:'Участник: Привет!',url:'/chat'})}});
+assert.equal(shown[2].options.data.url,'/chat','Reply pushes retain their chat target');
+await dispatch('notificationclick',{notification:{data:shown[2].options.data,close(){}}});
+assert.equal(navigations.at(-1),'https://uletay.ru/chat','Tapping a reply opens the general chat');
 console.log('Web Push service worker: payload, notification display, click navigation and URL filter OK');

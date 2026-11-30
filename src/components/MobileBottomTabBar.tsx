@@ -15,7 +15,7 @@ import {useNativeGlassTarget} from '../context/NativeGlassContext';
 import {appFont} from '../theme/typography';
 import {NATIVE_NAV_HEIGHT} from '../theme/native-festival';
 import {useNativeKeyboard} from '../hooks/useNativeKeyboard';
-import {festivalNavigation as geometry,festivalNavigationOutline} from '../../shared/navigation-bar';
+import {festivalNavigation as geometry,festivalNavigationOutline,festivalNavigationShadow as shadow,festivalNavigationShadowMatrix} from '../../shared/navigation-bar';
 export const TAB_BAR_INNER_PADDING=8;
 const tabs=[{name:'HeadlinersTab',label:'Лайн-ап'},{name:'ChatTab',label:'Общий чат'},{name:'HomeTab',label:'Домой'},{name:'ScheduleTab',label:'Расписание'},{name:'MoreTab',label:'Ещё'}];
 export function MobileBottomTabBar({state,navigation}:BottomTabBarProps){
@@ -29,7 +29,7 @@ export function MobileBottomTabBar({state,navigation}:BottomTabBarProps){
  const path=festivalNavigationOutline(width,height),blurAvailable=Platform.OS!=='android'||Number(Platform.Version)>=31;
  if(keyboard)return null;
  return <View pointerEvents="box-none" onLayout={e=>{setWidth(e.nativeEvent.layout.width);report?.(height);}} style={[styles.bar,{height}]}>
-  {width>0?<><Svg pointerEvents="none" width={width} height={height+80} viewBox={`0 -60 ${width} ${height+80}`} style={styles.shadow}><Defs><Filter id={shadowId} x={-40} y={-65} width={width+80} height={height+120} filterUnits="userSpaceOnUse"><FeGaussianBlur in="SourceAlpha" stdDeviation={12} result="blur"/><FeOffset in="blur" dy={-10} result="offset"/><FeComposite in="offset" in2="SourceAlpha" operator="out"/><FeColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .65 0"/></Filter></Defs><Path d={path} fill="black" filter={`url(#${shadowId})`}/></Svg>
+  {width>0?<><Svg pointerEvents="none" width={width} height={height+80} viewBox={`0 -60 ${width} ${height+80}`} style={styles.shadow}><Defs><Filter id={shadowId} x={-40} y={-65} width={width+80} height={height+120} filterUnits="userSpaceOnUse"><FeGaussianBlur in="SourceAlpha" stdDeviation={shadow.blur} result="blur"/><FeOffset in="blur" dy={shadow.offsetY} result="offset"/><FeComposite in="offset" in2="SourceAlpha" operator="out"/><FeColorMatrix type="matrix" values={festivalNavigationShadowMatrix}/></Filter></Defs><Path d={path} fill="black" filter={`url(#${shadowId})`}/></Svg>
    <MaskedView pointerEvents="none" style={StyleSheet.absoluteFill} maskElement={<Svg width={width} height={height}><Path d={path} fill="black"/></Svg>}>
     {blurAvailable?<BlurView blurTarget={target} intensity={45} blurMethod="dimezisBlurViewSdk31Plus" tint="default" style={StyleSheet.absoluteFill}/>:null}
     <View style={[StyleSheet.absoluteFill,{backgroundColor:geometry.surface}]}/>
@@ -41,4 +41,4 @@ export function MobileBottomTabBar({state,navigation}:BottomTabBarProps){
   </MotionPressable>;})}</View>
  </View>;
 }
-const styles=StyleSheet.create({bar:{position:'absolute',left:0,right:0,bottom:0,overflow:'visible',zIndex:20},shadow:{position:'absolute',top:-60,overflow:'visible'},beam:{position:'absolute',top:0,left:10,right:10,height:54},row:{height:58,marginTop:4,paddingHorizontal:10,flexDirection:'row'},item:{flex:1,alignItems:'center',justifyContent:'center',gap:4,paddingVertical:4},label:{...appFont('medium'),fontSize:geometry.labelSize,lineHeight:14.3,textShadowColor:'rgba(0,0,0,.85)',textShadowOffset:{width:0,height:1},textShadowRadius:3},homeLabel:{position:'absolute',top:38,left:0,right:0,textAlign:'center'},logo:{width:geometry.logoSize,height:geometry.logoSize,borderRadius:geometry.logoSize/2,backgroundColor:'#ffda00',justifyContent:'center',alignItems:'center',position:'absolute',top:-18.4,shadowColor:'#000',shadowOpacity:.3,shadowRadius:7,shadowOffset:{width:0,height:4},elevation:6}});
+const styles=StyleSheet.create({bar:{position:'absolute',left:0,right:0,bottom:0,overflow:'visible',zIndex:20},shadow:{position:'absolute',top:-60,overflow:'visible'},beam:{position:'absolute',top:0,left:10,right:10,height:54},row:{height:58,marginTop:4,paddingHorizontal:10,flexDirection:'row'},item:{flex:1,alignItems:'center',justifyContent:'center',gap:4,paddingVertical:4},label:{...appFont('medium'),fontSize:geometry.labelSize,lineHeight:14.3,textShadowColor:'rgba(0,0,0,.85)',textShadowOffset:{width:0,height:1},textShadowRadius:3},homeLabel:{position:'absolute',top:38,left:0,right:0,textAlign:'center'},logo:{width:geometry.logoSize,height:geometry.logoSize,borderRadius:geometry.logoSize/2,backgroundColor:'#ffda00',justifyContent:'center',alignItems:'center',position:'absolute',top:-18.4,shadowColor:'#000',shadowOpacity:shadow.logoOpacity,shadowRadius:shadow.logoRadius,shadowOffset:{width:0,height:shadow.logoOffsetY},elevation:3}});

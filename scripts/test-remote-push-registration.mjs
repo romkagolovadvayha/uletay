@@ -12,6 +12,8 @@ const operations = [];
 let nativeReads = 0;
 let offline = false;
 let holdNextPost;
+let webSubscription = null;
+const browserNavigator = {serviceWorker:{getRegistration:async()=>({pushManager:{getSubscription:async()=>webSubscription}})}};
 const emit = (data) => { for (const listener of listeners) listener({type: 'android', data}); };
 const notifications = {
   AndroidImportance: {HIGH: 4},
@@ -34,7 +36,8 @@ const imports = {
   '../api/apiFetch': {apiFetch: async (_path, init) => {
     if (offline) throw Error('offline');
     const body = JSON.parse(init.body);
-    posts.push(body); operations.push({method: init.method, ...body});
+    if (_path === '/push/subscribe' && init.method === 'POST') posts.push(body);
+    operations.push({path:_path,headers:init.headers,method: init.method, ...body});
     const gate = holdNextPost; holdNextPost = null;
     if (gate) await gate;
     return {ok: true};
@@ -44,7 +47,7 @@ const imports = {
 function load(file) {
   const module = {exports: {}};
   const compiled = ts.transpileModule(fs.readFileSync(file, 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true}}).outputText;
-  vm.runInNewContext(compiled, {module, exports: module.exports, require: name => {
+  vm.runInNewContext(compiled, {module, exports: module.exports, navigator:browserNavigator, require: name => {
     if (name === './notificationChannels') return load('src/utils/notificationChannels.ts');
     assert(name in imports, `Unexpected import ${name}`); return imports[name];
   }});
@@ -103,3 +106,37 @@ await flush();
 assert.equal(operations.some(row => row.token === 'Expo[native-queued-after-disable]'), false, 'A removed listener must not register an already queued token');
 assert.equal(storage.has('@uletay_expo_push_token'), false);
 console.log('Native push: token refresh, offline recovery, late registration opt-out and queued listener cancellation passed.');
+
+const account = {user:{id:7},bearer:'a'.repeat(64)};
+const bindingCalls = () => operations.filter(row=>row.path==='/chat/push-subscription');
+await api.setRemotePushChatSession(account);
+assert.equal(bindingCalls().length,0,'Login without a push subscription must not request a token or permission');
+storage.set('@uletay_expo_push_token','Expo[existing]');
+await api.setRemotePushChatSession(account);
+assert.equal(bindingCalls().at(-1).token,'Expo[existing]','Login binds an already registered device');
+assert.equal(bindingCalls().at(-1).headers.Authorization,`Bearer ${account.bearer}`);
+const callsBefore = bindingCalls().length;
+await api.setRemotePushChatSession(null);
+await api.syncRemotePushSubscription();
+assert.equal(bindingCalls().length,callsBefore,'Logout must stop authenticated subscription updates');
+await api.setRemotePushChatSession(account);
+const refreshing = api.addRemotePushTokenRefreshListener();
+emit('native-chat-rotated');await flush();
+assert.equal(bindingCalls().at(-1).token,'Expo[native-chat-rotated]','Token rotation preserves the logged-in owner');
+assert(operations.some(row=>row.method==='DELETE'&&row.token==='Expo[native-first]'),'Rotation disables the old token to prevent duplicate replies');
+refreshing.remove();
+await api.unregisterRemotePushSubscription();
+const disabledCalls=bindingCalls().length;
+await api.setRemotePushChatSession(account);
+assert.equal(bindingCalls().length,disabledCalls,'A later auth refresh must not restore an opted-out subscription');
+console.log('Chat push: login before/after registration, authenticated ownership, logout, token rotation and opt-out passed.');
+imports['react-native'].Platform.OS='web';
+await api.setRemotePushChatSession(account);
+assert.equal(bindingCalls().length,disabledCalls,'A browser without an existing subscription must not prompt for permission');
+webSubscription={endpoint:'https://fcm.googleapis.com/fcm/send/qa-web'};
+await api.setRemotePushChatSession(account);
+assert.equal(bindingCalls().at(-1).endpoint,webSubscription.endpoint,'Browser login binds its existing web push subscription');
+const webCalls=bindingCalls().length;
+await api.setRemotePushChatSession(null);
+assert.equal(bindingCalls().length,webCalls,'Browser logout clears the credentials used for future bindings');
+console.log('Web chat push: existing subscriptions bind without requesting permission; guest and logout stay unbound.');

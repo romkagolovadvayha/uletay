@@ -1,8 +1,7 @@
-import { ios, webStyle, webLabel } from '../theme/ios';
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import * as Linking from 'expo-linking';
-import React, { useMemo, useState } from 'react';
+import React, { createElement, useMemo, useState } from 'react';
 import {
   Platform,
   ScrollView,
@@ -11,16 +10,15 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MotionPressable } from '../components/MotionPressable';
-import { ScreenTitle } from '../components/ScreenTitle';
 import { LiquidDialog } from '../components/LiquidDialog';
-import { PrimaryButton } from '../components/PrimaryButton';
+import { NativeButton, NativeHeading } from '../components/festival-native/native-controls';
 import { useAppData } from '../context/DataContext';
 import { useUserLocation } from '../hooks/useUserLocation';
 import type { RootTabParamList } from '../navigation/types';
 import { colors } from '../theme/colors';
-import { radius } from '../theme/radius';
+import { festivalNative as f } from '../theme/native-festival';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import { formatDistance, haversineMeters } from '../utils/map/geo';
@@ -46,6 +44,7 @@ const OFFLINE_INSTRUCTIONS = [
 
 export function HelpScreen({ navigation }: Props) {
   const { data } = useAppData();
+  const insets = useSafeAreaInsets();
   const { location, status, requestPermission } = useUserLocation(false);
   const [coordinatesVisible, setCoordinatesVisible] = useState(false);
   const [openInstruction, setOpenInstruction] = useState<number | null>(0);
@@ -80,18 +79,16 @@ export function HelpScreen({ navigation }: Props) {
     navigation.navigate('MapTab', { poiId: poi.properties.id, routeTo: true });
   };
 
-  return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View>
-          <Text style={styles.eyebrow}>{webLabel('Работает без интернета')}</Text>
-          <ScreenTitle style={styles.screenTitle}>Помощь на фестивале</ScreenTitle>
+  const page = <>
+      {Platform.OS === 'web' ? createElement('header', { className: 'fest-heading' },
+        createElement('div', null, createElement('div', { className: 'fest-eyebrow' }, 'Работает без интернета'), createElement('h1', { id: 'festival-help-title' }, 'Экстренная помощь')),
+      ) : <NativeHeading title="Экстренная помощь" kicker="Работает без интернета" />}
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: f.content.paddingBottom + insets.bottom }]}>
           <Text style={styles.lead}>
             {Platform.OS === 'web'
               ? `Быстрые действия, маршруты к медпункту и охране на фестивале ${data.festival.name} ${data.festival.year}.`
               : `Быстрые действия, маршруты к медпункту и охране, а также официальные контакты организатора ${data.festival.name} ${data.festival.year}.`}
           </Text>
-        </View>
 
         <View style={styles.emergency}>
           <View style={styles.row}>
@@ -103,7 +100,7 @@ export function HelpScreen({ navigation }: Props) {
               <Text style={styles.caption}>Только при угрозе жизни, здоровью или безопасности</Text>
             </View>
           </View>
-          <PrimaryButton label="Позвонить 112" onPress={() => void Linking.openURL('tel:112')} />
+          <NativeButton primary icon="call-outline" label="Позвонить 112" onPress={() => void Linking.openURL('tel:112')} />
         </View>
 
         <HelpCard
@@ -138,21 +135,17 @@ export function HelpScreen({ navigation }: Props) {
             </View>
           </View>
           <View style={styles.twoActions}>
-            <MotionPressable
-              accessibilityRole="button"
+            <NativeButton
+              label={coordinatesText ? 'Показать' : 'Определить'}
               onPress={() => coordinatesText ? setCoordinatesVisible(true) : void requestPermission()}
-              style={styles.secondaryButton}
-            >
-              <Text style={styles.secondaryButtonText}>{coordinatesText ? 'Показать' : 'Определить'}</Text>
-            </MotionPressable>
-            <MotionPressable
-              accessibilityRole="button"
+              style={styles.flex}
+            />
+            <NativeButton
+              label="Отправить"
               disabled={!coordinatesText}
               onPress={() => void Share.share({ message: `Мои координаты на фестивале «Улетай»: ${coordinatesText}` })}
-              style={[styles.secondaryButton, !coordinatesText && styles.disabled]}
-            >
-              <Text style={styles.secondaryButtonText}>Отправить</Text>
-            </MotionPressable>
+              style={styles.flex}
+            />
           </View>
         </View>
 
@@ -188,8 +181,12 @@ export function HelpScreen({ navigation }: Props) {
         <Text selectable style={styles.webCoordinates}>{coordinatesText}</Text>
         {location?.accuracy != null ? <Text style={styles.webAccuracy}>Точность около {formatDistance(location.accuracy)}</Text> : null}
       </LiquidDialog>
-    </SafeAreaView>
-  );
+    </>;
+  return Platform.OS === 'web'
+    ? createElement('section', { className: 'fest-screen', 'aria-labelledby': 'festival-help-title', style: { display: 'flex', flexDirection: 'column', overflow: 'hidden' } },
+      createElement('div', { className: 'fest-inner', style: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, paddingBottom: 0 } }, page),
+    )
+    : <SafeAreaView style={f.screen} edges={['top']}>{page}</SafeAreaView>;
 }
 
 function HelpCard({
@@ -215,9 +212,7 @@ function HelpCard({
         </View>
       </View>
       {action ? (
-        <MotionPressable accessibilityRole="button" onPress={onAction} style={styles.secondaryButton}>
-          <Text style={styles.secondaryButtonText}>{action}</Text>
-        </MotionPressable>
+        <NativeButton label={action} onPress={onAction} />
       ) : null}
     </View>
   );
@@ -226,39 +221,21 @@ function HelpCard({
 const styles = StyleSheet.create({
   webCoordinates: { fontSize: 20, lineHeight: 28, color: colors.text, textAlign: 'center', padding: 16, borderRadius: 20, backgroundColor: 'rgba(255,255,255,.06)', fontVariant: ['tabular-nums'] },
   webAccuracy: { fontSize: 13, lineHeight: 18, color: colors.textSecondary, textAlign: 'center', marginTop: 10 },
-  safe: { flex: 1, backgroundColor: colors.pageBackground },
-  content: { padding: spacing.screen, paddingBottom: spacing.xxxl, gap: spacing.md, ...webStyle({ width: '100%', maxWidth: 860, alignSelf: 'center' }) },
-  eyebrow: { ...typography.caption, color: colors.primary, fontWeight: '800', letterSpacing: 1 ,
-    ...ios.caption,
-  },
-  screenTitle: { ...typography.screenTitle, color: colors.text, marginTop: spacing.xs },
-  lead: { ...typography.body, color: colors.textSecondary, marginTop: spacing.sm },
-  card: { padding: spacing.lg, borderRadius: radius.xl, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: spacing.md },
-  emergency: { padding: spacing.lg, borderRadius: radius.xl, backgroundColor: colors.emergencySurface, borderWidth: 1, borderColor: colors.live, gap: spacing.md },
+  content: { ...f.content, gap: spacing.md, ...(Platform.OS === 'web' ? { paddingHorizontal: 0 } : {}) },
+  lead: { ...f.muted, marginBottom: spacing.xs },
+  card: { ...f.glass, padding: spacing.lg, gap: spacing.md },
+  emergency: { ...f.glass, padding: spacing.lg, backgroundColor: colors.liveGlow, gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   flex: { flex: 1, gap: spacing.xs },
-  icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted },
+  icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: f.glass.backgroundColor },
   iconEmergency: { backgroundColor: colors.live },
-  cardTitle: { ...typography.sectionTitle, color: colors.text },
-  caption: { ...typography.caption, color: colors.textSecondary },
+  cardTitle: { ...typography.screenTitle, ...f.sectionTitle },
+  caption: { ...f.muted },
   twoActions: { flexDirection: 'row', gap: spacing.sm },
-  secondaryButton: { minHeight: 48, flex: 1, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md ,
-    ...ios.button, ...webStyle({ paddingHorizontal: 12 }),
-  },
-  secondaryButtonText: { ...typography.button, color: colors.primary, textAlign: 'center' ,
-    ...ios.secondary,
-  },
-  disabled: { opacity: 0.4 },
   section: { gap: spacing.sm, marginTop: spacing.md },
-  sectionTitle: { ...typography.sectionTitle, color: colors.text },
+  sectionTitle: { ...typography.screenTitle, ...f.sectionTitle },
   instruction: { minHeight: 48, borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: spacing.md, gap: spacing.sm },
   instructionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  instructionTitle: { ...typography.body, color: colors.text, fontWeight: '700' },
-  instructionBody: { ...typography.body, color: colors.textSecondary },
-  modalBackdrop: { flex: 1, backgroundColor: colors.overlayStrong, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
-  coordinatesCard: { width: '100%', maxWidth: 460, backgroundColor: colors.surface, borderRadius: radius.xxl, padding: spacing.xl, alignItems: 'center', gap: spacing.md, borderWidth: 1, borderColor: colors.borderStrong ,
-    ...ios.glass,
-  },
-  coordinatesLabel: { ...typography.caption, color: colors.textMuted, letterSpacing: 1 },
-  coordinates: { ...typography.screenTitle, color: colors.text, textAlign: 'center', fontSize: 28 },
+  instructionTitle: { ...typography.artistName, color: colors.text },
+  instructionBody: { ...f.body },
 });

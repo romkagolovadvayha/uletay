@@ -14,6 +14,41 @@ import {
 const EXPO_PUSH_TOKEN_KEY = '@uletay_expo_push_token';
 const RUSTORE_PUSH_TOKEN_KEY = '@uletay_rustore_push_token';
 
+type ChatPushSession = { user: { id: number } | null; bearer?: string | null };
+let chatPushSession: ChatPushSession | null = null;
+
+async function bindChatPushSubscription(body: { provider?: string; token?: string; endpoint?: string }): Promise<void> {
+  const session = chatPushSession;
+  if (!session?.user || !session.bearer) return;
+  const response = await apiFetch('/chat/push-subscription', {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${session.bearer}` },
+    body: JSON.stringify(body),
+    replaySafe: true,
+  });
+  if (!response.ok) throw new Error(`Chat push API HTTP ${response.status}`);
+}
+
+/** Login may finish before or after push registration. Never request permission here. */
+export function setRemotePushChatSession(session: ChatPushSession | null): Promise<void> {
+  chatPushSession = session;
+  if (!session?.user || !session.bearer) return Promise.resolve();
+  return queueRemotePush(async () => {
+    if (chatPushSession !== session) return;
+    if (Platform.OS === 'web') {
+      if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+      const registration = await navigator.serviceWorker.getRegistration('/');
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) await bindChatPushSubscription({ endpoint: subscription.endpoint });
+      return;
+    }
+    for (const [key, provider] of [[EXPO_PUSH_TOKEN_KEY, 'expo'], [RUSTORE_PUSH_TOKEN_KEY, 'rustore']] as const) {
+      const token = await AsyncStorage.getItem(key);
+      if (token) await bindChatPushSubscription({ provider, token });
+    }
+  });
+}
+
 // A registration already in flight must finish before an opt-out removes its
 // token, otherwise its late response could restore a disabled subscription.
 let remotePushPending = Promise.resolve();
@@ -100,6 +135,7 @@ async function registerWebPush(favoriteKeys?: string[]): Promise<void> {
     subscription: subscription.toJSON(),
     ...(favoriteKeys ? { favoriteKeys } : {}),
   });
+  await bindChatPushSubscription({ endpoint: subscription.endpoint }).catch(() => undefined);
 }
 
 async function unregisterStoredToken(
@@ -115,12 +151,15 @@ async function unregisterStoredToken(
 }
 
 async function registerRuStorePushToken(token: string): Promise<void> {
+  const previous = await AsyncStorage.getItem(RUSTORE_PUSH_TOKEN_KEY);
   await postJson('POST', {
     platform: 'android',
     provider: 'rustore',
     token,
   });
   await AsyncStorage.setItem(RUSTORE_PUSH_TOKEN_KEY, token);
+  await bindChatPushSubscription({ provider: 'rustore', token }).catch(() => undefined);
+  if (previous && previous !== token) await postJson('DELETE', { provider: 'rustore', token: previous }).catch(() => undefined);
 }
 
 async function registerRuStorePush(): Promise<void> {
@@ -174,12 +213,15 @@ async function registerExpoPush(devicePushToken?: Notifications.DevicePushToken)
     }
     throw error;
   }
+  const previous = await AsyncStorage.getItem(EXPO_PUSH_TOKEN_KEY);
   await postJson('POST', {
     platform: Platform.OS,
     provider: 'expo',
     token,
   });
   await AsyncStorage.setItem(EXPO_PUSH_TOKEN_KEY, token);
+  await bindChatPushSubscription({ provider: 'expo', token }).catch(() => undefined);
+  if (previous && previous !== token) await postJson('DELETE', { provider: 'expo', token: previous }).catch(() => undefined);
   await unregisterStoredToken(RUSTORE_PUSH_TOKEN_KEY, 'rustore').catch(() => undefined);
 }
 

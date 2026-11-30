@@ -6,6 +6,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { AdaptiveTabBar } from '../components/AdaptiveTabBar';
 import { AmbientBackground } from '../components/AmbientBackground';
+import { FavoriteBurstProvider } from '../components/FavoriteBurst';
 import { DeferredIonicons } from '../components/DeferredIonicons';
 import { useIsTablet } from '../hooks/useIsTablet';
 import { FestivalHomeScreen } from '../screens/FestivalHomeScreen';
@@ -99,6 +100,7 @@ const LegalScreen = lazyScreen(() =>
 const ChatScreen = lazyScreen(() => import('../screens/ChatScreen').then((m) => m.ChatScreen));
 const ArtistWishesScreen = lazyScreen(() => import('../screens/ArtistWishesScreen').then((m) => m.ArtistWishesScreen));
 const UletayQuizScreen = lazyScreen(() => import('../screens/UletayQuizScreen').then((m) => m.UletayQuizScreen));
+const PackingListScreen = lazyScreen(() => import('../screens/PackingListScreen').then((m) => m.PackingListScreen));
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
 const ScheduleStack = createNativeStackNavigator<ScheduleStackParamList>();
@@ -218,6 +220,7 @@ function MoreNavigator() {
       <MoreStack.Screen name="Chat" component={ChatScreen} />
       <MoreStack.Screen name="ArtistWishes" component={ArtistWishesScreen} />
       <MoreStack.Screen name="UletayQuiz" component={UletayQuizScreen} />
+      <MoreStack.Screen name="PackingList" component={PackingListScreen} />
       <MoreStack.Screen name="Legal" component={LegalScreen} />
       <MoreStack.Screen name="HeadlinersMain" component={HeadlinersScreen} />
       <MoreStack.Screen name="HeadlinerDetail" component={HeadlinerDetailScreen} />
@@ -225,7 +228,7 @@ function MoreNavigator() {
   );
 }
 
-const WEB_FULL_BLEED_SCREENS=new Set(['HomeTab','ChatTab','MapTab','ScheduleTab','ScheduleMain','HeadlinersTab','HeadlinersMain','HeadlinerDetail','FavoritesTab','Settings','Chat','ArtistWishes','FestivalRules','UletayQuiz']);
+const WEB_FULL_BLEED_SCREENS=new Set(['HomeTab','ChatTab','MapTab','ScheduleTab','ScheduleMain','HeadlinersTab','HeadlinersMain','HeadlinerDetail','FavoritesTab','Settings','Chat','ArtistWishes','FestivalRules','UletayQuiz','PackingList','FoodCourtMain','HelpTab']);
 function WebTabScene({ children }: { children: React.ReactNode }) {
   const focused = useIsFocused();
   const page=useNavigationState(state=>{const route=state.routes[state.index];return getFocusedRouteNameFromRoute(route)??route.name;});
@@ -364,7 +367,7 @@ function RootTabs() {
 
 export function RootNavigator() {
   return (
-    <MoreMenuProvider><NativeGlassProvider>
+    <MoreMenuProvider><NativeGlassProvider><FavoriteBurstProvider>
       <View style={styles.root}>
         <FestivalWebStyles />
         <AmbientBackground />
@@ -378,6 +381,6 @@ export function RootNavigator() {
         </Suspense>
         <FavoriteAddedToast />
       </View>
-    </NativeGlassProvider></MoreMenuProvider>
+    </FavoriteBurstProvider></NativeGlassProvider></MoreMenuProvider>
   );
 }

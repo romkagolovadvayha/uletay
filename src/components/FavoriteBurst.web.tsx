@@ -4,7 +4,11 @@ import { FestivalIcon } from './FestivalIcon.web';
 
 type BurstOrigin = { id: number; x: number; y: number };
 
-export function FavoriteParticles({ origin }: { origin: BurstOrigin }) {
+export function FavoriteBurstProvider({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
+}
+
+export function FavoriteParticles({ origin, icon = 'heart' }: { origin: BurstOrigin; icon?: 'heart' | 'star' }) {
   const layerRef = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {
@@ -38,7 +42,7 @@ export function FavoriteParticles({ origin }: { origin: BurstOrigin }) {
             animationDelay: `${i * 22}ms`,
           } as React.CSSProperties}
         >
-          <FestivalIcon name={i % 3 === 0 ? 'spark' : 'heart'} size={i % 2 === 0 ? 12 : 16} filled />
+          <FestivalIcon name={i % 3 === 0 ? 'spark' : icon} size={i % 2 === 0 ? 12 : 16} filled />
         </span>
       ))}
     </span>,

@@ -18,7 +18,7 @@ async function get(pathname,headers={}) {
 }
 try {
   if(process.argv.includes('--spawn-preview')) {
-    server=spawn(process.execPath,['scripts/serve-local.mjs'],{cwd:root,windowsHide:true,env:{...process.env,PORT:'0',PREVIEW_API_ORIGIN:'http://127.0.0.1:3000'},stdio:['ignore','pipe','pipe']});
+    server=spawn(process.execPath,['scripts/serve-local.mjs'],{cwd:root,windowsHide:true,env:{...process.env,PORT:'0',PREVIEW_API_ORIGIN:process.env.PREVIEW_DATA_FILE?'':process.env.PREVIEW_API_ORIGIN||'http://127.0.0.1:3000'},stdio:['ignore','pipe','pipe']});
     origin=await new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>reject(Error('Preview did not start')),15000);
       server.once('error',error=>{clearTimeout(timeout);reject(error);});
@@ -63,6 +63,16 @@ try {
       const graph=JSON.parse(page.body.match(/<script\b[^>]*id="seo-jsonld"[^>]*>([\s\S]*?)<\/script>/i)?.[1]||'null')?.['@graph'];assert(Array.isArray(graph),pathname);
       assert.equal(graph.find(node=>node['@type']==='WebPage')?.url,url,`${pathname}: structured URL`);
       assert(!/http:\/\/(?:localhost|127\.0\.0\.1)/i.test(JSON.stringify(graph)),`${pathname}: local URL leaked into schema`);
+      if (pathname.startsWith('/foodcourt/')) {
+        const vendor = data.foodcourt.find(item => `${canonicalOrigin}/foodcourt/${routeId(item.id)}` === url);
+        assert(vendor, `${pathname}: unknown venue`);
+        assert.equal(graph.find(node => node['@type'] === 'FoodEstablishment')?.name, vendor.name, `${pathname}: venue schema`);
+        const text = decode(page.body);
+        for (const section of vendor.menu ?? []) {
+          assert(text.includes(section.title), `${pathname}: section missing from static HTML`);
+          for (const item of section.items) assert(text.includes(item.name), `${pathname}: dish missing from static HTML`);
+        }
+      }
       for(const match of page.body.matchAll(/<a\b[^>]*href="([^"]+)"/gi)){
         const link=new URL(decode(match[1]),url);if(link.origin===canonicalOrigin)links.add(link.pathname);
       }
@@ -74,17 +84,17 @@ try {
   for(const url of urls)assert(links.has(new URL(url).pathname),`Orphan sitemap page: ${url}`);
   for(const pathname of links){const result=await get(pathname);assert([200,301,302,307,308].includes(result.status),`Broken internal HTML link: ${pathname} (${result.status})`);}
   for(const pathname of assets){const result=await get(pathname);assert.equal(result.status,200,`Missing static asset ${pathname}`);assert(!/text\/html/.test(result.headers.get('content-type')||''),`Asset fell back to HTML: ${pathname}`);}
-  for(const pathname of ['/chat','/settings','/favorites','/schedule/full']){
+  for(const pathname of ['/chat','/settings','/favorites','/schedule/full','/quiz','/packing']){
     assert(!urls.includes(canonicalOrigin+pathname));const page=await get(pathname);assert.equal(page.status,200);assert.match(page.body,/<meta name="robots" content="noindex, nofollow"/);
     assert(page.body.includes(`href="${canonicalOrigin+pathname}"`),`${pathname} has its own canonical`);
   }
   for(const pathname of ['/missing-seo-qa-page','/assets/missing-seo-qa.png','/headliners/missing-seo-qa.js'])assert.equal((await get(pathname)).status,404,pathname);
-  for(const pathname of ['/wishes','/chat',new URL(urls.find(url=>/\/headliners\/hl-/.test(url))).pathname]){
+  for(const pathname of ['/wishes','/chat','/quiz','/packing',new URL(urls.find(url=>/\/headliners\/hl-/.test(url))).pathname]){
     const redirect=await get(pathname+'/');assert.equal(redirect.status,301);assert.equal(redirect.headers.get('location'),pathname);
     const query=await get(pathname+'?utm_source=qa');assert.equal(query.status,200);assert(query.body.includes(`href="${canonicalOrigin+pathname}"`));
   }
   const alias=await get('/headliners');assert.equal(alias.status,301);assert.equal(alias.headers.get('location'),`/headliners/${data.festival.year}`);
-  const robots=await get('/robots.txt');assert.equal(robots.status,200);assert(robots.body.includes(`Sitemap: ${canonicalOrigin}/sitemap.xml`));assert(!/^Disallow:\s*\/$/m.test(robots.body));assert.match(robots.body,/^Allow: \/api\/uploads\/$/m,'Public artist images must be crawlable');
+  const robots=await get('/robots.txt');assert.equal(robots.status,200);assert(robots.body.includes(`Sitemap: ${canonicalOrigin}/sitemap.xml`));assert(!/^Disallow:\s*\/$/m.test(robots.body));assert.match(robots.body,/^Allow: \/api\/uploads\/$/m,'Public artist images must be crawlable');assert.match(robots.body,/^Allow: \/api\/fest-assets\/$/m,'Public festival and foodcourt images must be crawlable');
   const report={sitemapUrls:urls.length,catalogArtists:data.headliners.length,consolidatedAliases,internalLinks:links.size,assets:assets.size,requests,uniqueTitles:titles.size,canonicalOrigin,passed:true};
   if(process.env.SEO_HTTP_REPORT)await writeFile(process.env.SEO_HTTP_REPORT,JSON.stringify(report,null,2)+'\n');
   console.log('SEO HTTP crawl:',JSON.stringify(report));

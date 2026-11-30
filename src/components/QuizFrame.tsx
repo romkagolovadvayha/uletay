@@ -1,16 +1,16 @@
 import React, { useId } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Polygon, Stop, Line } from 'react-native-svg';
-import { quizColors as c } from '../theme/quiz';
+import { quizColors as c, quizStyles as s } from '../theme/quiz';
 
-export type QuizFrameTone = 'idle' | 'gold' | 'correct' | 'wrong';
+export type QuizFrameTone = 'idle' | 'hover' | 'gold' | 'correct' | 'wrong';
 
 /** Drawn game-show frames with transparent pointed corners, at any resolution. */
 export function QuizFrameArt({ tone = 'idle', question = false }: { tone?: QuizFrameTone; question?: boolean }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const gold = tone === 'gold';
   const edge = tone === 'correct' ? c.success : tone === 'wrong' ? c.danger : c.gold;
-  const face = tone === 'correct' ? c.successDeep : tone === 'wrong' ? c.dangerDeep : c.card;
+  const face = tone === 'correct' ? c.successDeep : tone === 'wrong' ? c.dangerDeep : tone === 'hover' ? c.goldDeep : c.card;
   const tip = question ? 44 : 56;
   const outline = `${tip},2 ${1000-tip},2 997,50 ${1000-tip},98 ${tip},98 3,50`;
   const inset = `${tip+5},7 ${995-tip},7 983,50 ${995-tip},93 ${tip+5},93 17,50`;
@@ -27,5 +27,6 @@ export function QuizFrameArt({ tone = 'idle', question = false }: { tone?: QuizF
 }
 
 export function QuizFrame({ children, style, tone = 'idle' }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; tone?: QuizFrameTone }) {
-  return <View style={style}><QuizFrameArt tone={tone} question />{children}</View>;
+  // Keep padding off the SVG's parent: native percentage sizes exclude it.
+  return <View style={style}><QuizFrameArt tone={tone} question /><View style={s.frameContent}>{children}</View></View>;
 }

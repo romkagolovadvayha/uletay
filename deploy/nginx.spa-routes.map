@@ -14,6 +14,7 @@ map $uri $is_spa_route {
     ~^/chat/?$ 1;
     ~^/wishes/?$ 1;
     ~^/quiz/?$ 1;
+    ~^/packing/?$ 1;
     ~^/headliners(?:/[^/.]+)?/?$ 1;
     ~^/more/?$ 1;
     ~^/foodcourt(?:/[^/.]+)?/?$ 1;

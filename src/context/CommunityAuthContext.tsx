@@ -11,6 +11,9 @@ import {appFont} from '../theme/typography';
 import {requireOptionalNativeModule} from 'expo';
 import {AppleSignInButton} from '../components/apple-sign-in-button';
 import {beginAppleCommunityLogin} from '../utils/apple-community-auth';
+import {setRemotePushChatSession} from '../utils/remotePushNotifications';
+import {artistWishesStore} from '../api/artistWishesStore';
+import {foodReviewsStore} from '../api/foodReviewsStore';
 export type CommunitySession={user:{id:number;name:string;avatar:string|null}|null;csrf:string;bearer:string|null;loginAvailable:boolean};
 export async function readCommunityResponse<T>(response:Response):Promise<T>{const body=await response.json().catch(()=>({error:'Сервис временно недоступен'}));if(!response.ok)throw Object.assign(new Error(body.error||'Не удалось выполнить запрос'),{status:response.status});return body;}
 const Context=createContext<{session:CommunitySession|null;headers:()=>Record<string,string>;requireLogin:()=>boolean;refresh:()=>Promise<void>;logout:()=>Promise<void>}>({session:null,headers:()=>({}),requireLogin:()=>false,refresh:async()=>{},logout:async()=>{}});
@@ -18,6 +21,7 @@ const KEY='uletay.community.session.v1',PENDING='uletay.community.pending.v1';
 const nativeVk=requireOptionalNativeModule<{authorize:(state:string,challenge:string)=>Promise<{code:string;deviceId:string}>}>('UletayVkAuth');
 export function CommunityAuthProvider({children}:{children:React.ReactNode}){
   const [session,setSession]=useState<CommunitySession|null>(null),ref=useRef<CommunitySession|null>(null),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[appleBusy,setAppleBusy]=useState(false),[error,setError]=useState(''),authRunning=useRef(false),redeeming=useRef(false);
+  useEffect(()=>{artistWishesStore.setSession(session);foodReviewsStore.setSession(session);void setRemotePushChatSession(session).catch(()=>{});},[session]);
   const save=useCallback(async(value:CommunitySession)=>{ref.current=value;setSession(value);if(value.user&&value.bearer){await SecureStore.setItemAsync(KEY,JSON.stringify(value));setOpen(false);}else await SecureStore.deleteItemAsync(KEY);},[]);
   const headers=useCallback(()=>({'Content-Type':'application/json',Accept:'application/json',...(ref.current?.bearer?{Authorization:`Bearer ${ref.current.bearer}`}:{}),...(ref.current?.csrf?{'X-Chat-CSRF':ref.current.csrf}:{})}),[]);
   const refresh=useCallback(async()=>{try{const account=await readCommunityResponse<CommunitySession>(await apiFetch(ref.current?.bearer?'/chat/auth/native/session':'/chat/session',{credentials:'include',headers:headers()}));await save(account);}catch(e){if([401,403].includes((e as {status:number}).status))await save({user:null,bearer:null,csrf:'',loginAvailable:true});}},[headers,save]);

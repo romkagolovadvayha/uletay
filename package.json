@@ -82,6 +82,10 @@
   },
   "scripts": {
     "test:quiz": "tsx scripts/test-uletay-quiz.ts",
+    "test:food-reviews": "node scripts/test-food-reviews.mjs",
+    "test:packing": "node scripts/test-packing-list.mjs",
+    "test:wishes": "node scripts/test-artist-wishes-store.mjs",
+    "test:chat-preload": "node scripts/test-chat-store.mjs",
     "test:festival-activity": "tsx scripts/test-festival-activity.ts",
     "test:festival-activity:bridge": "node scripts/test-festival-activity-bridge.mjs",
     "test:festival-activity:android": "node scripts/test-festival-activity-android.mjs",
@@ -160,7 +164,7 @@
     "cms:migrate": "npm --prefix cms run db:migrate",
     "cms:typecheck": "npm --prefix cms run typecheck",
     "check": "npm run typecheck && npm run cms:typecheck && npm run lint",
-    "test": "npm run test:audit-fixes && npm run test:hero-video && npm run test:push-registration && npm run test:api-url && npm run test:sw && npm run test:push-web && npm run test:ai && npm run test:compat && npm --prefix cms run test:admin && npm --prefix cms run test:auth && npm run test:notification-settings && npm run test:festival-activity && npm run test:festival-activity:bridge && npm --prefix cms run test:live-activities"
+    "test": "npm run test:audit-fixes && npm run test:hero-video && npm run test:push-registration && npm run test:wishes && npm run test:chat-preload && npm run test:food-reviews && npm run test:packing && npm run test:quiz && npm run test:api-url && npm run test:sw && npm run test:push-web && npm run test:ai && npm run test:compat && npm --prefix cms run test:admin && npm --prefix cms run test:auth && npm run test:notification-settings && npm run test:festival-activity && npm run test:festival-activity:bridge && npm --prefix cms run test:live-activities"
   },
   "private": true,
   "engines": {
