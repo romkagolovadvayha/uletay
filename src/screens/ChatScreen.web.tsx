@@ -126,16 +126,16 @@ export function ChatScreen() {
         <article id={`chat-message-${message.id}`} className="fest-message" data-own={message.userId===session?.user?.id}>
           <Avatar name={message.name} src={message.avatar}/>
           <div
-            className="fest-message-main" role={message.deleted?undefined:'button'} tabIndex={message.deleted?undefined:0}
-            aria-label={message.deleted?undefined:`Действия с сообщением от ${message.name}`}
-            aria-describedby={message.deleted?undefined:`chat-message-text-${message.id}`}
-            aria-haspopup={message.deleted?undefined:'dialog'} aria-expanded={message.deleted?undefined:selectedMessageId===message.id}
-            onClick={event=>{const selection=window.getSelection();if(message.deleted||(selection?.toString()&&event.currentTarget.contains(selection.anchorNode)))return;setSelectedMessageId(message.id);}}
-            onKeyDown={event=>{if(!message.deleted&&(event.key==='Enter'||event.key===' ')){event.preventDefault();setSelectedMessageId(message.id);}}}
+            className="fest-message-main" role="button" tabIndex={0}
+            aria-label={`Действия с сообщением от ${message.name}`}
+            aria-describedby={`chat-message-text-${message.id}`}
+            aria-haspopup="dialog" aria-expanded={selectedMessageId===message.id}
+            onClick={event=>{const selection=window.getSelection();if(selection?.toString()&&event.currentTarget.contains(selection.anchorNode))return;setSelectedMessageId(message.id);}}
+            onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();setSelectedMessageId(message.id);}}}
           >
             <div className="fest-message-meta"><strong>{message.name}</strong><time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString('ru-RU')}>{new Date(message.createdAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</time></div>
             {message.reply?<div className="fest-reply"><strong>{message.reply.name}</strong>{message.reply.text}</div>:null}
-            <p id={`chat-message-text-${message.id}`} className={message.deleted?'fest-muted':undefined}>{message.deleted?'Сообщение удалено':message.text}</p>
+            <p id={`chat-message-text-${message.id}`}>{message.text}</p>
           </div>
         </article>
       </React.Fragment>)}
@@ -162,7 +162,7 @@ export function ChatScreen() {
     <LiquidDialog
       id="chat-message-sheet" open={loginOpen||deleteTarget!==null||!!selectedMessage} onClose={closeMessageSheet} variant="sheet"
       title={loginOpen?'Войди, чтобы общаться':deleteTarget!==null?'Удалить сообщение?':'Сообщение'}
-      description={loginOpen?'Продолжая вход через VK, вы принимаете правила общения: без оскорблений, травли, незаконного контента и спама. Жалоба и блокировка доступны в меню сообщения.':deleteTarget!==null?'Вместо текста останется отметка об удалении.':undefined}
+      description={loginOpen?'Продолжая вход через VK, вы принимаете правила общения: без оскорблений, травли, незаконного контента и спама. Жалоба и блокировка доступны в меню сообщения.':deleteTarget!==null?'Сообщение исчезнет из общего чата.':undefined}
       actions={deleteTarget!==null?[{label:'Отмена',onPress:closeMessageSheet},{label:'Удалить',tone:'destructive',onPress:()=>void remove()}]:undefined}
     >
       {loginOpen?<a className="fest-button fest-vk-login" href={`${API_BASE_URL}/chat/auth/vk`} onClick={()=>{try{localStorage.setItem(DRAFT_KEY,draft);}catch{}}}><span aria-hidden="true"><DeferredIonicons name="logo-vk" size={28} color="#fff"/></span>Войти через VK</a>:deleteTarget===null&&selectedMessage?<>

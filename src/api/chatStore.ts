@@ -25,12 +25,15 @@ export function createChatStore({ request, now }: Dependencies) {
     const rows = new Map((replace ? state.messages.filter(row => row.id > Math.max(latest, replaceFloor)) : state.messages).map(row => [row.id, row]));
     incoming.forEach(row => rows.set(row.id, row));
     let changed = replace || incoming.length > 0;
-    const messages = [...rows.values()].sort((a, b) => a.id - b.id).map(row => {
-      const removedBody = deleted.has(row.id) && (!row.deleted || !!row.text);
-      const removedReply = row.reply && deleted.has(row.reply.id) && row.reply.text !== 'Сообщение удалено';
-      if (!removedBody && !removedReply) return row;
+    const messages = [...rows.values()].sort((a, b) => a.id - b.id).filter(row => {
+      if (!deleted.has(row.id)) return true;
       changed = true;
-      return { ...row, ...(removedBody ? { deleted: true, text: '' } : {}), reply: removedReply ? { ...row.reply!, text: 'Сообщение удалено' } : row.reply };
+      return false;
+    }).map(row => {
+      const removedReply = row.reply && deleted.has(row.reply.id);
+      if (!removedReply) return row;
+      changed = true;
+      return { ...row, reply: null };
     });
     if (changed) publish({ messages: trim(messages) });
   };
@@ -47,7 +50,7 @@ export function createChatStore({ request, now }: Dependencies) {
     const epoch = generation;
     // After a long absence, replace old bodies with a fresh recent page, including
     // deletions that have already fallen outside the server's ten-minute feed.
-    const recent = !state.loaded || now() - fetchedAt > 5 * 60_000;
+    const recent = !state.loaded || !state.messages.length || now() - fetchedAt > 5 * 60_000;
     const replaceFloor = state.messages.at(-1)?.id || 0;
     publish({ loading: !state.loaded, error: '' });
     const task = (async () => {

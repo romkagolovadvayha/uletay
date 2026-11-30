@@ -65,10 +65,10 @@ const selectMessage=`SELECT m.id,m.user_id,m.body,m.created_at,m.deleted_at,u.di
  LEFT JOIN chat_messages r ON r.id=m.reply_to LEFT JOIN chat_users ru ON ru.id=r.user_id`;
 export function serializeMessage(row:RowDataPacket) {
   return {id:row.id,userId:row.user_id,name:row.display_name,avatar:row.avatar_url,example:false,text:row.deleted_at?'':row.body,deleted:!!row.deleted_at,
-    createdAt:new Date(row.created_at).toISOString(),reply:row.reply_id?{id:row.reply_id,userId:row.reply_user_id,name:row.reply_name,text:row.reply_deleted?'Сообщение удалено':String(row.reply_body).slice(0,240)}:null};
+    createdAt:new Date(row.created_at).toISOString(),reply:row.reply_id&&!row.reply_deleted?{id:row.reply_id,userId:row.reply_user_id,name:row.reply_name,text:String(row.reply_body).slice(0,240)}:null};
 }
 export async function listChatMessages(before:number|null,after:number|null) {
-  const clause=before?'WHERE m.id < ?':after?'WHERE m.id > ?':'';
+  const clause='WHERE m.deleted_at IS NULL'+(before?' AND m.id < ?':after?' AND m.id > ?':'');
   const [rows]=await getPool().execute<RowDataPacket[]>(`${selectMessage} ${clause} ORDER BY m.id ${after?'ASC':'DESC'} LIMIT 51`,before?[before]:after?[after]:[]);
   const hasMore=rows.length>50;
   const page=rows.slice(0,50);if(!after)page.reverse();

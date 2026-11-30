@@ -5,6 +5,7 @@
   "scripts": {
     "test:chat:http": "tsx scripts/test-chat-http.ts",
     "test:chat-push": "tsx scripts/test-chat-push.ts",
+    "test:chat-deletion": "tsx scripts/test-chat-deletion.ts",
     "test:compat:migration": "tsx scripts/test-backward-migration.ts",
     "test:wishes:http": "tsx scripts/test-wishes-http.ts",
     "test:http-cache": "tsx scripts/test-http-cache.ts",

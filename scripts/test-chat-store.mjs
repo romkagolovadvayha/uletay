@@ -51,23 +51,37 @@ await check('Catch-up drains multiple tail pages without overwriting older pagin
   await f.store.refresh(); assert.deepEqual(ids(f), [10, 11, 12, 13, 14]); assert.equal(f.state().hasMore, true);
   assert.deepEqual(f.calls.slice(-2).map(call => call.path), ['/chat/messages?after=11', '/chat/messages?after=13']);
 });
-await check('Deletes redact bodies and quotes and cannot be restored by stale pages or events', async () => {
+await check('Deletes remove rows and quotes and cannot be restored by stale pages or events', async () => {
   const f = fixture(); await f.store.refresh(); f.store.ingest(message(12, { reply: { id: 10, name: 'Участник', text: 'Старый текст' } }));
   const hold = deferred(); f.respond(() => hold.promise); f.advance(); const loading = f.store.refresh();
-  f.store.remove(10); assert.equal(f.state().messages[0].text, ''); assert.equal(f.state().messages.at(-1).reply.text, 'Сообщение удалено');
+  f.store.remove(10); assert.deepEqual(ids(f), [11, 12]); assert.equal(f.state().messages.at(-1).reply, null);
   hold.resolve(page([message(12, { reply: { id: 10, name: 'Участник', text: 'Старый текст' } })])); await loading;
-  f.store.ingest(message(10)); assert.equal(f.state().messages[0].deleted, true); assert.equal(f.state().messages[0].text, '');
-  assert.equal(f.state().messages.at(-1).reply.text, 'Сообщение удалено');
+  f.store.ingest(message(10)); assert.deepEqual(ids(f), [11, 12]);
+  assert.equal(f.state().messages.at(-1).reply, null);
   f.store.ingest(message(13, { deleted: true, text: '' })); f.store.ingest(message(14, { reply: { id: 13, name: 'Участник', text: 'Скрыть' } }));
-  assert.equal(f.state().messages.at(-1).reply.text, 'Сообщение удалено');
+  assert.deepEqual(ids(f), [11, 12, 14]); assert.equal(f.state().messages.at(-1).reply, null);
+});
+await check('Initial and full reloads omit legacy tombstones without leaving empty message bubbles', async () => {
+  const f = fixture(); f.respond(() => page([message(8, { deleted: true, text: '' }), message(9, { deleted: true, text: 'Old cached body' }), 10]));
+  await f.store.refresh(); assert.deepEqual(ids(f), [10]);
+  f.store.remove(10); assert.deepEqual(ids(f), []);
+  f.respond(() => page([7])); await f.store.refresh(true); assert.equal(f.calls.at(-1).path, '/chat/messages'); assert.deepEqual(ids(f), [7]);
+});
+await check('Visible history hides legacy deletion flags while preserving real messages and blocked-user rules', async () => {
+  const code = ts.transpileModule(await readFile('shared/chat-safety.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const module = { exports: {} }; runInNewContext(code, { module, exports: module.exports });
+  const visible = module.exports.visibleChatMessages;
+  const rows = [message(1, { deleted: true }), message(2, { text: 'Сообщение удалено' }), message(3, { userId: 9 }), message(4, { reply: { id: 3, userId: 9, name: 'Автор', text: 'Цитата' } })];
+  assert.deepEqual(Array.from(visible(rows, []), row => row.id), [2, 3, 4]);
+  assert.deepEqual(Array.from(visible(rows, [9]), row => row.id), [2, 4]); assert.equal(visible(rows, [9]).at(-1).reply, null);
 });
 await check('Older history is deduplicated and independent of simultaneous new messages', async () => {
   const f = fixture(); const stop = f.store.watch(); await f.store.refresh();
   const hold = deferred(); f.respond(() => hold.promise); const a = f.store.loadOlder(), b = f.store.loadOlder();
   assert.equal(f.calls.filter(call => call.path.includes('before')).length, 1); assert.equal(f.state().loadingOlder, true);
   f.store.ingest(message(12)); hold.resolve(page([8, 9], false, [10])); await Promise.all([a, b]);
-  assert.deepEqual(ids(f), [8, 9, 10, 11, 12]); assert.equal(f.state().hasMore, false); assert.equal(f.state().loadingOlder, false);
-  assert.equal(f.state().messages.find(row => row.id === 10).deleted, true); stop();
+  assert.deepEqual(ids(f), [8, 9, 11, 12]); assert.equal(f.state().hasMore, false); assert.equal(f.state().loadingOlder, false);
+  assert.equal(f.state().messages.find(row => row.id === 10), undefined); stop();
 });
 await check('Background cache is bounded while active readers can load and retain older history', async () => {
   const f = fixture(); await f.store.refresh();
