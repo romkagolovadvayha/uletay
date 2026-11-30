@@ -1,17 +1,20 @@
-# Google Play — Улетай 1.0.19
+# Google Play — Улетай 1.0.22
 
-Android package: `ru.uletay.app`. Release version code: **51**.
+Android package: `ru.uletay.app`. Release version code: **57**.
 
 `ru-RU/listing.json` contains the title, short and full descriptions.
 `release-notes.txt` contains the production release notes. `graphics/` contains six
 1080 × 1920 RGB phone posters and the 1024 × 500 feature graphic.
+`ru-RU/store-settings.json` records the category and tags saved in Play Console.
+The title remains unchanged; the November 2026 ASO update adds the rock festival,
+Udmurtia and Izhevsk context to descriptions and includes the new 1.0.22 features.
 Posters use the native application's screens: lineup, chat, voting, artist profile
 and tracks, map, and the schedule with its native time slider. The schedule poster
 explicitly identifies fictional demo data; the 2027 programme is unpublished.
 The initial chat conversation uses fictional people marked as examples.
 
 `data-safety.csv` declares VK OAuth, optional name/account identifier/avatar,
-messages and votes, plus the previously declared map location and notification
+messages, votes and optional food venue reviews, plus the previously declared map location and notification
 device identifiers. Account deletion: https://uletayapp.ru/api/chat/account.
 Other data deletion requests: https://uletayapp.ru/privacy.
 

@@ -1,0 +1,9 @@
+{
+  "applicationType": "APPLICATION",
+  "category": "EVENTS",
+  "categoryLabel": "События",
+  "tags": ["Путеводители", "События"],
+  "titleMustRemain": "Улетай — гид по фестивалю",
+  "managedIn": "Google Play Console > Привлечение пользователей > Страница приложения > Настройки для Google Play",
+  "updatedAt": "2026-11-30"
+}
