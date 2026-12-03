@@ -1,0 +1,93 @@
+name: Build Android store packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version in app.json
+        required: true
+        default: '1.0.23'
+      play_code:
+        description: Reserved Google Play version code
+        required: true
+        default: '60'
+      rustore_code:
+        description: Reserved RuStore version code
+        required: true
+        default: '61'
+      reference_apk:
+        description: Previous verified release APK for native VK configuration
+        required: true
+        default: https://expo.dev/artifacts/eas/gsE75q4APfzmKfgJJPYYAxNOBFn6qNlaYKbTIUxWjxM.apk
+      reference_sha256:
+        description: SHA-256 of the reference APK
+        required: true
+        default: 49869db42226de865bfb827ad1db5e3c4fb1d57f53271a3e12ec585aa5a0f5c1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-store-packages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - store: play
+            code: ${{ inputs.play_code }}
+            rustore: '0'
+          - store: rustore
+            code: ${{ inputs.rustore_code }}
+            rustore: '1'
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_API_URL: https://uletayapp.ru/api
+      EXPO_PUBLIC_YANDEX_MAPS_API_KEY: 731031f2-dafb-4a0f-902a-770cd600bfb4
+      RUSTORE_BUILD: ${{ matrix.rustore }}
+      RUSTORE_PUSH_PROJECT_ID: aaukrz3gRAr3K29Vvb8WbeTsxn3wccEq
+      ANDROID_STORE: ${{ matrix.store }}
+      ANDROID_VERSION_CODE: ${{ matrix.code }}
+      RELEASE_VERSION: ${{ inputs.version }}
+      REFERENCE_APK_URL: ${{ inputs.reference_apk }}
+      REFERENCE_APK_SHA256: ${{ inputs.reference_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Set up Android tools
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Install dependencies
+        run: |
+          git config --global http.version HTTP/1.1
+          npm ci
+      - name: Check notification and Android configuration
+        run: |
+          node scripts/test-notification-settings.mjs
+          node scripts/test-remote-push-registration.mjs
+          node scripts/test-android-release-config.mjs
+          node scripts/test-rustore-push-config.mjs
+      - name: Compile release without signing credentials
+        run: node scripts/build-android-store-package.mjs
+      - name: Upload package for signing and verification
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: uletay-${{ matrix.store }}-${{ inputs.version }}-${{ matrix.code }}
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/apk/release/*unsigned.apk
+            tmp/android-store-package/provenance.json
