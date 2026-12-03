@@ -75,6 +75,7 @@ scripts/fest-artist-sync-report.json
 
 # Exclude local review and store presentation artifacts from native builds
 /artifacts/
+/store/
 
 # Runtime settings and private local files
 .env

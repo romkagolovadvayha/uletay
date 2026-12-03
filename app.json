@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "ru.uletay.app",
-      "versionCode": 59,
+      "versionCode": 60,
       "permissions": [
         "SCHEDULE_EXACT_ALARM"
       ],
