@@ -9,7 +9,7 @@ import { motion } from '../theme/motion';
 import { radius } from '../theme/radius';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
-import { startWebNotificationPermissionRequest, NotificationPermissionStatus } from '../utils/favoriteNotifications';
+import { NOTIFICATION_SUBSCRIPTION_NOTICE, startWebNotificationPermissionRequest, NotificationPermissionStatus } from '../utils/favoriteNotifications';
 import { MotionPressable } from './MotionPressable';
 
 function getDisabledSubtitle(permission: NotificationPermissionStatus): string {
@@ -171,8 +171,7 @@ export function FavoriteNotificationsCard() {
         </View>
       </View>
       <Text style={styles.subtitle}>
-        Для доставки новостей идентификатор push-подписки передаётся на сервер приложения и сервисам уведомлений.
-        В веб-версии также передаётся избранное для напоминаний. На iPhone для обновления карточки на экране блокировки передаются выбранное событие и идентификатор активности. Уведомления можно отключить в любой момент.
+        {NOTIFICATION_SUBSCRIPTION_NOTICE}
       </Text>
       <EnableButton
         busy={busy}

@@ -13,6 +13,10 @@ import { ensureAndroidPushChannel } from './notificationChannels';
 const REMINDER_LEAD_MS = 10 * 60 * 1000;
 const NOTIFIED_STORAGE_KEY = '@uletay_favorite_notified';
 export const NOTIFICATIONS_ENABLED_KEY = '@uletay_notifications_enabled';
+export const NOTIFICATION_SUBSCRIPTION_NOTICE =
+  'Для доставки новостей идентификатор push-подписки передаётся на сервер приложения и сервисам уведомлений. ' +
+  'В веб-версии также передаётся избранное для напоминаний. На iPhone для обновления карточки на экране блокировки передаются выбранное событие и идентификатор активности. ' +
+  'Уведомления можно отключить в любой момент.';
 
 const webReminderTimers = new Map<string, ReturnType<typeof setTimeout>>();
 

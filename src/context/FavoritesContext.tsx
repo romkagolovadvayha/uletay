@@ -23,6 +23,7 @@ type FavoritesContextValue = {
   toggleFoodFavorite: (id: string) => void;
   isArtistFavorite: (id: string) => boolean;
   toggleArtistFavorite: (id: string) => void;
+  lastAddedFavorite: { type: FavoriteType; id: string } | null;
   addedToastVisible: boolean;
   hideAddedToast: () => void;
   isReady: boolean;
@@ -42,6 +43,7 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
   const [suppressedForMode, setSuppressedForMode] = useState(mode);
   const [isReady, setIsReady] = useState(false);
   const [addedToastVisible, setAddedToastVisible] = useState(false);
+  const [lastAddedFavorite, setLastAddedFavorite] = useState<{ type: FavoriteType; id: string } | null>(null);
 
   if (suppressedForMode !== mode) {
     setSuppressedForMode(mode);
@@ -108,6 +110,7 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
           if (!favorites.includes(key)) {
             void persist([...favorites, key]);
             setAddedToastVisible(true);
+            setLastAddedFavorite({ type, id });
           }
         }
         return;
@@ -118,6 +121,7 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
       void persist(next);
       if (isAdding) {
         setAddedToastVisible(true);
+        setLastAddedFavorite({ type, id });
       }
     },
     [demoFavoriteKeys, effectiveFavorites, favorites, mode, persist,isReady],
@@ -158,6 +162,7 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
       toggleFoodFavorite,
       isArtistFavorite,
       toggleArtistFavorite,
+      lastAddedFavorite,
       addedToastVisible,
       hideAddedToast,
       isReady,
@@ -173,6 +178,7 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
       toggleFoodFavorite,
       isArtistFavorite,
       toggleArtistFavorite,
+      lastAddedFavorite,
       addedToastVisible,
       hideAddedToast,
       isReady,

@@ -95,4 +95,133 @@ await check('Android creates a channel before requesting notification permission
   assert.equal(await api.requestNotificationPermissions(), true);
   assert.deepEqual(calls, ['channel:broadcasts', 'permission']);
 });
+function optInScenario(initial = {}) {
+  const storage = new Map(Object.entries(initial));
+  const start = () => load(path.resolve('src/utils/notification-opt-in.ts'), {
+    '@react-native-async-storage/async-storage': {
+      getItem: async key => storage.get(key) ?? null,
+      setItem: async (key, value) => { storage.set(key, value); },
+    },
+    './favoriteNotifications': { NOTIFICATIONS_ENABLED_KEY: '@uletay_notifications_enabled' },
+  });
+  return { start, storage };
+}
+const idlePrompt = { enabled: false, busy: false, permission: 'undetermined', favoriteType: null, launchPromptReady: true };
+
+await check('first launch stays quiet until an actual favorite addition', async () => {
+  const s = optInScenario();
+  const session = await s.start().getNotificationOptInSession();
+  assert.equal(session.offer(idlePrompt), null);
+  assert.equal(session.offer({ ...idlePrompt, favoriteType: 'performance' }), 'performance');
+  assert.equal(session.offer({ ...idlePrompt, favoriteType: 'autograph' }), null, 'Only one offer per session');
+  const nextLaunch = await s.start().getNotificationOptInSession();
+  assert.equal(nextLaunch.offer(idlePrompt), null, 'Later, dismissing or denying must not cause another automatic offer');
+});
+await check('second cold launch offers notifications after the startup delay', async () => {
+  const s = optInScenario();
+  await s.start().getNotificationOptInSession();
+  const session = await s.start().getNotificationOptInSession();
+  assert.equal(session.offer({ ...idlePrompt, launchPromptReady: false }), null);
+  assert.equal(session.offer(idlePrompt), 'second-launch');
+});
+await check('provider remounts do not count as another launch', async () => {
+  const s = optInScenario();
+  const api = s.start();
+  const [first, remount] = await Promise.all([api.getNotificationOptInSession(), api.getNotificationOptInSession()]);
+  assert.equal(first, remount);
+  assert.equal(remount.offer(idlePrompt), null);
+  assert.equal(s.storage.get('@uletay_notification_launch_count'), '1');
+});
+await check('a favorite addition takes priority over the second-launch offer', async () => {
+  for (const [favoriteType, expected] of [['performance', 'performance'], ['autograph', 'autograph'], ['artist', 'favorite'], ['food', 'favorite']]) {
+    const session = await optInScenario({ '@uletay_notification_launch_count': '1' }).start().getNotificationOptInSession();
+    assert.equal(session.offer({ ...idlePrompt, favoriteType }), expected);
+  }
+});
+await check('existing settings and previous offers suppress automatic prompts', async () => {
+  for (const initial of [
+    { '@uletay_notifications_enabled': '0' },
+    { '@uletay_notifications_enabled': '1' },
+    { '@uletay_notification_prompt_shown': '1' },
+  ]) {
+    const session = await optInScenario({ ...initial, '@uletay_notification_launch_count': '1' }).start().getNotificationOptInSession();
+    assert.equal(session.offer({ ...idlePrompt, favoriteType: 'performance' }), null);
+  }
+});
+await check('blocked and unsupported permission never trigger an automatic offer', async () => {
+  const session = await optInScenario({ '@uletay_notification_launch_count': '1' }).start().getNotificationOptInSession();
+  for (const permission of ['denied', 'unsupported', 'in-app-only']) {
+    assert.equal(session.offer({ ...idlePrompt, permission, favoriteType: 'performance' }), null);
+  }
+  assert.equal(session.offer({ ...idlePrompt, permission: 'granted' }), 'second-launch', 'OS permission alone still requires the in-app opt-in');
+});
+await check('pending permission work defers an offer and manual enabling suppresses it', async () => {
+  const session = await optInScenario({ '@uletay_notification_launch_count': '1' }).start().getNotificationOptInSession();
+  assert.equal(session.offer({ ...idlePrompt, busy: true }), null);
+  assert.equal(session.offer(idlePrompt), 'second-launch');
+  const manual = await optInScenario().start().getNotificationOptInSession();
+  assert.equal(manual.offer({ ...idlePrompt, enabled: true }), null);
+  assert.equal(manual.offer({ ...idlePrompt, favoriteType: 'performance' }), null, 'Disabling again must not bring back the offer');
+});
+await check('corrupt launch counters start a fresh first launch', async () => {
+  for (const count of ['broken', '-1', '1.5', 'Infinity']) {
+    const session = await optInScenario({ '@uletay_notification_launch_count': count }).start().getNotificationOptInSession();
+    assert.equal(session.offer(idlePrompt), null);
+  }
+});
+
+function optInUiScenario({ permission = 'undetermined', busy = false, feedback = null } = {}) {
+  const calls = [];
+  let dialog;
+  const webPermission = Promise.resolve('granted');
+  const api = load(path.resolve('src/components/notification-opt-in-host.tsx'), {
+    react: React,
+    'react-native': {
+      AppState: { currentState: 'active' },
+      StyleSheet: { create: value => value },
+      Text: ({ children }) => React.createElement('span', null, children),
+    },
+    '../context/FavoritesContext': { useFavorites: () => ({ lastAddedFavorite: null, isReady: true, hideAddedToast() {} }) },
+    '../context/NotificationSettingsContext': { useNotificationSettings: () => ({
+      enabled: false, ready: true, permission, busy, feedback,
+      enableNotifications: async promise => {
+        assert.equal(promise, webPermission, 'The browser permission promise must reach the existing opt-in flow');
+        calls.push('enable');
+        return false;
+      },
+    }) },
+    '../theme/colors': { colors: {} },
+    '../theme/typography': { typography: {} },
+    '../utils/favoriteNotifications': {
+      NOTIFICATION_SUBSCRIPTION_NOTICE: 'Push subscription disclosure',
+      startWebNotificationPermissionRequest: () => { calls.push('permission'); return webPermission; },
+    },
+    '../utils/notification-opt-in': {},
+    './LiquidDialog': { LiquidDialog: props => { dialog = props; return React.createElement(React.Fragment, null, props.children); } },
+  });
+  const markup = renderToStaticMarkup(React.createElement(api.NotificationOptInHost));
+  return { calls, dialog, markup };
+}
+await check('only the Enable click starts the browser permission request, synchronously', async () => {
+  const s = optInUiScenario();
+  assert.equal(s.calls.length, 0, 'Rendering the invitation must never request OS permission');
+  s.dialog.actions[0].onPress();
+  assert.deepEqual(s.calls, ['permission', 'enable'], 'Keep the browser user gesture before any asynchronous work');
+  await flush();
+});
+await check('a failed permission request remains explainable and dismissible', async () => {
+  const s = optInUiScenario({ permission: 'denied', feedback: 'Разрешите уведомления в настройках устройства.' });
+  assert(s.markup.includes('Разрешите уведомления в настройках устройства.'));
+  assert.equal(s.dialog.actions[0].disabled, true);
+  assert.equal(s.dialog.actions[1].label, 'Позже');
+  assert.equal(s.dialog.actions[1].disabled, false);
+  s.dialog.actions[1].onPress();
+  assert.equal(s.calls.length, 0);
+});
+await check('a pending Enable action cannot request permission twice', async () => {
+  const s = optInUiScenario({ busy: true });
+  assert.equal(s.dialog.actions[0].disabled, true);
+  s.dialog.actions[0].onPress();
+  assert.equal(s.calls.length, 0);
+});
 if (failures.length) process.exitCode = 1;
