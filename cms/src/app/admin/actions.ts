@@ -538,6 +538,9 @@ export async function upsertHeadlinerAction(formData: FormData) {
     if (existing?.lastfm) {
       item = { ...item, lastfm: existing.lastfm };
     }
+    if (existing?.musicStats) {
+      item = { ...item, musicStats: existing.musicStats };
+    }
     data.headliners[index] = item;
   }
 

@@ -44,6 +44,7 @@
     "headliners:patch-2022-db": "node scripts/patch-headliners-2022-db.mjs",
     "headliners:patch-2022-db:dry": "node scripts/patch-headliners-2022-db.mjs --dry-run",
     "headliners:sync-lastfm": "tsx scripts/sync-headliner-lastfm.ts",
+    "headliners:sync-yandex": "tsx scripts/sync-headliner-yandex.ts",
     "headliners:sync-lastfm:dry": "tsx scripts/sync-headliner-lastfm.ts --dry-run",
     "headliners:sync-lastfm:force": "tsx scripts/sync-headliner-lastfm.ts --force",
     "headliners:sync-lastfm-images": "tsx scripts/sync-headliner-lastfm-images.ts",

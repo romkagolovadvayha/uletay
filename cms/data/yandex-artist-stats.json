@@ -1,0 +1,237 @@
+{
+  "festivalYear": 2027,
+  "collectedAt": "2026-12-08T14:51:29.232Z",
+  "artists": {
+    "hl-чиж-co": {
+      "source": "yandex-music",
+      "artistId": "2905482",
+      "monthlyListeners": 2652454,
+      "likes": 1002125,
+      "updatedAt": "2026-12-08T14:45:28.652Z"
+    },
+    "hl-мураками": {
+      "source": "yandex-music",
+      "artistId": "673006",
+      "monthlyListeners": 1132394,
+      "likes": 358702,
+      "updatedAt": "2026-12-08T14:45:29.531Z"
+    },
+    "hl-княzz": {
+      "source": "yandex-music",
+      "artistId": "589942",
+      "monthlyListeners": 709035,
+      "likes": 648708,
+      "updatedAt": "2026-12-08T14:45:30.933Z"
+    },
+    "hl-пилот": {
+      "source": "yandex-music",
+      "artistId": "41072",
+      "monthlyListeners": 549900,
+      "likes": 364907,
+      "updatedAt": "2026-12-08T14:45:32.164Z"
+    },
+    "hl-мельница": {
+      "source": "yandex-music",
+      "artistId": "359577",
+      "monthlyListeners": 560156,
+      "likes": 1523357,
+      "updatedAt": "2026-12-08T14:45:33.015Z"
+    },
+    "hl-f-p-g": {
+      "source": "yandex-music",
+      "artistId": "219266",
+      "monthlyListeners": 197586,
+      "likes": 126911,
+      "updatedAt": "2026-12-08T14:45:33.797Z"
+    },
+    "hl-костя-кулясов-анимация": {
+      "source": "yandex-music",
+      "artistId": "1462419",
+      "monthlyListeners": 1118806,
+      "likes": 744581,
+      "updatedAt": "2026-12-08T14:45:35.262Z"
+    },
+    "hl-заточка": {
+      "source": "yandex-music",
+      "artistId": "5838706",
+      "monthlyListeners": 583270,
+      "likes": 138026,
+      "updatedAt": "2026-12-08T14:45:36.025Z"
+    },
+    "hl-план-ломоносова": {
+      "source": "yandex-music",
+      "artistId": "762581",
+      "monthlyListeners": 269875,
+      "likes": 178298,
+      "updatedAt": "2026-12-08T14:45:36.902Z"
+    },
+    "hl-наконечный": {
+      "source": "yandex-music",
+      "artistId": "5416551",
+      "monthlyListeners": 278029,
+      "likes": 14697,
+      "updatedAt": "2026-12-08T14:45:37.777Z"
+    },
+    "hl-багира-bagira": {
+      "source": "yandex-music",
+      "artistId": "674349",
+      "monthlyListeners": 40682,
+      "likes": 9193,
+      "updatedAt": "2026-12-08T14:45:39.721Z"
+    },
+    "hl-аффинаж": {
+      "source": "yandex-music",
+      "artistId": "3730431",
+      "monthlyListeners": 434234,
+      "likes": 108954,
+      "updatedAt": "2026-12-08T14:45:41.854Z"
+    },
+    "hl-операция-пластилин": {
+      "source": "yandex-music",
+      "artistId": "2882652",
+      "monthlyListeners": 370534,
+      "likes": 167835,
+      "updatedAt": "2026-12-08T14:45:42.691Z"
+    },
+    "hl-стигмата-stigmata": {
+      "source": "yandex-music",
+      "artistId": "157479",
+      "monthlyListeners": 408961,
+      "likes": 233160,
+      "updatedAt": "2026-12-08T14:45:44.543Z"
+    },
+    "hl-раванна-ravanna": {
+      "source": "yandex-music",
+      "artistId": "1191516",
+      "monthlyListeners": 269470,
+      "likes": 364732,
+      "updatedAt": "2026-12-08T14:45:46.672Z"
+    },
+    "hl-rock-privet": {
+      "source": "yandex-music",
+      "artistId": "14050793",
+      "monthlyListeners": 770348,
+      "likes": 48698,
+      "updatedAt": "2026-12-08T14:45:48.206Z"
+    },
+    "hl-nagart": {
+      "source": "yandex-music",
+      "artistId": "5647774",
+      "monthlyListeners": 478820,
+      "likes": 98707,
+      "updatedAt": "2026-12-08T14:45:49.060Z"
+    },
+    "hl-ангел-хранитель": {
+      "source": "yandex-music",
+      "artistId": "5694915",
+      "monthlyListeners": 146758,
+      "likes": 30851,
+      "updatedAt": "2026-12-08T14:45:49.918Z"
+    },
+    "hl-декабрь": {
+      "source": "yandex-music",
+      "artistId": "41218",
+      "monthlyListeners": 157113,
+      "likes": 19234,
+      "updatedAt": "2026-12-08T14:45:50.741Z"
+    },
+    "hl-хмыров": {
+      "source": "yandex-music",
+      "artistId": "6150311",
+      "monthlyListeners": 445070,
+      "likes": 36570,
+      "updatedAt": "2026-12-08T14:45:51.775Z"
+    },
+    "hl-полналюбви-polnalyubvi": {
+      "source": "yandex-music",
+      "artistId": "5349983",
+      "monthlyListeners": 1361291,
+      "likes": 436357,
+      "updatedAt": "2026-12-08T14:45:52.555Z"
+    },
+    "hl-пламенев": {
+      "source": "yandex-music",
+      "artistId": "9588066",
+      "monthlyListeners": 1001967,
+      "likes": 441993,
+      "updatedAt": "2026-12-08T14:45:53.405Z"
+    },
+    "hl-астра": {
+      "source": "yandex-music",
+      "artistId": "21075283",
+      "monthlyListeners": 219985,
+      "likes": 18051,
+      "updatedAt": "2026-12-08T14:45:54.217Z"
+    },
+    "hl-отморозки": {
+      "source": "yandex-music",
+      "artistId": "5639398",
+      "monthlyListeners": 107822,
+      "likes": 14000,
+      "updatedAt": "2026-12-08T14:45:56.001Z"
+    },
+    "hl-аня-из-питера": {
+      "source": "yandex-music",
+      "artistId": "19291333",
+      "monthlyListeners": 353839,
+      "likes": 15752,
+      "updatedAt": "2026-12-08T14:45:56.895Z"
+    },
+    "hl-питоны-3000": {
+      "source": "yandex-music",
+      "artistId": "3308242",
+      "monthlyListeners": 48131,
+      "likes": 3423,
+      "updatedAt": "2026-12-08T14:45:57.798Z"
+    },
+    "hl-джоконда": {
+      "source": "yandex-music",
+      "artistId": "12334935",
+      "monthlyListeners": 139387,
+      "likes": 15967,
+      "updatedAt": "2026-12-08T14:45:58.660Z"
+    },
+    "hl-el-mashe": {
+      "source": "yandex-music",
+      "artistId": "4517656",
+      "monthlyListeners": 253121,
+      "likes": 17054,
+      "updatedAt": "2026-12-08T14:45:59.869Z"
+    },
+    "hl-чайф": {
+      "source": "yandex-music",
+      "artistId": "41055",
+      "monthlyListeners": 1474825,
+      "likes": 1137959,
+      "updatedAt": "2026-12-08T14:46:00.693Z"
+    },
+    "hl-bardak": {
+      "source": "yandex-music",
+      "artistId": "19153294",
+      "monthlyListeners": 449867,
+      "likes": 5972,
+      "updatedAt": "2026-12-08T14:46:01.894Z"
+    },
+    "hl-молодость-внутри": {
+      "source": "yandex-music",
+      "artistId": "5774696",
+      "monthlyListeners": 571074,
+      "likes": 94857,
+      "updatedAt": "2026-12-08T14:46:05.740Z"
+    },
+    "hl-ягода": {
+      "source": "yandex-music",
+      "artistId": "16952295",
+      "monthlyListeners": 227860,
+      "likes": 27539,
+      "updatedAt": "2026-12-08T14:46:06.614Z"
+    },
+    "wish-51261c885c0b4d1a": {
+      "source": "yandex-music",
+      "artistId": "21022190",
+      "monthlyListeners": 6755356,
+      "likes": 455356,
+      "updatedAt": "2026-12-08T14:46:07.460Z"
+    }
+  }
+}

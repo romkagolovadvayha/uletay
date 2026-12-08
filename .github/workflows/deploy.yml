@@ -148,6 +148,7 @@ jobs:
           npm run test:api-failover
           npm run test:hero-video
           npm run test:wishes
+          npm run test:music-stats
           npm run test:chat-preload
           npm run test:food-reviews
           npm run test:packing

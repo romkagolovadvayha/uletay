@@ -15,6 +15,7 @@ import { HeadlinerThumbnail } from './HeadlinerCard';
 import { MotionPressable } from './MotionPressable';
 import { SectionHeader } from './SectionHeader';
 import { YandexMusicLink } from './YandexMusicLink';
+import { getArtistMusicStatItems } from '../../shared/artist-music-stats';
 
 export const HEADLINER_TOP_TRACKS_PREVIEW = 5;
 
@@ -29,9 +30,7 @@ export function HeadlinerTeaserCard({ headliner, allHeadliners, onPress }: Tease
   const yearsLabel = headliner.years.length
     ? `Улетай ${formatHeadlinerYears(headliner.years)}`
     : 'Хэдлайнер';
-  const listeners = lastfm?.listeners;
-  const playcount = lastfm?.playcount;
-  const hasStats = Boolean(listeners || playcount);
+  const stats = getArtistMusicStatItems({ ...headliner, lastfm });
 
   return (
     <MotionPressable
@@ -53,20 +52,14 @@ export function HeadlinerTeaserCard({ headliner, allHeadliners, onPress }: Tease
           <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
         </View>
       </View>
-      {hasStats ? (
+      {stats.length ? (
         <View style={styles.teaserStats}>
-          {listeners ? (
-            <View style={styles.teaserStatBlock}>
-              <Text style={styles.teaserStatValue}>{formatLastFmCount(listeners)}</Text>
-              <Text style={styles.teaserStatLabel}>слушателей</Text>
+          {stats.map(stat => (
+            <View key={stat.key} style={styles.teaserStatBlock}>
+              <Text style={styles.teaserStatValue}>{formatLastFmCount(stat.value)}</Text>
+              <Text style={styles.teaserStatLabel}>{stat.label}</Text>
             </View>
-          ) : null}
-          {playcount ? (
-            <View style={styles.teaserStatBlock}>
-              <Text style={styles.teaserStatValue}>{formatLastFmCount(playcount)}</Text>
-              <Text style={styles.teaserStatLabel}>прослушиваний</Text>
-            </View>
-          ) : null}
+          ))}
         </View>
       ) : null}
     </MotionPressable>

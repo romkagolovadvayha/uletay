@@ -85,6 +85,7 @@
     "test:food-reviews": "node scripts/test-food-reviews.mjs",
     "test:packing": "node scripts/test-packing-list.mjs",
     "test:wishes": "node scripts/test-artist-wishes-store.mjs",
+    "test:music-stats": "tsx scripts/test-artist-music-stats.ts",
     "test:chat-preload": "node scripts/test-chat-store.mjs",
     "test:festival-activity": "tsx scripts/test-festival-activity.ts",
     "test:festival-activity:bridge": "node scripts/test-festival-activity-bridge.mjs",

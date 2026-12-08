@@ -6,6 +6,7 @@ import { getPool } from './db';
 import { resolveAllHeadlinerLastFm } from './headliner-lastfm-resolve';
 import { toClientLastFmProfile } from './lastfm-tracks';
 import { syncAppHeadliners } from './headliners';
+import { withProtectedMusicStats } from '../../../shared/artist-music-stats';
 
 export { validateAppData } from '../../../shared/app-data-validation';
 
@@ -54,7 +55,7 @@ function normalizeStoredAppData(content: AppData): AppData {
 function prepareClientAppData(raw: AppData): AppData {
   return {
     ...raw,
-    headliners: resolveAllHeadlinerLastFm(raw.headliners).map((headliner) => ({
+    headliners: resolveAllHeadlinerLastFm(raw.headliners).map((headliner) => withProtectedMusicStats({
       ...headliner,
       lastfm: headliner.lastfm ? toClientLastFmProfile(headliner.lastfm) : undefined,
     })),

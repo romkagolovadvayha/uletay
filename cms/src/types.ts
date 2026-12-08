@@ -94,6 +94,7 @@ export interface Headliner {
   alternateNames?: string[];
   linkedHeadlinerIds?: string[];
   lastfm?: HeadlinerLastFmProfile;
+  musicStats?: import('../../shared/artist-music-stats').ArtistMusicStats;
 }
 
 export interface FestivalInfo {

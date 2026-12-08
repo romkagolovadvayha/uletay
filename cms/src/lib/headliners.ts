@@ -61,6 +61,7 @@ function migrateHeadliner(raw: Headliner & { year?: number }): Headliner {
     alternateNames: raw.alternateNames?.map((name) => name.trim()).filter(Boolean),
     linkedHeadlinerIds: raw.linkedHeadlinerIds?.filter(Boolean),
     lastfm: raw.lastfm ? trimLastFmTopTracks(raw.lastfm) : undefined,
+    musicStats: raw.musicStats,
   };
 }
 
@@ -92,6 +93,7 @@ function mergeHeadlinersByName(headliners: Headliner[]): Headliner[] {
         ...new Set([...(existing.linkedHeadlinerIds ?? []), ...(item.linkedHeadlinerIds ?? [])]),
       ].filter(Boolean),
       lastfm: existing.lastfm ?? item.lastfm,
+      musicStats: existing.musicStats ?? item.musicStats,
     });
   }
 

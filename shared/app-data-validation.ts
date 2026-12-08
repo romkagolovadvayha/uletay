@@ -1,6 +1,7 @@
 import { isArtistGenre } from './music-genres';
 import type { AppData } from '../src/types';
 import { isVkMusicUrl } from './vk-headliners';
+import { isArtistMusicStats } from './artist-music-stats';
 
 type RecordValue = Record<string, unknown>;
 const record = (value: unknown): value is RecordValue =>
@@ -75,7 +76,7 @@ export function validateAppData(value: unknown): value is AppData {
     optional(h.imageUrl, text) && optional(h.alternateNames, texts) && optional(h.linkedHeadlinerIds, (v) => list(v, id)) &&
     optional(h.genres, (v) => list(v, isArtistGenre)) &&
     optional(h.vkSubtitle, (v) => text(v) && v.length <= 70) &&
-    optional(h.vkMusicUrl, isVkMusicUrl) && optional(h.lastfm, lastfm)
+    optional(h.vkMusicUrl, isVkMusicUrl) && optional(h.lastfm, lastfm) && optional(h.musicStats, isArtistMusicStats)
   ) || !unique(value.headliners)) return false;
   const stageIds = new Set(value.stages.map((s) => (s as RecordValue).id));
   const artistIds = new Set(value.headliners.map((h) => (h as RecordValue).id));

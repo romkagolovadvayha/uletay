@@ -21,6 +21,7 @@ import { getArtistExpectationYear } from '../utils/artistExpectation';
 import { useNow } from '../hooks/useNow';
 import { buildArtistShareData, openArtistShare } from '../utils/artistShare.web';
 import { resolveArtistProfile } from '../../shared/artist-identity';
+import { getArtistMusicStatItems } from '../../shared/artist-music-stats';
 
 type Props=NativeStackScreenProps<HeadlinersStackParamList|MoreStackParamList,'HeadlinerDetail'>;
 export function HeadlinerDetailScreen({navigation,route}:Props) {
@@ -38,6 +39,7 @@ export function HeadlinerDetailScreen({navigation,route}:Props) {
   const autographs=data.autographs.filter(item=>ids.includes(item.headlinerId)&&item.date.startsWith(`${data.festival.year}-`)).sort(byTime);
   const aliases=getHeadlinerDisplayAlternateNames(artist);const profile=artist.lastfm;
   const genres=getArtistGenres(artist);
+  const musicStats=getArtistMusicStatItems(artist);
   const description=artist.description?.trim();
   const showDescription=description&&description.toLocaleLowerCase('ru')!==artist.name.trim().toLocaleLowerCase('ru');
   const expectationYear=getArtistExpectationYear(data,now);
@@ -68,7 +70,7 @@ export function HeadlinerDetailScreen({navigation,route}:Props) {
       {performances.map(item=><button type="button" className="fest-artist-event" key={item.id} aria-label={`Открыть выступление: ${formatDayMonthLabel(item.date)} ${item.date.slice(0,4)}, ${item.startTime}`} onClick={()=>root?.navigate('ScheduleTab',{screen:'LiveDetail',params:{performanceId:item.id}})}><FestivalIcon name="music"/><span><small>Выступление · {data.stages.find(stage=>stage.id===item.stageId)?.name}</small><strong>{formatDayMonthLabel(item.date)} {item.date.slice(0,4)} · {formatTimeRange(item.startTime,item.endTime)}</strong></span><FestivalIcon name="back" size={20}/></button>)}
       {autographs.map(item=><button type="button" className="fest-artist-event" key={item.id} aria-label={`Открыть автограф-сессию: ${formatDayMonthLabel(item.date)} ${item.date.slice(0,4)}, ${item.startTime}`} onClick={()=>root?.navigate('Autographs',{screen:'AutographDetail',params:{sessionId:item.id}})}><FestivalIcon name="calendar"/><span><small>{item.location||'Автограф-сессия'}</small><strong>{formatDayMonthLabel(item.date)} {item.date.slice(0,4)} · {formatTimeRange(item.startTime,item.endTime)}</strong></span><FestivalIcon name="back" size={20}/></button>)}
     </section>:null}
-    {profile?<div className="fest-stats fest-artist-stats" aria-label="Статистика прослушиваний"><div><strong>{formatLastFmCount(profile.listeners)}</strong><small>слушателей</small></div><div><strong>{formatLastFmCount(profile.playcount)}</strong><small>прослушиваний</small></div></div>:null}
+    {musicStats.length?<div className="fest-stats fest-artist-stats" aria-label="Статистика артиста">{musicStats.map(stat=><div key={stat.key}><strong>{formatLastFmCount(stat.value)}</strong><small>{stat.label}</small></div>)}</div>:null}
     <ArtistExpectation key={`${artist.id}:${expectationYear}`} artistId={artist.id} year={expectationYear}/>
     {profile?<>
       {profile.topTracks.length?<section className="fest-artist-section" aria-labelledby="artist-tracks-title"><h2 id="artist-tracks-title">Популярные треки</h2><ol className="fest-artist-tracks">{profile.topTracks.slice(0,6).map((track,index)=><li className="fest-artist-track" key={`${track.rank}-${track.name}`}><span className="fest-artist-track-rank" aria-hidden="true">{String(index+1).padStart(2,'0')}</span><div className="fest-artist-track-copy"><strong>{track.name}</strong><small>{formatLastFmCount(track.playcount)} прослушиваний{formatTrackDuration(track.durationSec)?` · ${formatTrackDuration(track.durationSec)}`:''}</small></div><YandexMusicLink artist={resolveTrackYandexArtist(artist,track)} track={track.name} variant="icon"/></li>)}</ol></section>:null}
