@@ -18,7 +18,8 @@ export DEPLOY_PATH="$SHARED_ROOT/releases/$RELEASE_ID"
 [[ -f "$DEPLOY_PATH/dist/index.html" && -f "$DEPLOY_PATH/cms/.next/standalone/server.js" ]] || exit 1
 [[ ! -e "$DEPLOY_PATH/.activated" ]] || { echo 'Release was already activated; use a new run attempt'; exit 1; }
 exec 9>"$SHARED_ROOT/.release.lock"
-flock -n 9 || { echo 'Another release is being activated'; exit 1; }
+# The health watchdog briefly holds this same lock; wait for it without disabling it.
+flock -w 60 9 || { echo 'Another release is being activated'; exit 1; }
 
 previous="$(readlink -f "$SHARED_ROOT/current" 2>/dev/null || true)"
 [[ -d "$previous/cms" ]] || previous="$SHARED_ROOT"

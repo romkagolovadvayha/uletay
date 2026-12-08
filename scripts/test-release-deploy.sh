@@ -13,7 +13,7 @@ sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 release_id="$sha-1-1"
 
 for transport in original extended; do
-for scenario in success prepare-failure health-failure; do
+for scenario in success lock-contention prepare-failure health-failure; do
   export TEST_CASE="$test_root/$transport-$scenario"
   export SCENARIO="$scenario"
   mkdir -p "$TEST_CASE/bin" "$TEST_CASE/etc/nginx/sites-available" "$TEST_CASE/etc/nginx/sites-enabled" \
@@ -72,12 +72,23 @@ MOCK
     printf '%s\0' 3306 '' '' >> "$TEST_CASE/input"
   fi
   printf '%s\0' "$sha" "$release_id" >> "$TEST_CASE/input"
+  lock_pid=''
+  if [[ "$scenario" == lock-contention ]]; then
+    python3 -c 'import fcntl, pathlib, sys, time
+with open(sys.argv[1], "a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    pathlib.Path(sys.argv[2]).touch()
+    time.sleep(0.6)' "$root/.release.lock" "$TEST_CASE/lock-ready" &
+    lock_pid=$!
+    until [[ -f "$TEST_CASE/lock-ready" ]]; do sleep 0.01; done
+  fi
   status=0
   PATH="$TEST_CASE/bin:$PATH" bash "$TEST_CASE/release.sh" --env-stdin < "$TEST_CASE/input" || status=$?
+  if [[ -n "$lock_pid" ]]; then wait "$lock_pid"; fi
   test -f "$candidate/dist/_expo/old.js"
   test -f "$candidate/cms/.next/static/old.js"
   test "$(cat "$candidate/cms/.next/static/common.js")" = new-shared
-  if [[ "$scenario" == success ]]; then
+  if [[ "$scenario" == success || "$scenario" == lock-contention ]]; then
     test "$status" = 0
     test "$(readlink -f "$root/current")" = "$candidate"
     test "$(cat "$root/.active-port")" = 3001
