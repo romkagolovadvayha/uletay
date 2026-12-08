@@ -6,6 +6,7 @@ import { validateAppData } from '../../shared/app-data-validation';
 import { festivalCountdown, headlinerSubtitle, isVkMusicUrl, selectVkHeadliners } from '../../shared/vk-headliners';
 import { buildCommunityWidget, communityWidgetTitle, isHeadlinersTestGroup, VK_HEADLINERS_APP_ID, VK_HEADLINERS_APP_URL, widgetSetupContext } from '../../shared/vk-community-widget';
 import artworkManifest from '../../shared/vk-widget-images.json';
+import { sortHeadlinersByPopularity } from '../../shared/headliner-popularity';
 
 const data = JSON.parse(readFileSync(new URL('../seed/content.json', import.meta.url), 'utf8')) as AppData;
 const artist: Headliner = { id: 'a', name: 'Артист', description: '', imageTint: '#000', years: [2027], vkMusicUrl: 'https://vk.ru/artist/test', vkSubtitle: 'Фолк · Рок' };
@@ -24,7 +25,9 @@ const rankedArtists: Headliner[] = [
   { ...artist, id: 'tie-a', name: 'Альфа', lastfm: { name: 'Альфа', listeners: 100, playcount: 200, tags: [], similarArtists: [], topTracks: [], updatedAt: '2026-10-19' } },
 ];
 const originalOrder = rankedArtists.map(({ id }) => id);
-assert.deepEqual(selectVkHeadliners({ ...data, headliners: rankedArtists }, 'https://uletayapp.ru').map(({ id }) => id), ['most-listeners', 'most-plays', 'tie-a', 'tie-b', 'unknown']);
+const defaultOrder = ['most-plays', 'tie-a', 'tie-b', 'most-listeners', 'unknown'];
+assert.deepEqual(selectVkHeadliners({ ...data, headliners: rankedArtists }, 'https://uletayapp.ru').map(({ id }) => id), defaultOrder);
+assert.deepEqual(sortHeadlinersByPopularity(rankedArtists).map(({ id }) => id), defaultOrder, 'The default app/web lineup ranks plays before listeners, with stable ties and missing statistics last');
 assert.deepEqual(rankedArtists.map(({ id }) => id), originalOrder, 'Popularity sorting must not mutate CMS content');
 assert(cards.every((card) => card.musicLabel === 'Слушать в VK' && card.subtitle === artist.vkSubtitle));
 assert.equal(selectVkHeadliners({ ...data, headliners: [{ ...artist, years: [2026] }] }, 'https://uletayapp.ru').length, 0, 'Do not misrepresent an archive as the current lineup');
