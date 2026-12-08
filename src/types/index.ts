@@ -82,7 +82,6 @@ export interface Headliner {
   /** Связанные карточки хэдлайнеров (то же выступление под другим именем) */
   linkedHeadlinerIds?: string[];
   lastfm?: import('./lastfm').HeadlinerLastFmProfile;
-  musicStats?: import('../../shared/artist-music-stats').ArtistMusicStats;
 }
 
 export interface FestivalInfo {

@@ -63,7 +63,7 @@ export function getHeadlinerGroupPopularity(
   _allHeadliners: Headliner[],
 ): { listeners: number; playcount: number } {
   return {
-    listeners: headliner.musicStats?.monthlyListeners ?? headliner.lastfm?.listeners ?? 0,
+    listeners: headliner.lastfm?.listeners ?? 0,
     playcount: headliner.lastfm?.playcount ?? 0,
   };
 }

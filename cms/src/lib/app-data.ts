@@ -4,9 +4,8 @@ import { validateAppData } from '../../../shared/app-data-validation';
 import type { AppData, MapPathsGeoJson, MapPoisGeoJson, MapZonesGeoJson } from '@/types';
 import { getPool } from './db';
 import { resolveAllHeadlinerLastFm } from './headliner-lastfm-resolve';
-import { toClientLastFmProfile } from './lastfm-tracks';
 import { syncAppHeadliners } from './headliners';
-import { withProtectedMusicStats } from '../../../shared/artist-music-stats';
+import { toClientHeadliner } from './client-headliner';
 
 export { validateAppData } from '../../../shared/app-data-validation';
 
@@ -55,10 +54,7 @@ function normalizeStoredAppData(content: AppData): AppData {
 function prepareClientAppData(raw: AppData): AppData {
   return {
     ...raw,
-    headliners: resolveAllHeadlinerLastFm(raw.headliners).map((headliner) => withProtectedMusicStats({
-      ...headliner,
-      lastfm: headliner.lastfm ? toClientLastFmProfile(headliner.lastfm) : undefined,
-    })),
+    headliners: resolveAllHeadlinerLastFm(raw.headliners).map(toClientHeadliner),
   };
 }
 

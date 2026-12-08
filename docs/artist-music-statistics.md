@@ -1,11 +1,14 @@
 Artist statistics
 =================
 
-Announced artists have independent `Headliner.musicStats` snapshots with Yandex
-artist ID, unique monthly listeners, artist likes and the fetch timestamp.
-Public Yandex responses do not include a total stream count. Likes must never be
-stored or displayed as plays. The UI shows “слушателей за месяц” and “лайков”
-without an attribution caption, per the product requirement.
+Announced artists have independent CMS-only `Headliner.musicStats` snapshots
+with Yandex artist ID, unique monthly listeners, artist likes and the timestamp.
+The owner explicitly requested the existing API fields, UI and labels unchanged:
+`lastfm.listeners` receives artist `likesCount`; `lastfm.playcount` receives
+`stats.lastMonthListeners`. This is a legacy product mapping, not a claim that
+monthly listeners are streams or that likes measure monthly audience. Internal
+statistics and provenance are omitted from the public API. Existing store apps
+and the website receive new numbers without a native build or visual changes.
 
 The verified catalog identities are in `cms/data/yandex-artist-ids.json`. Verify
 the official artist link before adding a mapping; searching by name alone can
@@ -22,14 +25,12 @@ preserved. `--from-snapshot` applies the reviewed release data without networkin
 Deployments run this import idempotently and never replace a newer snapshot with
 an older one; a snapshot for a different festival is skipped.
 
-CMS editing and both catalog normalizers preserve `musicStats`. Last.fm can keep
+CMS editing and catalog normalization preserve `musicStats`. Last.fm can keep
 updating biographies and tracks; those refreshes do not write the independent
-snapshot. UI selectors always prefer it. The public API projects the fresh
-monthly audience into the legacy `lastfm.listeners` field for existing apps and
-omits legacy artist playcount, since Yandex does not supply it. Existing store
-binaries cannot display the new likes label until their next normal update;
-no paid native build is required for the API listener refresh.
+snapshot. The public API applies the product mapping after all Last.fm merging,
+so even a newer Last.fm timestamp cannot replace these counters. Client screens
+and public field names remain exactly as before. No attribution caption is added.
 
 Run `npm run test:music-stats` to verify schema validation, alias identity,
-idempotence, older-snapshot protection, catalog normalization and a simulated
-later Last.fm refresh with different counters.
+idempotence, older-snapshot protection, unchanged API shape, old-client catalog
+normalization and a simulated later Last.fm refresh with different counters.

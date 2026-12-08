@@ -20,7 +20,6 @@ import { radius } from '../theme/radius';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import { MotionPressable } from './MotionPressable';
-import { getArtistMusicStatItems } from '../../shared/artist-music-stats';
 
 type Props = {
   headliner: Headliner;
@@ -33,8 +32,23 @@ type Props = {
 const MINI_THUMB_SIZE = 52;
 
 function formatHeadlinerStatsLine(headliner: Headliner): string | null {
-  const stats = getArtistMusicStatItems(headliner);
-  return stats.length ? stats.map(stat => `${formatLastFmCount(stat.value)} ${stat.label}`).join(' · ') : null;
+  const lastfm = headliner.lastfm;
+  const listeners = lastfm?.listeners;
+  const playcount = lastfm?.playcount;
+
+  if (!listeners && !playcount) {
+    return null;
+  }
+
+  const parts: string[] = [];
+  if (listeners) {
+    parts.push(`${formatLastFmCount(listeners)} слушателей`);
+  }
+  if (playcount) {
+    parts.push(`${formatLastFmCount(playcount)} прослушиваний`);
+  }
+
+  return parts.join(' · ');
 }
 
 function HeadlinerThumbnail({ headliner, large }: { headliner: Headliner; large?: boolean }) {
