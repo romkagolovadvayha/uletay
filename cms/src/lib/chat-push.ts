@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { getPool } from './db';
+import { chatDisplayName } from './chat-input';
 import { sendPushToChatUser } from './push';
 
 export type ChatPushSubscription = { provider?: unknown; token?: unknown; endpoint?: unknown };
@@ -45,7 +46,7 @@ export async function sendChatReplyNotification(messageId: number, sender = send
   const row = rows[0];
   const result = await sender({
     title: 'Вам ответили в общем чате',
-    body: `${row.display_name}: ${row.body}`.replace(/\s+/g, ' ').slice(0, 500).replace(/[\uD800-\uDBFF]$/, ''),
+    body: `${chatDisplayName(row.display_name)}: ${row.body}`.replace(/\s+/g, ' ').slice(0, 500).replace(/[\uD800-\uDBFF]$/, ''),
     targetPath: '/chat',
   }, Number(row.recipient_id));
   if (result.errors.length) console.error('[chat-push] Delivery failed:', result.errors);

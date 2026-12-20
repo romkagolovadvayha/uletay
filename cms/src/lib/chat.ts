@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { getPool } from './db';
 import { sessionOptions } from './session';
-import { chatId, chatRequestId, normalizeChatText } from './chat-input';
+import { chatDisplayName, chatId, chatRequestId, normalizeChatText } from './chat-input';
 import { consumeRateLimit, RateLimitError, requestSource } from './rate-limit';
 import { readRequestJson, RequestJsonError } from './request-json';
 import { publishChatEvent } from './chat-events';
@@ -21,7 +21,7 @@ export async function currentChatUser(existingSession?: ChatSession): Promise<Ch
   const session=existingSession ?? await getChatSession();
   if(!session.userId) return null;
   const [rows]=await getPool().execute<RowDataPacket[]>('SELECT id, display_name, avatar_url FROM chat_users WHERE id=? AND is_active=TRUE LIMIT 1',[session.userId]);
-  return rows[0]?{id:rows[0].id,name:rows[0].display_name,avatar:rows[0].avatar_url}:null;
+  return rows[0]?{id:rows[0].id,name:chatDisplayName(rows[0].display_name),avatar:rows[0].avatar_url}:null;
 }
 export async function requireChatUser(request: Request) {
   const bearer=request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
@@ -29,7 +29,7 @@ export async function requireChatUser(request: Request) {
     const digest=createHash('sha256').update(bearer).digest('hex');
     const [rows]=await getPool().execute<RowDataPacket[]>('SELECT u.id,u.display_name,u.avatar_url FROM chat_sessions s JOIN chat_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>NOW() AND u.is_active=TRUE LIMIT 1',[digest]);
     if(!rows[0])throw new ChatError('Сессия истекла. Войдите ещё раз.',401);
-    return {id:rows[0].id,name:rows[0].display_name,avatar:rows[0].avatar_url} as ChatUser;
+    return {id:rows[0].id,name:chatDisplayName(rows[0].display_name),avatar:rows[0].avatar_url} as ChatUser;
   }
   const session=await getChatSession();
   const supplied=request.headers.get('X-Chat-CSRF')||'';
@@ -82,8 +82,8 @@ const selectMessage=`SELECT m.id,m.user_id,m.body,m.created_at,m.deleted_at,u.di
  FROM chat_messages m JOIN chat_users u ON u.id=m.user_id
  LEFT JOIN chat_messages r ON r.id=m.reply_to LEFT JOIN chat_users ru ON ru.id=r.user_id`;
 export function serializeMessage(row:RowDataPacket) {
-  return {id:row.id,userId:row.user_id,name:row.display_name,avatar:row.avatar_url,example:!!row.example,text:row.deleted_at?'':row.body,deleted:!!row.deleted_at,
-    createdAt:new Date(row.created_at).toISOString(),reply:row.reply_id&&!row.reply_deleted?{id:row.reply_id,userId:row.reply_user_id,name:row.reply_name,text:String(row.reply_body).slice(0,240)}:null};
+  return {id:row.id,userId:row.user_id,name:chatDisplayName(row.display_name),avatar:row.avatar_url,example:!!row.example,text:row.deleted_at?'':row.body,deleted:!!row.deleted_at,
+    createdAt:new Date(row.created_at).toISOString(),reply:row.reply_id&&!row.reply_deleted?{id:row.reply_id,userId:row.reply_user_id,name:chatDisplayName(row.reply_name),text:String(row.reply_body).slice(0,240)}:null};
 }
 export async function listChatMessages(before:number|null,after:number|null) {
   const clause=`WHERE m.deleted_at IS NULL AND ${visibleMessage}`+(before?' AND m.id < ?':after?' AND m.id > ?':'');

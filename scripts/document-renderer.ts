@@ -10,6 +10,8 @@ import { encodeSeoRouteId, isDateWithinFestival } from '../src/seo/seoRouteUtils
 import { getSelectableHeadlinerYears } from '../src/utils/headlinerYears';
 import { aiDiscoveryFiles } from './ai-discovery';
 import { formatFestivalDateRange } from '../src/utils/festivalContent';
+import { HOME_GUIDE_LINKS } from '../src/constants/homeGuide';
+import { getHomeHeroEyebrow } from '../src/theme/homeHero';
 import { APP_STORES } from '../src/constants/appDownload';
 import { FESTIVAL_WEB_CSS } from '../src/theme/festival.web';
 import { LEGAL_SECTIONS } from '../src/constants/legalContent';
@@ -100,7 +102,7 @@ function makeRouteSpecs(data: AppData): RouteSpec[] {
     {
       path: '/', routeName: 'HomeTab', heading: `Увидимся на Улетай ${data.festival.year}`,
       details: [
-        `${festivalDates} · ${festivalPlace}`,
+        getHomeHeroEyebrow(data.festival),
         `Объявлено артистов — ${uniqueArtists.filter(a => a.years.includes(data.festival.year)).length}. ${hasCurrentSchedule ? 'Смотрите программу по дням и сценам.' : 'Расписание концертов ещё не опубликовано.'}`,
       ],
     },
@@ -304,13 +306,19 @@ const primaryNavigation = (festivalYear: number) => [
   { href: '/help', label: 'Помощь' },
 ];
 
-function fallbackMarkup(route: GeneratedRoute, festivalYear: number): string {
+function fallbackMarkup(route: GeneratedRoute, festival: AppData['festival']): string {
+  const festivalYear = festival.year;
   if (route.path === '/') {
     const buttons = APP_STORES.map((store) => {
       const content = `<img src="${store.image}" alt="" width="32" height="32"><span><small>Доступно в</small><strong>${htmlEscape(store.name)}</strong></span>`;
       return `<a class="fest-button fest-store-button" data-store="${htmlEscape(store.name)}" href="${htmlEscape(store.href)}" aria-label="Скачать Улетай в ${htmlEscape(store.name)}">${content}</a>`;
     }).join('');
-    return `<section id="seo-fallback" class="fest-screen" tabindex="0"><div class="fest-hero"><img class="fest-hero-media" src="/hero-video-poster.webp" alt="Рок-фестиваль Улетай: сцена и зрители"><div class="fest-hero-copy"><h1>Увидимся на<br>Улетай ${festivalYear}</h1><p>${htmlEscape(route.details?.[0])}</p><div class="fest-hero-actions"><a class="fest-button" data-primary="true" href="/headliners/${festivalYear}">Кто приедет?</a></div></div></div><div class="fest-inner"><section><div class="fest-heading"><h2>Хедлайнеры</h2><a class="fest-pill" href="/headliners/${festivalYear}">Все артисты</a></div><p>${htmlEscape(route.details?.[1])}</p><nav aria-label="Разделы фестиваля">${primaryNavigation(festivalYear).slice(1).map(item => `<a href="${item.href}">${item.label}</a>`).join(' · ')} · <a href="https://uletayfest.ru/">Организатор</a></nav></section><section class="fest-downloads"><h2>Скачать приложение</h2><div class="fest-download-buttons">${buttons}</div></section></div></section>`;
+    return `<section id="seo-fallback" class="fest-screen" tabindex="0"><div class="fest-hero"><img class="fest-hero-media" src="/hero-video-poster.webp" alt="Рок-фестиваль Улетай: сцена и зрители"><div class="fest-hero-copy"><div class="fest-eyebrow">${htmlEscape(route.details?.[0])}</div><h1>Увидимся на<br>Улетай ${festivalYear}</h1><div class="fest-hero-actions"><a class="fest-button" data-primary="true" href="/headliners/${festivalYear}">Кто приедет?</a></div></div></div><div class="fest-inner"><section><div class="fest-heading"><h2>Хедлайнеры</h2><a class="fest-pill" href="/headliners/${festivalYear}">Все артисты</a></div><p>${htmlEscape(route.details?.[1])}</p><a href="/autographs">Автографы</a></section>
+      <section class="fest-home-guide" aria-labelledby="festival-location">
+        <div class="fest-home-place"><h2 id="festival-location">${htmlEscape(formatFestivalDateRange(festival))}</h2><p class="fest-muted">${htmlEscape(VENUE)}</p></div>
+        <nav aria-label="Гид по фестивалю">${HOME_GUIDE_LINKS.map(item => `<a class="fest-pill" href="${item.href}">${item.label}</a>`).join('')}</nav>
+        <a class="fest-organizer" href="https://uletayfest.ru/" rel="noopener noreferrer" target="_blank">Сайт организатора ↗</a>
+      </section><section class="fest-downloads"><h2>Скачать приложение</h2><div class="fest-download-buttons">${buttons}</div></section></div></section>`;
   }
 
   const details = route.details?.filter(Boolean) ?? [];
@@ -418,7 +426,7 @@ function renderRouteHtml(template: string, route: GeneratedRoute, data: AppData)
   );
   html = html.replace(
     /<(div|main)\s+id=["']root["']\s*><\/\1>/i,
-    (_match, tag: string) => `<${tag} id="root">${fallbackMarkup(route, data.festival.year)}</${tag}>`,
+    (_match, tag: string) => `<${tag} id="root">${fallbackMarkup(route, data.festival)}</${tag}>`,
   );
   return html;
 }

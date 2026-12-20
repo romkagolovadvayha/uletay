@@ -103,7 +103,7 @@ export function popInactiveNestedTabStacks(
 export function syncNestedStacksWithActiveTab(navigation: RootTabNavigation) {
   const state = navigation.getState();
   const activeTabName = state.routes[state.index ?? 0]?.name;
-  popInactiveNestedTabStacks(navigation, activeTabName);
+  if (activeTabName !== 'ChatTab') popInactiveNestedTabStacks(navigation, activeTabName);
 }
 
 export function openScheduleTabMain(navigation: NavigationProp<RootTabParamList>) {
@@ -176,7 +176,8 @@ export function createNestedTabListeners(
 ) {
   return {
     blur: () => {
-      popTabStackToMain(navigation, tabName);
+      const state = navigation.getState();
+      if (state.routes[state.index].name !== 'ChatTab') popTabStackToMain(navigation, tabName);
     },
     tabPress: (event: { preventDefault: () => void }) => {
       if (onTabPress) {

@@ -15,6 +15,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { openChatAction } from '../navigation/ChatReturn';
 import { useAppData } from '../context/DataContext';
 import { useFestivalActive } from '../hooks/useFestivalActive';
 import { useIsDesktopWeb } from '../hooks/useIsDesktopWeb';
@@ -147,6 +148,11 @@ export function TabletSidebar({ state, descriptors, navigation }: BottomTabBarPr
       return;
     }
     if (routeName === 'MoreTab') {
+      return;
+    }
+    if (routeName === 'ChatTab') {
+      const action = openChatAction(state);
+      if (action) navigation.dispatch(action);
       return;
     }
     resetAllNestedTabStacks(tabNavigation);
@@ -310,7 +316,6 @@ export function TabletSidebar({ state, descriptors, navigation }: BottomTabBarPr
       {isDesktop ? (
         <View style={styles.sidebarFooter}>
           <Text style={styles.sidebarFooterText}>МУЗЫКА · ЛЮДИ · СВОБОДА</Text>
-          <Text style={styles.sidebarFooterIndex}>{data.festival.ageRating}</Text>
         </View>
       ) : null}
     </View>
@@ -374,11 +379,8 @@ const styles = StyleSheet.create({
     borderBottomColor: '#2A2D27',
     ...webStyle({ borderTopColor: colors.border, borderBottomColor: colors.border }),
   },
-  sidebarFooter: { flexDirection: 'row', alignItems: 'center', marginTop: 17, paddingHorizontal: 7 },
-  sidebarFooterText: { ...appFont('semiBold'), color: '#5E635A', fontSize: 6.5, letterSpacing: 1.1, flex: 1 ,
+  sidebarFooter: { alignItems: 'center', marginTop: 17, paddingHorizontal: 7 },
+  sidebarFooterText: { ...appFont('semiBold'), color: '#5E635A', fontSize: 8, letterSpacing: 1.1, textAlign: 'center',
     ...webStyle({ fontSize: 10, lineHeight: 14, letterSpacing: 0, color: colors.textMuted }),
-  },
-  sidebarFooterIndex: { ...appFont('bold'), color: '#73786E', fontSize: 8 ,
-    ...webStyle({ fontSize: 12, color: colors.textMuted }),
   },
 });

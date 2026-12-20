@@ -28,6 +28,7 @@ import {
   createNestedTabListeners,
 } from './scheduleNavigation';
 import { FestivalNavigationGuard } from './FestivalNavigationGuard';
+import { openChatAction } from './ChatReturn';
 import { lazyScreen } from './lazyScreen';
 
 const LazyFavoriteNotificationHost = React.lazy(() =>
@@ -275,13 +276,20 @@ function RootTabs() {
         options={{
           title: 'Расписание',
           tabBarIcon: ({ color, focused }) => <TabIcon name={!focused ? 'calendar-outline' : 'calendar'} color={color} />,
-          popToTopOnBlur: true,
         }}
       />
       <Tab.Screen
         name="ChatTab"
         component={ChatScreen}
-        listeners={({ navigation }) => createFlatTabListeners(navigation)}
+        listeners={({ navigation }) => ({
+          tabPress: event => {
+            const action = openChatAction(navigation.getState());
+            if (action) {
+              event.preventDefault();
+              navigation.dispatch(action);
+            }
+          },
+        })}
         options={{
           title: 'Общий чат',
           tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'chatbubbles' : 'chatbubbles-outline'} color={color} />,
@@ -312,7 +320,6 @@ function RootTabs() {
         options={{
           title: 'Автографы',
           tabBarIcon: ({ color, focused }) => <TabIcon name={!focused ? 'ticket-outline' : 'ticket'} color={color} />,
-          popToTopOnBlur: true,
         }}
       />
       <Tab.Screen
@@ -331,7 +338,6 @@ function RootTabs() {
         options={{
           title: 'Лайн-ап',
           tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'people' : 'people-outline'} color={color} />,
-          popToTopOnBlur: true,
         }}
       />
       <Tab.Screen
@@ -357,7 +363,6 @@ function RootTabs() {
         options={{
           title: 'Ещё',
           tabBarIcon: ({ color }) => <TabIcon name={'ellipsis-horizontal'} color={color} />,
-          popToTopOnBlur: true,
           tabBarButton: isTablet ? () => null : undefined,
         }}
       />

@@ -5,6 +5,61 @@ import { build } from 'esbuild';
 import { require as load } from 'tsx/cjs/api';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+// Simulate a mobile page and run the real lifecycle callbacks. No videos or
+// browser services are requested when running this test in CI.
+const home = read('src/screens/FestivalHomeView.tsx');
+assert.doesNotMatch(home, /toggleSeconds|showSeconds|video\.toggle|Скрыть секунды|Показать секунды/);
+assert.match(home, /muted loop playsInline controls=\{false\}/);
+assert.match(read('src/components/CountdownTimer.tsx'), /value: pad\(countdown.seconds\), label: 'СЕКУНД'/);
+const hero = await build({entryPoints:['src/hooks/useHeroVideo.web.ts'], platform:'node',
+  format:'cjs', bundle:true, write:false, external:['react']});
+const mobile = new EventTarget(), network = new EventTarget(), reduced = new EventTarget();
+const frames = new Map(), effects = [], state = [], mediaCalls = [];
+const mediaElement = { muted:false, play() {mediaCalls.push('play');return Promise.resolve();}, pause(){mediaCalls.push('pause');} };
+let n=0, intersect;
+const heroModule = {exports:{}};
+const renderHero = () => {
+  let slot = 0;
+  effects.length = 0;
+  const react = {
+    useEffect: fn => effects.push(fn),
+    useState: initial => { const i=slot++;state[i]??=initial;return [state[i],x=>{state[i]=x;}]; },
+  };
+  runInNewContext(hero.outputFiles[0].text, {
+    module:heroModule, exports:heroModule.exports, require:()=>react, DOMException,
+    document:mobile, navigator:{connection:network}, window:{matchMedia:query=>query.includes('reduced-motion')?reduced:{matches:true}},
+    requestAnimationFrame:fn=>{frames.set(++n,fn);return n;},cancelAnimationFrame:id=>frames.delete(id),
+    IntersectionObserver:class {constructor(fn){intersect=isIntersecting=>fn([{isIntersecting}]);}observe(){}disconnect(){}},
+  });
+  return heroModule.exports.useHeroVideo(true, {current:mediaElement});
+};
+const nextFrame = () => {const callbacks=[...frames.values()];frames.clear();callbacks.forEach(fn=>fn());};
+assert.equal(renderHero().enabled,false);
+const stopMotion = effects[0]();
+nextFrame();
+assert.equal(renderHero().enabled,false,'The poster is the first frame');
+nextFrame();
+assert.equal(renderHero().enabled,true,'Mobile video starts automatically without a click or a catalog response');
+const stopPlayback = effects[1]();
+intersect(true);
+assert.equal(mediaElement.muted,true);
+mobile.hidden=true; mobile.dispatchEvent(new Event('visibilitychange'));
+mobile.hidden=false; mobile.dispatchEvent(new Event('visibilitychange'));
+intersect(false);
+assert.deepEqual(mediaCalls,['play','pause','play','pause']);
+for (const [target, key, blocked] of [[network,'saveData',true],[network,'effectiveType','2g'],[reduced,'matches',true]]) {
+  target[key]=blocked; target.dispatchEvent(new Event('change'));nextFrame();nextFrame();
+  assert.equal(renderHero().enabled,false);
+  delete target[key];target.dispatchEvent(new Event('change'));nextFrame();nextFrame();
+  assert.equal(renderHero().enabled,true);
+}
+mediaElement.play=async()=>{throw new DOMException('Autoplay blocked','NotAllowedError');};
+intersect(true);await new Promise(resolve=>setImmediate(resolve));
+assert.equal(renderHero().failed,true,'Blocked autoplay falls back to the poster');
+stopPlayback();
+stopMotion();
+console.log('Home: seconds, poster, muted mobile playback, pause/resume, reduced motion, data saving and autoplay rejection OK');
+
 const { createDocumentRenderer } = load('./document-renderer.ts', import.meta.url);
 const { applyWebLineup } = load('../src/utils/webLineup.ts', import.meta.url);
 const { isCatalogPath, pendingWebDocument } = load('../src/utils/webDocument.ts', import.meta.url);

@@ -3,7 +3,7 @@ import { foodReviewYear, foodVendorId, readFoodReviewInput, type FoodRating, typ
 import { getPool } from './db';
 import { getClientDirectory } from './app-data';
 import { ChatError, requireChatUser } from './chat';
-import { chatId } from './chat-input';
+import { chatDisplayName, chatId } from './chat-input';
 import { jsonResponse } from './api-response';
 import { readRequestJson, RequestJsonError } from './request-json';
 import { consumeRateLimit, RateLimitError, requestSource } from './rate-limit';
@@ -30,7 +30,7 @@ async function vendor(value: unknown) {
 const visible = 'r.deleted_at IS NULL AND u.is_active=TRUE';
 const select = 'SELECT r.*,u.display_name,u.avatar_url FROM foodcourt_reviews r JOIN chat_users u ON u.id=r.user_id';
 function serialize(row: RowDataPacket): FoodReview {
-  return { id: Number(row.id), vendorId: row.vendor_id, userId: Number(row.user_id), name: row.display_name, avatar: row.avatar_url,
+  return { id: Number(row.id), vendorId: row.vendor_id, userId: Number(row.user_id), name: chatDisplayName(row.display_name), avatar: row.avatar_url,
     stars: Number(row.stars), text: row.body, year: Number(row.review_year), createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString() };
 }
 export async function getFoodRatings(): Promise<FoodRatingsFeed> {

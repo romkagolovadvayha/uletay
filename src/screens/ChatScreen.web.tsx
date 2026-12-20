@@ -5,6 +5,8 @@ import { apiFetch } from '../api/apiFetch';
 import { API_BASE_URL } from '../config/api';
 import { FestivalIcon } from '../components/FestivalIcon.web';
 import { ChatBubble } from '../components/ChatBubble.web';
+import { goBackFromChat } from '../navigation/ChatReturn';
+import { chatComposer } from '../theme/chat';
 import { LiquidDialog } from '../components/LiquidDialog';
 import { DeferredIonicons } from '../components/DeferredIonicons';
 import { useWebCommunityAuth } from '../context/CommunityAuthContext.web';
@@ -28,18 +30,65 @@ async function result<T>(response:Response):Promise<T>{const payload=await respo
 
 
 export function ChatScreen() {
+  const container = useRef<HTMLElement>(null);
   const {messages,loading,loadingOlder,hasMore,error:feedError,focused}=useChatMessages();const {session,refresh:refreshSession,clear:clearSession}=useWebCommunityAuth();const sessionRef=useRef(session);
   const messagesRef=useRef<Message[]>([]);
   const [draft,setDraft]=useState(readDraft);const [reply,setReply]=useState<Message|null>(null);const [sending,setSending]=useState(false);const sendingRef=useRef(false);
   const [error,setError]=useState('');const [notice,setNotice]=useState('');const [newCount,setNewCount]=useState(0);const [deleteTarget,setDeleteTarget]=useState<number|null>(null);
   const [accountOpen,setAccountOpen]=useState(false);const [loginRequested,setLoginOpen]=useState(false);const loginOpen=loginRequested&&!session?.user;const feed=useRef<HTMLDivElement>(null);const input=useRef<HTMLTextAreaElement>(null);
   const [selectedMessageId,setSelectedMessageId]=useState<number|null>(null);
+  const resizeInput = useCallback(() => {
+    const node = input.current;
+    if (!node || !node.clientWidth) return;
+    node.style.height = chatComposer.minHeight + 'px';
+    node.style.height = Math.min(chatComposer.maxHeight, node.scrollHeight) + 'px';
+  }, []);
+  useLayoutEffect(() => {
+    if (focused) resizeInput();
+  }, [draft, focused, resizeInput]);
+  useLayoutEffect(() => {
+    const node = container.current;
+    if (!node || !focused) return;
+    const viewport = window.visualViewport;
+    const layout = () => {
+      // On mobile Safari and Android the keyboard may only shrink the visual
+      // viewport. Use the actual overlap so a resized layout never pays twice.
+      const rect = node.getBoundingClientRect();
+      const view = viewport && viewport.scale === 1 ? viewport : null;
+      const top = view ? Math.max(0, view.offsetTop - rect.top) : 0;
+      const bottom = view ? Math.max(0, rect.bottom - view.offsetTop - view.height) : 0;
+      node.style.setProperty('--chat-visible-top', top + 'px');
+      node.style.setProperty('--chat-keyboard', bottom + 'px');
+      if (bottom > 0 || top > 0) node.style.setProperty('--chat-safe-bottom', '0px');
+      else node.style.removeProperty('--chat-safe-bottom');
+      resizeInput();
+    };
+    layout();
+    const observer = new ResizeObserver(layout);
+    observer.observe(node, { box: 'border-box' });
+    viewport?.addEventListener('resize', layout);
+    viewport?.addEventListener('scroll', layout);
+    return () => {
+      observer.disconnect();
+      viewport?.removeEventListener('resize', layout);
+      viewport?.removeEventListener('scroll', layout);
+    };
+  }, [focused, resizeInput]);
   const [blocked,setBlocked]=useState<number[]>(()=>typeof window==='undefined'?[]:readBlockedUsers(localStorage.getItem(CHAT_BLOCKED_KEY)));
   const visible=useMemo(()=>visibleChatMessages(messages,blocked),[messages,blocked]);
   const blockSelected=()=>{if(!selectedMessage)return;const ids=[...new Set([...blocked,selectedMessage.userId])];setBlocked(ids);try{localStorage.setItem(CHAT_BLOCKED_KEY,JSON.stringify(ids));}catch{}setSelectedMessageId(null);setReply(null);setNotice('Участник заблокирован. Его сообщения скрыты.');};
   const selectedMessage=messages.find(message=>message.id===selectedMessageId&&!message.deleted)||null;
   const scrollIntent=useRef<{type:'bottom'}|{type:'preserve';height:number;top:number}|null>(null);const nearBottom=useRef(true);const requestRef=useRef<{text:string;replyTo:number|null;id:string}|null>(null);
   const headers=useCallback(()=>({'Content-Type':'application/json',Accept:'application/json',...(sessionRef.current?{'X-Chat-CSRF':sessionRef.current.csrf,...(sessionRef.current.bearer?{Authorization:`Bearer ${sessionRef.current.bearer}`}:{})}:{})}),[]);
+  useEffect(() => {
+    if (!focused) return;
+    return () => {
+      setAccountOpen(false);
+      setLoginOpen(false);
+      setSelectedMessageId(null);
+      setDeleteTarget(null);
+    };
+  }, [focused]);
   useEffect(()=>{sessionRef.current=session;},[session]);
   useEffect(()=>{const timer=setTimeout(()=>{try{localStorage.setItem(DRAFT_KEY,draft);}catch{}},200);return()=>clearTimeout(timer);},[draft]);
   useLayoutEffect(()=>{
@@ -109,8 +158,12 @@ export function ChatScreen() {
   const logout=async()=>{try{await result(await apiFetch('/chat/session',{method:'DELETE',headers:headers(),credentials:'include'}));clearSession();sessionRef.current=null;setLoginOpen(false);setAccountOpen(false);setDraft('');setReply(null);try{localStorage.removeItem(DRAFT_KEY);}catch{}await refreshSession();}catch(error){setError((error as Error).message);}};
   const jumpBottom=()=>{if(feed.current){feed.current.scrollTo({top:feed.current.scrollHeight,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});setNewCount(0);nearBottom.current=true;}};
   const authError=typeof window!=='undefined'?new URLSearchParams(window.location.search).get('auth'):null;
-  return <section className="fest-chat" aria-label="Общий чат фестиваля">
-    <header className="fest-chat-header"><FestivalIcon name="chat" size={26}/><div style={{flex:1}}><h1>Общий чат</h1></div><button type="button" className="fest-icon" aria-label="Аккаунт и настройки чата" aria-haspopup="dialog" onClick={()=>sessionRef.current?.user?setAccountOpen(true):requestLogin()}><FestivalIcon name="settings"/></button></header>
+  return <section ref={container} className="fest-chat" aria-label="Общий чат фестиваля">
+    <header className="fest-chat-header">
+      <button type="button" className="fest-icon" aria-label="Назад" onClick={goBackFromChat}><FestivalIcon name="back"/></button>
+      <div style={{flex:1}}><h1>Общий чат</h1></div>
+      <button type="button" className="fest-icon" aria-label="Аккаунт и настройки чата" aria-haspopup="dialog" onClick={()=>sessionRef.current?.user?setAccountOpen(true):requestLogin()}><FestivalIcon name="settings"/></button>
+    </header>
     <div ref={feed} className="fest-chat-feed" role="log" aria-label="Сообщения общего чата" aria-live="polite" aria-relevant="additions" onScroll={()=>{const node=feed.current;if(node)nearBottom.current=node.scrollHeight-node.scrollTop-node.clientHeight<100;}}>
       {hasMore?<button type="button" className="fest-pill fest-chat-load" disabled={loadingOlder} onClick={()=>void older()}>{loadingOlder?'Загружаем…':'Предыдущие сообщения'}</button>:null}
       {loading?<p role="status" className="fest-muted">Загружаем сообщения…</p>:messages.length===0?<div className="fest-empty"><FestivalIcon name="chat" size={48}/><h2 className="fest-display" style={{fontSize:40}}>Здесь собираются свои</h2><p className="fest-muted">Поздоровайся, найди компанию или спроси о фестивале.</p></div>:visible.map((message,index)=><React.Fragment key={message.id}>

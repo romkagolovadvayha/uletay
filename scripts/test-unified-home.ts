@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildFestivalHomeModel } from '../src/screens/festivalHomeModel';
+import { getHomeHeroEyebrow } from '../src/theme/homeHero';
+import { formatFestivalDateRange } from '../src/utils/festivalContent';
 import type { AppData } from '../src/types';
 
 const data=JSON.parse(readFileSync(new URL('../public/api/data',import.meta.url),'utf8')) as AppData;
 const resolveMedia=(path?:string)=>path?new URL(path,'https://preview.example').href:undefined;
 const model=buildFestivalHomeModel(data,resolveMedia);
 assert.equal(model.festival.year,data.festival.year);
+const festival = { ...model.festival, ageRating: 'Можно с детьми' };
+assert.equal(getHomeHeroEyebrow(festival), festival.locationShort + ' · ' + formatFestivalDateRange(festival));
+assert.equal(getHomeHeroEyebrow({ ...festival, startDate: undefined }), festival.locationShort + ' · ' + festival.year);
 assert.equal(model.hasCurrent,true);
 assert.equal(model.lineupYear,data.festival.year);
 assert.equal(model.artists.length,6);
