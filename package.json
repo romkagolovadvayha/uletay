@@ -59,7 +59,8 @@
     "react-native-svg": "15.15.4",
     "react-native-web": "^0.21.2",
     "react-native-webview": "13.16.1",
-    "react-native-worklets": "0.10.1"
+    "react-native-worklets": "0.10.1",
+    "web-vitals": "^5.3.0"
   },
   "devDependencies": {
     "@maplibre/maplibre-gl-style-spec": "26.2.1",
@@ -80,7 +81,19 @@
     "tsx": "^4.22.5",
     "typescript": "~6.0.3"
   },
+  "overrides": {
+    "expo": { "@expo/cli": "57.0.35" },
+    "@bacons/xcode": { "@xmldom/xmldom": "0.8.15", "uuid": "11.1.1" },
+    "@typescript-eslint/parser": "8.76.0",
+    "@typescript-eslint/eslint-plugin": "8.76.0",
+    "css-what@6": "8.1.0",
+    "glob@>=10 <14.0.6": "14.0.9",
+    "minimatch@>=7 <11.0.8": "11.0.19",
+    "image-size@1": "2.4.0",
+    "zod@3": "4.6.7"
+  },
   "scripts": {
+    "test:documents": "tsx scripts/test-public-documents.ts",
     "test:quiz": "tsx scripts/test-uletay-quiz.ts",
     "test:food-reviews": "node scripts/test-food-reviews.mjs",
     "test:packing": "node scripts/test-packing-list.mjs",
@@ -165,7 +178,7 @@
     "cms:migrate": "npm --prefix cms run db:migrate",
     "cms:typecheck": "npm --prefix cms run typecheck",
     "check": "npm run typecheck && npm run cms:typecheck && npm run lint",
-    "test": "npm run test:audit-fixes && npm run test:hero-video && npm run test:push-registration && npm run test:wishes && npm run test:chat-preload && npm run test:food-reviews && npm run test:packing && npm run test:quiz && npm run test:api-url && npm run test:sw && npm run test:push-web && npm run test:ai && npm run test:compat && npm --prefix cms run test:admin && npm --prefix cms run test:auth && npm run test:notification-settings && npm run test:festival-activity && npm run test:festival-activity:bridge && npm --prefix cms run test:live-activities"
+    "test": "npm run test:documents && node scripts/test-web-audit.mjs && npm run test:audit-fixes && npm run test:hero-video && npm run test:push-registration && npm run test:wishes && npm run test:chat-preload && npm run test:food-reviews && npm run test:packing && npm run test:quiz && npm run test:api-url && npm run test:sw && npm run test:push-web && npm run test:ai && npm run test:compat && npm --prefix cms run test:admin && npm --prefix cms run test:auth && npm run test:notification-settings && npm run test:festival-activity && npm run test:festival-activity:bridge && npm --prefix cms run test:live-activities"
   },
   "private": true,
   "engines": {

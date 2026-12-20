@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AppDataConflictError, AppDataValidationError, getAppDataRevision, getClientAppData, saveAppData, validateAppData } from '@/lib/app-data';
+import { AppDataConflictError, AppDataValidationError, getClientAppResponse, saveClientAppData, validateAppData } from '@/lib/app-data';
 import { verifyBearerToken } from '@/lib/auth';
 import { corsHeaders, jsonResponse, optionsResponse } from '@/lib/api-response';
 import { readRequestJson, RequestJsonError } from '@/lib/request-json';
@@ -11,16 +11,17 @@ export async function OPTIONS() {
 
 export async function GET(request: NextRequest) {
   try {
-    const etag = `"${await getAppDataRevision()}"`;
+    const snapshot = await getClientAppResponse();
+    const etag = `"${snapshot.revision}"`;
     if (matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
       return new NextResponse(null, { status: 304, headers: { ...corsHeaders(), ETag: etag, 'Cache-Control': 'no-cache' } });
     }
-    const data = await getClientAppData();
-    return NextResponse.json(data, {
+    return new NextResponse(snapshot.json, {
       status: 200,
       headers: {
         ...corsHeaders(),
-        ETag: `"${data.revision}"`,
+        ETag: etag,
+        'Content-Type': 'application/json',
         'Cache-Control': 'no-cache',
       },
     });
@@ -38,7 +39,7 @@ export async function PUT(request: NextRequest) {
     if (!validateAppData(body)) {
       return jsonResponse({ error: 'Invalid payload' }, 400);
     }
-    await saveAppData(body);
+    await saveClientAppData(body);
     return jsonResponse({ ok: true, revision: body.revision });
   } catch (error) {
     if (error instanceof RequestJsonError) return jsonResponse({ error: error.message }, error.status);

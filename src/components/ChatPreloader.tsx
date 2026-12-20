@@ -4,16 +4,17 @@ import { chatStore } from '../api/chatStore';
 import { API_BASE_URL } from '../config/api';
 import { loadChatBlockedUsers } from '../api/chatBlockedUsers';
 
-// One connection/polling loop for the whole application, independent of routes.
-export function ChatPreloader() {
+// Chat messages stay in memory across tabs, but only a visible chat needs a stream.
+export function useChatTransport(focused: boolean) {
   useEffect(() => {
+    if (!focused) return;
     if (Platform.OS !== 'web') void loadChatBlockedUsers();
     let disposed = false, stream: EventSource | null = null, live = false;
     let retry: ReturnType<typeof setTimeout> | undefined, lastPoll = 0;
     const active = () => Platform.OS === 'web' ? !document.hidden : AppState.currentState == null || AppState.currentState === 'active';
     const poll = (force = false) => {
       if (disposed || !active()) return;
-      if (!force && live && Date.now() - lastPoll < 20_000) return;
+      if (!force && live && Date.now() - lastPoll < 60_000) return;
       lastPoll = Date.now();
       void chatStore.refresh(force);
     };
@@ -21,7 +22,7 @@ export function ChatPreloader() {
     const connect = () => {
       if (disposed || !active() || stream || Platform.OS !== 'web' || typeof EventSource === 'undefined') return;
       const connection = new EventSource(`${API_BASE_URL}/chat/events`); stream = connection;
-      connection.onopen = () => { if (stream === connection) { live = true; poll(true); } };
+      connection.onopen = () => { if (stream === connection) { live = true; if (Date.now() - lastPoll > 4_000) poll(true); } };
       connection.addEventListener('chat', event => {
         if (disposed || stream !== connection) return;
         try {
@@ -35,13 +36,11 @@ export function ChatPreloader() {
     const wake = () => { if (active()) { poll(true); connect(); } else close(); };
     wake();
     const timer = setInterval(() => { poll(); }, 4000);
-    const moduleTimer = setTimeout(() => { void import('../screens/ChatScreen').catch(() => undefined); }, 300);
     const subscription = AppState.addEventListener('change', wake);
     if (Platform.OS === 'web') { document.addEventListener('visibilitychange', wake); window.addEventListener('online', wake); }
     return () => {
-      disposed = true; clearInterval(timer); clearTimeout(moduleTimer); close(); subscription.remove();
+      disposed = true; clearInterval(timer); close(); subscription.remove();
       if (Platform.OS === 'web') { document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); }
     };
-  }, []);
-  return null;
+  }, [focused]);
 }

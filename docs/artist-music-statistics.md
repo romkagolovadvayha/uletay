@@ -25,9 +25,7 @@ preserved. `--from-snapshot` applies the reviewed release data without networkin
 Deployments run this import idempotently and never replace a newer snapshot with
 an older one; a snapshot for a different festival is skipped.
 
-CMS editing and catalog normalization preserve `musicStats`. Last.fm can keep
-updating biographies and tracks; those refreshes do not write the independent
-snapshot. The public API applies the product mapping after all Last.fm merging,
+CMS editing and catalog normalization preserve `musicStats`. Previously stored Last.fm profiles are read locally. Remote sync is disabled. The public API applies the product mapping after all Last.fm merging,
 so even a newer Last.fm timestamp cannot replace these counters. Client screens
 and public field names remain exactly as before. No attribution caption is added.
 

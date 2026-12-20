@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import type { AppData } from '../types';
 import type { SeoMeta } from './routeSeo';
 import { getCanonicalUrl } from './routeSeo';
-import { buildWebStructuredData } from './structuredData';
+import { buildWebStructuredData, socialImage } from './structuredData';
 import {
   DEFAULT_KEYWORDS,
   DEFAULT_SOCIAL_IMAGE_URL,
@@ -118,14 +118,19 @@ export function applyWebSeo(meta: SeoMeta, data: AppData) {
   upsertMeta('og:site_name', meta.siteName, 'property');
   upsertMeta('og:type', 'website', 'property');
   upsertMeta('og:locale', 'ru_RU', 'property');
-  upsertMeta('og:image', DEFAULT_SOCIAL_IMAGE_URL, 'property');
-  upsertMeta('og:image:width', '1024', 'property');
-  upsertMeta('og:image:height', '576', 'property');
-  upsertMeta('og:image:alt', `${meta.siteName} — фестиваль в Удмуртии`, 'property');
+  const image = socialImage(meta, data);
+  upsertMeta('og:image', image.url, 'property');
+  if (image.url === DEFAULT_SOCIAL_IMAGE_URL) {
+    upsertMeta('og:image:width', '1024', 'property');
+    upsertMeta('og:image:height', '576', 'property');
+  } else {
+    document.head.querySelectorAll('meta[property="og:image:width"],meta[property="og:image:height"]').forEach(tag => tag.remove());
+  }
+  upsertMeta('og:image:alt', image.alt, 'property');
 
   upsertMeta('twitter:card', 'summary_large_image');
   upsertMeta('twitter:title', meta.title);
   upsertMeta('twitter:description', socialDescription);
-  upsertMeta('twitter:image', DEFAULT_SOCIAL_IMAGE_URL);
+  upsertMeta('twitter:image', image.url);
   upsertJsonLd(meta, data);
 }

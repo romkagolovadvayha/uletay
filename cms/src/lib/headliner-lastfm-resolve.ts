@@ -1,13 +1,17 @@
 import type { Headliner } from '@/types';
 import type { HeadlinerLastFmProfile } from '@/lastfm-types';
-import { getHeadlinerGroup } from './headliner-groups';
+import { indexHeadliners, resolveHeadlinerGroup } from '../../../shared/headliner-groups';
 import { mergeLastFmProfiles } from './lastfm-merge';
 
 export function resolveHeadlinerLastFm(
   headliner: Headliner,
   allHeadliners: Headliner[],
 ): HeadlinerLastFmProfile | undefined {
-  const group = getHeadlinerGroup(allHeadliners, headliner.id);
+  return resolveProfile(headliner, indexHeadliners(allHeadliners));
+}
+
+function resolveProfile(headliner: Headliner, byId: ReadonlyMap<string, Headliner>) {
+  const group = resolveHeadlinerGroup(byId, headliner.id);
   const profiles = group
     .map((member) => member.lastfm)
     .filter((profile): profile is HeadlinerLastFmProfile => Boolean(profile));
@@ -20,8 +24,9 @@ export function resolveHeadlinerLastFm(
 }
 
 export function resolveAllHeadlinerLastFm(headliners: Headliner[]): Headliner[] {
+  const byId = indexHeadliners(headliners);
   return headliners.map((headliner) => {
-    const lastfm = resolveHeadlinerLastFm(headliner, headliners);
+    const lastfm = resolveProfile(headliner, byId);
     if (!lastfm) {
       return headliner;
     }

@@ -14,6 +14,8 @@ import {
 import { AppData } from '../types';
 import { defaultAppData } from '../storage/dataStore';
 import { colors } from '../theme/colors';
+import { applyWebLineup } from '../utils/webLineup';
+import { pendingWebDocument } from '../utils/webDocument';
 
 export type AppDataSource = 'remote' | 'cache' | 'fallback' | 'demo';
 
@@ -35,17 +37,21 @@ function readCachedAppDataSync(): CachedAppData | null {
   }
 }
 
+function withPreview(data: AppData) {
+  return Platform.OS === 'web' && typeof document !== 'undefined' ? applyWebLineup(data, document) : data;
+}
+
 function getInitialAppData(): InitialAppData {
   const cached = readCachedAppDataSync();
   if (cached) {
     return {
-      data: cached.data,
+      data: withPreview(cached.data),
       dataSource: 'cache',
       fetchedAt: cached.fetchedAt,
     };
   }
   return {
-    data: defaultAppData,
+    data: withPreview(defaultAppData),
     dataSource: 'fallback',
     fetchedAt: null,
   };
@@ -67,6 +73,10 @@ export { DataContext };
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const [initialData] = useState(getInitialAppData);
+  const [bootDocument, setBootDocument] = useState(() =>
+    Platform.OS === 'web' && typeof document !== 'undefined'
+      ? pendingWebDocument(document, initialData.data.revision, navigator.onLine !== false) : null,
+  );
   const [data, setData] = useState<AppData>(initialData.data);
   const [dataSource, setDataSource] = useState<AppDataSource>(initialData.dataSource);
   const [isHydrated, setIsHydrated] = useState(Platform.OS === 'web');
@@ -77,7 +87,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(initialData.fetchedAt);
 
   const applyCachedData = useCallback((cached: CachedAppData) => {
-    setData((current) => current.revision && current.revision === cached.data.revision ? current : cached.data);
+    setData((current) => current.revision ? current : withPreview(cached.data));
     setDataSource('cache');
     setLastFetchedAt(cached.fetchedAt);
     setIsInitialLoading(false);
@@ -100,6 +110,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const applyRefreshResult = useCallback(
     (result: AppDataRefreshResult) => {
+      if (result.status !== 'not-needed') setBootDocument(null);
       if (result.status === 'fresh') {
         applyFreshData(result.cached);
         return;
@@ -143,15 +154,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     let appIsActive = AppState.currentState == null || AppState.currentState === 'active';
 
     const tryRefresh = async (force = false) => {
-      const result = await refreshAppDataInBackground(force);
-      if (cancelled) {
-        return;
+      try {
+        const result = await refreshAppDataInBackground(force);
+        if (!cancelled) applyRefreshResult(result);
+      } catch {
+        if (!cancelled) {
+          setBootDocument(null);
+          setIsInitialLoading(false);
+        }
       }
-      applyRefreshResult(result);
     };
 
     void (async () => {
-      await applyCachedSnapshot();
+      // Web already hydrated synchronously. Do not replace fresh HTML with an older store read.
+      if (Platform.OS !== 'web') await applyCachedSnapshot();
       if (cancelled) {
         return;
       }
@@ -174,8 +190,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const resumeWeb = () => {
       if (document.visibilityState !== 'hidden') void tryRefresh(true);
     };
+    const offlineWeb = () => setBootDocument(null);
     if (Platform.OS === 'web') {
       window.addEventListener('online', resumeWeb);
+      window.addEventListener('offline', offlineWeb);
       window.addEventListener('focus', resumeWeb);
     }
 
@@ -185,6 +203,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       appStateSubscription.remove();
       if (Platform.OS === 'web') {
         window.removeEventListener('online', resumeWeb);
+        window.removeEventListener('offline', offlineWeb);
         window.removeEventListener('focus', resumeWeb);
       }
     };
@@ -212,6 +231,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         />
       </View>
     );
+  }
+
+  if (bootDocument) {
+    // React clears the Expo root on mount. Reattach the existing node before
+    // paint so links, scroll position and verified text survive the API wait.
+    return <div ref={host => {
+      if (host && bootDocument.parentNode !== host) host.appendChild(bootDocument);
+    }} style={{width:'100%', height:'100%'}}/>;
   }
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

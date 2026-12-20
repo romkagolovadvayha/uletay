@@ -1,3 +1,4 @@
+import { uniqueArtistProfiles } from '../../shared/artist-identity';
 import React, { useDeferredValue, useMemo, useRef, useState } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { HeadlinersStackParamList, MoreStackParamList } from '../navigation/types';
@@ -26,7 +27,7 @@ export function HeadlinersScreen({navigation,route}:Props) {
   const previous=hasYear?undefined:getPreviousHeadlinerYears(data.headliners,Number(activeYear),1)[0];
   const displayedYear=previous??Number(activeYear);
   const items=useMemo(()=>{
-    let list=filterHeadlinersList(data.headliners,{year:displayedYear,query:deferredQuery,sort:filters.sort==='alpha'?'popularity':filters.sort});
+    let list=filterHeadlinersList(uniqueArtistProfiles(data.headliners),{year:displayedYear,query:deferredQuery,sort:filters.sort==='alpha'?'popularity':filters.sort});
     if(filters.saved)list=list.filter(item=>favorites.isArtistFavorite(item.id));
     if(filters.sort==='alpha')list.sort((a,b)=>a.name.localeCompare(b.name,'ru'));
     return list;
@@ -34,9 +35,9 @@ export function HeadlinersScreen({navigation,route}:Props) {
   const closeSearch=()=>{setSearch(false);setQuery('');navigation.setParams({search:undefined});searchButton.current?.focus({preventScroll:true});};
   const activeFilters=filters.saved||filters.sort!=='popularity';
   return <section className="fest-screen fest-lineup-screen" aria-label="Лайн-ап"><div className="fest-inner">
-    <header className="fest-heading"><div><div className="fest-eyebrow">{Number(activeYear)===data.festival.year?`Улетай ${activeYear}`:'Архив фестиваля'}</div><h1>Лайн-ап</h1></div><div className="fest-tools"><button type="button" className="fest-icon" aria-label="Открыть фильтры артистов" aria-haspopup="dialog" aria-expanded={panel} aria-pressed={!!activeFilters} onClick={()=>{setDraft(filters);setPanel(true);}}><FestivalIcon name="filter"/></button><button ref={searchButton} type="button" className="fest-icon" aria-label={search?'Закрыть поиск':'Открыть поиск артистов'} aria-expanded={search} onClick={()=>search?closeSearch():setSearch(true)}><FestivalIcon name={search?'close':'search'}/></button></div></header>
+    <header className="fest-heading"><div><div className="fest-eyebrow">{Number(activeYear)===data.festival.year?`Улетай ${activeYear}`:`Архив фестиваля · ${activeYear}`}</div><h1>Лайн-ап</h1></div><div className="fest-tools"><button type="button" className="fest-icon" aria-label="Открыть фильтры артистов" aria-haspopup="dialog" aria-expanded={panel} aria-pressed={!!activeFilters} onClick={()=>{setDraft(filters);setPanel(true);}}><FestivalIcon name="filter"/></button><button ref={searchButton} type="button" className="fest-icon" aria-label={search?'Закрыть поиск':'Открыть поиск артистов'} aria-expanded={search} onClick={()=>search?closeSearch():setSearch(true)}><FestivalIcon name={search?'close':'search'}/></button></div></header>
     <FestivalSearch open={search} value={query} onChange={setQuery} onClose={closeSearch}/>
-    <div className="fest-lineup-selectors"><FestivalCarousel items={years} value={activeYear} onChange={year=>navigation.setParams({year})} label="Год фестиваля"/></div>
+    <div className="fest-lineup-selectors"><FestivalCarousel href={year=>`/headliners/${year}`} items={years} value={activeYear} onChange={year=>navigation.setParams({year})} label="Год фестиваля"/></div>
     {previous?<div className="fest-notice">Состав {activeYear} года ещё не объявлен. Ниже — артисты предыдущего фестиваля <strong>{previous}</strong> года.</div>:null}
     {query||activeFilters?<p className="fest-muted" aria-live="polite" style={{marginBottom:18}}>Найдено: {items.length} · <button type="button" className="fest-text-button" onClick={()=>{setQuery('');setFilters(defaults);}}>Сбросить</button></p>:null}
     {items.length?<div className="fest-grid">{items.map(artist=><FestivalArtistTile key={artist.id} id={artist.id} name={artist.name} imageUrl={artist.imageUrl} alternateName={getHeadlinerDisplayAlternateNames(artist).join(' · ')} subtitle={getArtistGenres(artist,2).join(' · ')} saved={favorites.isArtistFavorite(artist.id)} onSave={()=>favorites.toggleArtistFavorite(artist.id)} onOpen={()=>navigation.navigate('HeadlinerDetail',{headlinerId:artist.id})}/>)}</div>:<div className="fest-empty" role="status"><h2>{isInitialLoading?'Загружаем лайн-ап':query||activeFilters?'Ничего не найдено':`До встречи на Улетай ${activeYear}`}</h2><p className="fest-muted">{query||activeFilters?'Попробуйте другое имя, год или сбросьте фильтры.':'Состав участников появится после объявления организаторов.'}</p></div>}

@@ -1,13 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { buildGraph, findInternalPathAsync } from '../../../../../src/utils/map/pathfinding';
-import { visitorPathFeatures } from '../../../../../src/utils/map/fenceRouting';
-import { zoneTargetPoint } from '../../../../../src/utils/map/zoneGeo';
-import { formatDistance, formatDuration } from '../../../../../src/utils/map/geo-math';
+import {
+  buildGraph, findInternalPathAsync, visitorPathFeatures, zoneTargetPoint, formatDistance, formatDuration,
+  type RouteSegment,
+} from '../../../../../src/components/map/editor';
 import { selectionFeature, type MapSelection } from '@/lib/admin-map-model';
 import type { MapPathsGeoJson, MapPoisGeoJson, MapZonesGeoJson } from '@/types';
-import type { RouteSegment } from '../../../../../src/types/map';
 
 export function MapOperationsEditor({
   zones,

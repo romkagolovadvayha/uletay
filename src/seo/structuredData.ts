@@ -3,8 +3,11 @@ import { RADIO_STREAM_URL } from '../config/radio';
 import { FESTIVAL_WEBSITE, LEGAL_OPERATOR } from '../constants/legal';
 import { getCanonicalUrl, type SeoMeta } from './routeSeo';
 import { DEFAULT_SOCIAL_IMAGE_URL, SITE_URL } from './site';
+import { FIELD, VENUE } from '../../shared/public-facts';
+import { uniqueArtistProfiles } from '../../shared/artist-identity';
 import {
   decodeSeoRouteParam,
+  encodeSeoRouteId,
   festivalDateTime,
   festivalEndDateTime,
   isDateWithinFestival,
@@ -15,7 +18,8 @@ type JsonLdNode = Record<string, unknown>;
 const siteRoot = `${SITE_URL.replace(/\/$/, '')}/`;
 const organizationId = `${siteRoot}#organization`;
 const websiteId = `${siteRoot}#website`;
-const festivalId = `${siteRoot}#festival`;
+const festivalSeriesId = `${siteRoot}#festival`;
+const festivalId = (year: number) => `${festivalSeriesId}-${year}`;
 const knownBrokenImageEntityIds = new Set(['hl-отава-ё']);
 
 function absoluteUrl(value: string | null | undefined): string | undefined {
@@ -33,6 +37,18 @@ function entityImage(entityId: string, value: string | null | undefined): string
   return knownBrokenImageEntityIds.has(entityId)
     ? DEFAULT_SOCIAL_IMAGE_URL
     : absoluteUrl(value) ?? DEFAULT_SOCIAL_IMAGE_URL;
+}
+
+/** Use the same first-party preview on the server and after SPA navigation. */
+export function socialImage(meta: SeoMeta, data: AppData) {
+  const id = routeEntityId(meta.path, '/headliners/');
+  const entity = id ? data.headliners.find(a => a.id === id)
+    : data.foodcourt.find(v => v.id === routeEntityId(meta.path, '/foodcourt/'));
+  const image = entity && entityImage(entity.id, entity.imageUrl);
+  if (image && image.startsWith(siteRoot + 'api/') && /^\/api\/(uploads|fest-assets)\//.test(new URL(image).pathname)) {
+    return { url: image, alt: entity!.name };
+  }
+  return { url: DEFAULT_SOCIAL_IMAGE_URL, alt: 'Сцена и зрители фестиваля Улетай' };
 }
 
 function postalAddress(festival: FestivalInfo): JsonLdNode {
@@ -103,7 +119,8 @@ function festivalNode(data: AppData): JsonLdNode {
   const image = absoluteUrl(data.festival.heroImageUrl) ?? DEFAULT_SOCIAL_IMAGE_URL;
   return {
     '@type': 'Festival',
-    '@id': festivalId,
+    '@id': festivalId(data.festival.year),
+    superEvent: { '@id': festivalSeriesId },
     name: `${data.festival.name} ${data.festival.year}`,
     description: `Фестиваль настоящей музыки ${data.festival.name} в ${data.festival.locationShort}.`,
     startDate: data.festival.startDate,
@@ -112,7 +129,8 @@ function festivalNode(data: AppData): JsonLdNode {
     eventStatus: 'https://schema.org/EventScheduled',
     location: {
       '@type': 'Place',
-      name: data.festival.locationShort || data.festival.location,
+      name: VENUE,
+      geo: { '@type': 'GeoCoordinates', ...FIELD },
       address: postalAddress(data.festival),
     },
     image,
@@ -166,7 +184,7 @@ function pageEntity(meta: SeoMeta, data: AppData, canonical: string): JsonLdNode
       },
       organizer: { '@id': organizationId },
       performer: { '@type': 'MusicGroup', name: performance.artist },
-      superEvent: { '@id': festivalId },
+      superEvent: { '@id': festivalId(data.festival.year) },
       url: canonical,
     };
   }
@@ -198,7 +216,7 @@ function pageEntity(meta: SeoMeta, data: AppData, canonical: string): JsonLdNode
       },
       organizer: { '@id': organizationId },
       performer: { '@type': 'MusicGroup', name: session.artist },
-      superEvent: { '@id': festivalId },
+      superEvent: { '@id': festivalId(data.festival.year) },
       url: canonical,
     };
   }
@@ -213,8 +231,6 @@ function pageEntity(meta: SeoMeta, data: AppData, canonical: string): JsonLdNode
           name: vendor.name,
           description: vendor.description,
           address: postalAddress(data.festival),
-          openingHours: vendor.hours,
-          priceRange: vendor.priceRange || vendor.priceFrom,
           image: absoluteUrl(vendor.imageUrl) ?? DEFAULT_SOCIAL_IMAGE_URL,
           url: canonical,
         }
@@ -222,6 +238,18 @@ function pageEntity(meta: SeoMeta, data: AppData, canonical: string): JsonLdNode
   }
 
   const headlinerId = routeEntityId(meta.path, '/headliners/');
+  if (headlinerId && /^\d{4}$/.test(headlinerId)) {
+    const artists = uniqueArtistProfiles(data.headliners).filter(a => a.years.includes(Number(headlinerId)));
+    return {
+      '@type': 'ItemList',
+      '@id': canonical + '#lineup',
+      name: `Артисты Улетай ${headlinerId}`,
+      itemListElement: artists.map((artist, index) => ({
+        '@type': 'ListItem', position: index + 1, name: artist.name,
+        url: getCanonicalUrl('/headliners/' + encodeSeoRouteId(artist.id)),
+      })),
+    };
+  }
   if (headlinerId) {
     const headliner = data.headliners.find((item) => item.id === headlinerId);
     return headliner
@@ -231,12 +259,16 @@ function pageEntity(meta: SeoMeta, data: AppData, canonical: string): JsonLdNode
           name: headliner.name,
           description: meta.description,
           image: entityImage(headliner.id, headliner.imageUrl),
+          ...(headliner.years.length ? { event: headliner.years.map(year => ({
+            '@id': festivalId(year), name: `Улетай ${year}`,
+            url: getCanonicalUrl(`/headliners/${year}`),
+          })) } : {}),
           url: canonical,
         }
       : null;
   }
 
-  return meta.path === '/' ? { '@id': festivalId } : null;
+  return meta.path === '/' ? { '@id': festivalId(data.festival.year) } : null;
 }
 
 export function buildWebStructuredData(meta: SeoMeta, data: AppData): JsonLdNode {
@@ -244,6 +276,12 @@ export function buildWebStructuredData(meta: SeoMeta, data: AppData): JsonLdNode
   const breadcrumbId = `${canonical}#breadcrumb`;
   const mainEntity = pageEntity(meta, data, canonical);
   const logo = absoluteUrl(data.festival.logoImageUrl) ?? DEFAULT_SOCIAL_IMAGE_URL;
+  const year = Number(meta.path.match(/^\/headliners\/(\d{4})$/)?.[1]) || undefined;
+  const current = meta.path === '/' || year === data.festival.year ||
+    ['/schedule', '/autographs', '/rules', '/map'].includes(meta.path) ||
+    ['Event', 'MusicEvent'].includes(String(mainEntity?.['@type']));
+  const aboutId = current ? festivalId(data.festival.year)
+    : year ? festivalId(year) : mainEntity?.['@id'] ?? festivalSeriesId;
 
   const graph: JsonLdNode[] = [
     {
@@ -297,7 +335,7 @@ export function buildWebStructuredData(meta: SeoMeta, data: AppData): JsonLdNode
       description: meta.description,
       inLanguage: 'ru-RU',
       isPartOf: { '@id': websiteId },
-      about: { '@id': festivalId },
+      about: { '@id': aboutId },
       breadcrumb: { '@id': breadcrumbId },
       ...(mainEntity ? { mainEntity: { '@id': String(mainEntity['@id']) } } : null),
     },
@@ -306,8 +344,14 @@ export function buildWebStructuredData(meta: SeoMeta, data: AppData): JsonLdNode
       '@id': breadcrumbId,
       itemListElement: breadcrumbItems(meta, canonical, data),
     },
-    festivalNode(data),
+    { '@type': 'EventSeries', '@id': festivalSeriesId, name: data.festival.name, url: FESTIVAL_WEBSITE },
   ];
+
+  if (current) graph.push(festivalNode(data));
+  else if (year) graph.push({
+    '@id': festivalId(year), name: `Улетай ${year}`, url: canonical,
+    superEvent: { '@id': festivalSeriesId },
+  });
 
   if (mainEntity && Object.keys(mainEntity).length > 1) {
     graph.push(mainEntity);

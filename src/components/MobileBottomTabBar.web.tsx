@@ -28,7 +28,7 @@ export function MobileBottomTabBar({state,navigation}:BottomTabBarProps) {
     const route=state.routes.find(item=>item.name===tab.name);if(!route)return null;
     const focused=active===tab.name || tab.name==='MoreTab'&&!tabs.some(item=>item.name===active);
     return <button key={tab.name} type="button" role="tab" aria-selected={focused} aria-label={tab.label} className={`fest-nav-item${tab.icon==='home'?' fest-nav-home':''}`} onClick={()=>{const event=navigation.emit({type:'tabPress',target:route.key,canPreventDefault:true});if(!event.defaultPrevented)navigation.dispatch({...CommonActions.navigate(route.name,route.params),target:state.key});}}>
-      {tab.icon==='home'?<span className="fest-home-mark"><img src="/festival-mark.png" alt="" style={{borderRadius:'50%'}}/></span>:<FestivalIcon name={tab.icon}/>}
+      {tab.icon==='home'?<span className="fest-home-mark"><img src="/festival-mark-mobile.webp" alt="" style={{borderRadius:'50%'}}/></span>:<FestivalIcon name={tab.icon}/>}
       <span>{tab.label}</span>
     </button>;
   })}</nav>;

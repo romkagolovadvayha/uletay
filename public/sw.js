@@ -34,9 +34,12 @@ self.addEventListener('activate', (event) => {
         return;
       }
 
+      // A still-open tab can request an old content-hashed route chunk after
+      // activation. Keep just one prior release, never use its HTML or API data.
+      const priorShell = keys.filter(key => key !== SHELL_CACHE && /^uletay-shell-v\d+-[a-f0-9]{12}$/.test(key)).pop();
       await Promise.all(
         keys
-          .filter((key) => key.startsWith('uletay-') && ![SHELL_CACHE, DATA_CACHE, MEDIA_CACHE].includes(key))
+          .filter((key) => key.startsWith('uletay-') && ![SHELL_CACHE, priorShell, DATA_CACHE, MEDIA_CACHE].includes(key))
           .map((key) => caches.delete(key)),
       );
       await self.clients.claim();
@@ -83,6 +86,11 @@ async function networkFirst(request, cacheName, isApiData = false) {
 async function staleWhileRevalidate(request, cacheName, event) {
   const cache = await caches.open(cacheName).catch(() => null);
   const cached = await cache?.match(request).catch(() => undefined);
+  if (cacheName === SHELL_CACHE && /^\/(?:_expo|assets)\/.*[.-][0-9a-f]{16,}\.(?:js|css|ttf|woff2|webp|png)$/i.test(new URL(request.url).pathname)) {
+    // Hashed URLs are immutable and shared by unique content across releases.
+    const immutable = cached ?? await caches.match(request).catch(() => undefined);
+    if (immutable) return immutable;
+  }
   const networkPromise = fetch(request)
     .then(async (response) => {
       if (response.status === 200 && cache) {
@@ -142,7 +150,7 @@ self.addEventListener('fetch', (event) => {
         if (response.type !== 'error') {
           return response;
         }
-        return (await caches.match('/')) ?? response;
+        return (await caches.match('/', { cacheName: SHELL_CACHE })) ?? response;
       }),
     );
     return;
@@ -158,7 +166,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/_expo/') ||
-      url.pathname.startsWith('/vendor/maplibre/') || url.pathname.startsWith('/map-fonts/') ||
+      url.pathname.startsWith('/vendor/maplibre/') || url.pathname.startsWith('/map-fonts/') || url.pathname.startsWith('/fonts/') ||
       (/^\/[^/]+\.(?:png|svg|webp|ico)$/.test(url.pathname))) {
     event.respondWith(staleWhileRevalidate(request, SHELL_CACHE, event));
   }

@@ -21,7 +21,7 @@ export function FestivalNotifications({focused=true,onNavigate,localNotification
   const markRead=useCallback((ids:string[])=>{setSeen(previous=>{const next=new Set([...previous,...ids].slice(-200));try{localStorage.setItem(SEEN,JSON.stringify([...next]));}catch{}return next;});},[]);
   const show=()=>{markRead(items.map(item=>item.id));setOpen(true);};
   return <>
-    <button type="button" className="fest-icon fest-notifications-trigger" aria-label="Уведомления" aria-haspopup="dialog" aria-expanded={open} onClick={show}><FestivalIcon name="bell"/>{unread?<span className="fest-notification-badge" aria-hidden="true">{unread>9?'9+':unread}</span>:null}</button>
+    <button type="button" className="fest-icon fest-notifications-trigger" aria-label={unread ? `Уведомления, непрочитанных ${unread}` : 'Уведомления'} aria-haspopup="dialog" aria-expanded={open} onClick={show}><FestivalIcon name="bell"/>{unread?<span className="fest-notification-badge" aria-hidden="true">{unread>9?'9+':unread}</span>:null}</button>
     <LiquidDialog open={open} onClose={()=>setOpen(false)} title="Уведомления" variant="sheet">
       {error?<div className="fest-notice fest-error" role="status">Не удалось обновить уведомления. <button className="fest-text-button" type="button" onClick={()=>{setLoading(true);setReload(value=>value+1);}}>Повторить</button></div>:null}
       {unread?<button className="fest-text-button" type="button" onClick={()=>markRead(items.map(item=>item.id))}>Отметить всё прочитанным</button>:null}

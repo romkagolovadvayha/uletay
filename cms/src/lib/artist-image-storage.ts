@@ -3,53 +3,10 @@ import { existsSync } from 'node:fs';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
-import type { HeadlinerLastFmImage, HeadlinerLastFmProfile } from '@/lastfm-types';
-import { resolveArtistImageFallbackUrl } from './artist-image-fallback';
 import { config } from './config';
-import { lastFmFetch } from './lastfm-fetch';
 import { IMAGE_PRESETS } from './image-presets';
 import { writeListVariant } from './upload';
-
-const IMAGE_SIZE_ORDER = ['mega', 'extralarge', 'large', 'medium', 'small'] as const;
-const LASTFM_PLACEHOLDER_PREFIX = '2a96cbd8b46e442fc41c2b86b';
-const LASTFM_PLACEHOLDER_FRAGMENTS = [
-  `${LASTFM_PLACEHOLDER_PREFIX}821562f`,
-  `${LASTFM_PLACEHOLDER_PREFIX}2415f0`,
-];
-
-export function pickLastFmImageUrl(images?: HeadlinerLastFmImage[]): string | null {
-  if (!images?.length) {
-    return null;
-  }
-
-  const bySize = new Map(images.map((image) => [image.size, image.url.trim()]));
-  for (const size of IMAGE_SIZE_ORDER) {
-    const url = bySize.get(size);
-    if (url && isUsableLastFmImageUrl(url)) {
-      return url;
-    }
-  }
-
-  const fallback = images.find((image) => isUsableLastFmImageUrl(image.url));
-  return fallback?.url ?? null;
-}
-
-export function isUsableLastFmImageUrl(url: string): boolean {
-  const trimmed = url.trim();
-  if (!trimmed.startsWith('http')) {
-    return false;
-  }
-
-  if (LASTFM_PLACEHOLDER_FRAGMENTS.some((fragment) => trimmed.includes(fragment))) {
-    return false;
-  }
-
-  if (trimmed.includes(LASTFM_PLACEHOLDER_PREFIX)) {
-    return false;
-  }
-
-  return true;
-}
+import { fetchArtistImage } from './fetch-artist-image';
 
 export function headlinerImageFilename(headlinerId: string): string {
   const slug = headlinerId.replace(/^hl-/, '') || 'artist';
@@ -98,15 +55,7 @@ export async function deleteStoredHeadlinerImages(
 }
 
 async function downloadImageBuffer(imageUrl: string): Promise<Buffer> {
-  const useLastFmFetch = /lastfm|audioscrobbler|fastly\.net\/i\/u\//i.test(imageUrl);
-  const response = useLastFmFetch
-    ? await lastFmFetch(imageUrl)
-    : await fetch(imageUrl, {
-        headers: {
-          'User-Agent': 'UletayFestApp/1.0 (+https://uletayapp.ru)',
-        },
-        redirect: 'follow',
-      });
+  const response = await fetchArtistImage(imageUrl, 'UletayFestApp/1.0 (+https://uletayapp.ru)');
 
   if (!response.ok) {
     throw new Error(`Image download HTTP ${response.status}`);
@@ -143,42 +92,4 @@ export async function downloadAndOptimizeArtistImage(
   await writeListVariant(input, targetDir, filename);
 
   return `${config.uploadUrl}/images/${filename}`;
-}
-
-/** @deprecated Use downloadAndOptimizeArtistImage */
-export const downloadAndOptimizeLastFmImage = downloadAndOptimizeArtistImage;
-
-export type HeadlinerImageSyncSource = 'lastfm' | 'musicbrainz';
-
-export async function syncHeadlinerImage(
-  headlinerId: string,
-  headlinerName: string,
-  profile?: HeadlinerLastFmProfile,
-): Promise<{ imageUrl: string; source: HeadlinerImageSyncSource } | null> {
-  const lastFmUrl = profile ? pickLastFmImageUrl(profile.images) : null;
-  if (lastFmUrl) {
-    return {
-      imageUrl: await downloadAndOptimizeArtistImage(lastFmUrl, headlinerId),
-      source: 'lastfm',
-    };
-  }
-
-  const fallbackUrl = await resolveArtistImageFallbackUrl(headlinerName, profile?.mbid);
-  if (!fallbackUrl) {
-    return null;
-  }
-
-  return {
-    imageUrl: await downloadAndOptimizeArtistImage(fallbackUrl, headlinerId),
-    source: 'musicbrainz',
-  };
-}
-
-/** @deprecated Use syncHeadlinerImage */
-export async function syncHeadlinerImageFromLastFm(
-  headlinerId: string,
-  profile: HeadlinerLastFmProfile,
-): Promise<string | null> {
-  const result = await syncHeadlinerImage(headlinerId, profile.name, profile);
-  return result?.imageUrl ?? null;
 }

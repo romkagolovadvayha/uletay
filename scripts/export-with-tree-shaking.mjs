@@ -37,6 +37,11 @@ const withSourceMaps =
 const exportArgs = exportAll
   ? ['expo', 'export']
   : ['expo', 'export', '--platform', 'web'];
+if (process.env.DIST_DIR) {
+  const dir = process.env.DIST_DIR;
+  if (!/^(dist-[\w-]+|tmp\/[\w-]+)$/.test(dir)) throw new Error('Invalid isolated output directory');
+  exportArgs.push('--output-dir', dir);
+}
 if (withSourceMaps) {
   exportArgs.push('--source-maps');
 }

@@ -2,6 +2,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { HeadlinersStackParamList, MoreStackParamList, RootTabParamList } from '../navigation/types';
 import type { NavigationProp } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/native';
+import { trackWebEvent } from '../utils/webAnalytics';
 import { ArtistImage } from '../components/ArtistImage';
 import { FestivalIcon } from '../components/FestivalIcon.web';
 import { ArtistParticipationYears } from '../components/ArtistParticipationYears.web';
@@ -24,12 +26,21 @@ import { resolveArtistProfile } from '../../shared/artist-identity';
 
 type Props=NativeStackScreenProps<HeadlinersStackParamList|MoreStackParamList,'HeadlinerDetail'>;
 export function HeadlinerDetailScreen({navigation,route}:Props) {
-  const {data}=useAppData();const favorites=useFavorites();const [shareMessage,setShareMessage]=useState('');
+  const {data,isInitialLoading}=useAppData();const favorites=useFavorites();const [shareMessage,setShareMessage]=useState('');
   const [sharing,setSharing]=useState(false);const sharePending=useRef(false);
   const now=useNow();
   const artist=useMemo(()=>resolveArtistProfile(data.headliners,route.params.headlinerId),[data.headliners,route.params.headlinerId]);
   const years=useMemo(()=>[...new Set(artist?.years||[])].sort((a,b)=>b-a),[artist]);
   const similar=useMemo(()=>artist?.lastfm?.similarArtists.length?resolveSimilarHeadliners(data.headliners,artist.id,artist.lastfm.similarArtists):[],[data.headliners,artist]);
+  const focused = useIsFocused();
+  const seen = useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!focused) { seen.current = null; return; }
+    if (!artist || seen.current === artist.id) return;
+    seen.current = artist.id;
+    trackWebEvent('artist_open', {artist_id: artist.id, year: years[0]});
+  }, [artist, focused, years]);
+  if(!artist&&isInitialLoading)return <section className="fest-screen"><div className="fest-inner fest-empty" role="status">Загружаем артиста…</div></section>;
   if(!artist)return <section className="fest-screen"><div className="fest-inner fest-empty"><h1>Артист не найден</h1><button type="button" className="fest-button" onClick={()=>navigation.goBack()}>Назад</button></div></section>;
   const root=navigation.getParent<NavigationProp<RootTabParamList>>();
   const ids=[artist.id,...(artist.linkedHeadlinerIds||[])];

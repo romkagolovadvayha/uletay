@@ -84,10 +84,11 @@ export async function checkWebRoutes(origin, { connectHost } = {}) {
     }
     for (const poi of data.mapPois?.features ?? []) routes.add('/map/' + routeId(poi.properties.id));
 
-    // These deliberately have no prerendered file: CMS entries added after a
-    // build must still reach the app on direct entry and browser refresh.
-    for (const prefix of [...detailRoutes.map(([, prefix]) => prefix), '/map/']) {
-      routes.add(prefix + routeId('__route-check-новая карточка/F.P.G.~__'));
+    // A valid ID added after a build is checked through the live API above.
+    // Missing IDs must never serve the homepage or impersonate a real entry.
+    for (const [,prefix] of [...detailRoutes,['poi','/map/']]) {
+      const missing=prefix+routeId('__route-check-новая карточка/F.P.G.~__');
+      if ((await get(missing)).status!==404) failures.push(missing+': expected 404');
     }
     let cursor = 0;
     const paths = [...routes];

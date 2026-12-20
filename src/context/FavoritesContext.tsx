@@ -1,3 +1,4 @@
+import { trackWebEvent } from '../utils/webAnalytics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -82,10 +83,13 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
     return [...new Set([...demoVisible, ...favorites])];
   }, [demoFavoriteKeys, demoSuppressed, favorites, mode]);
 
-  const persist = useCallback((next: string[]) => {
+  const persist = useCallback((next: string[], added?: { type: FavoriteType; year?: number }) => {
     favoritesRef.current=next;
     setFavorites(next);
-    storageWrite.current=storageWrite.current.catch(()=>{}).then(()=>AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify(next))).then(()=>setStorageError(false)).catch(()=>setStorageError(true));
+    storageWrite.current=storageWrite.current.catch(()=>{}).then(()=>AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify(next))).then(() => {
+      setStorageError(false);
+      if (added) trackWebEvent('favorite_added', {content_type: added.type, year: added.year});
+    }).catch(()=>setStorageError(true));
     return storageWrite.current;
   }, []);
 
@@ -118,13 +122,15 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
 
       const isAdding = !favoritesRef.current.includes(key);
       const next = toggleFavoriteKey(favoritesRef.current, type, id);
-      void persist(next);
+      const year = type === 'artist'
+        ? data.headliners.find(artist => artist.id === id)?.years.slice().sort((a,b) => b-a)[0] : data.festival.year;
+      void persist(next, isAdding && mode !== 'demo' ? { type, year } : undefined);
       if (isAdding) {
         setAddedToastVisible(true);
         setLastAddedFavorite({ type, id });
       }
     },
-    [demoFavoriteKeys, effectiveFavorites, favorites, mode, persist,isReady],
+    [demoFavoriteKeys, effectiveFavorites, favorites, mode, persist, isReady, data.headliners, data.festival.year],
   );
 
   const isFavorite = useCallback(

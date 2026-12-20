@@ -1,3 +1,4 @@
+import { trackWebEvent } from '../utils/webAnalytics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiFetch } from './apiFetch';
 import type { WishFeed, WishVoteResult } from '../../shared/artist-wishes';
@@ -124,7 +125,10 @@ export function createArtistWishesStore({ request = apiFetch, storage = AsyncSto
         const value = await request('/wishes/vote', { method: 'POST', replaySafe: true, credentials: 'include', headers: headers(account), body: JSON.stringify({ artistId: id, voted, year }) }).then(read<WishVoteResult>);
         if (epoch !== accountEpoch || record.changes.get(id) !== change) return;
         if (value.artistId !== id || value.voted !== voted || ![value.votes, value.communityRequests, value.support].every(count => Number.isSafeInteger(count) && count >= 0)) throw new Error('Не удалось подтвердить голос. Попробуйте ещё раз.');
-        if (value.voted) record.mine.add(id); else record.mine.delete(id);
+        if (value.voted) {
+          record.mine.add(id);
+          trackWebEvent('vote_success', { year });
+        } else record.mine.delete(id);
         if (record.feed) record.feed = { ...record.feed, artists: record.feed.artists.map(artist => artist.id === id ? { ...artist, votes: value.votes, communityRequests: value.communityRequests, support: value.support } : artist) };
         record.version++; persist(year, record);
         if (change.desired === value.voted) record.changes.delete(id);

@@ -10,6 +10,7 @@ import {getSiteOrigin} from '../config/api';
 import {useNativeKeyboard} from '../hooks/useNativeKeyboard';
 import {useIsTablet} from '../hooks/useIsTablet';
 import {useChatMessages} from '../hooks/useChatMessages';
+import {CHAT_PREVIEW_LINES,useChatDisclosure} from '../hooks/useChatDisclosure';
 import {chatStore,type ChatMessage as Message} from '../api/chatStore';
 import {getCachedChatBlockedUsers,loadChatBlockedUsers,saveChatBlockedUsers} from '../api/chatBlockedUsers';
 import {NativeHeading,NativeIconButton,NativeButton,NativeEmpty} from '../components/festival-native/native-controls';
@@ -26,7 +27,27 @@ function Avatar({name,src}:{name:string;src:string|null}){
  return <View style={styles.avatar}>{sprite&&index>=0&&index<25?<Image source={require('../../public/chat-preview/avatars-v1.webp')} style={{position:'absolute',width:180,height:180,left:-(index%5)*36,top:-Math.floor(index/5)*36}}/>:src&&!failed?<Image source={src.startsWith('/')?getSiteOrigin()+src:src} onError={()=>setFailed(true)} contentFit="cover" style={StyleSheet.absoluteFill}/>:<Text style={[f.body,appFont('bold'),{color:'#ffda00'}]}>{name.slice(0,1)}</Text>}</View>;
 }
 const ChatRow=memo(function ChatRow({message,own,date,onPress}:{message:Message;own:boolean;date?:string;onPress:()=>void}){
- return <View style={{paddingTop:3,paddingBottom:8}}>{date?<Text style={styles.date}>{date}</Text>:null}<View style={{flexDirection:own?'row-reverse':'row',gap:8,alignItems:'flex-end'}}><Avatar name={message.name} src={message.avatar}/><MotionPressable accessibilityRole="button" accessibilityLabel={`${message.name}: ${message.text}. Действия с сообщением`} onPress={onPress} style={[styles.bubble,own&&styles.ownBubble]}><Text style={styles.sender}>{message.name}</Text>{message.reply?<View style={styles.reply}><Text numberOfLines={1} style={[styles.sender,{fontSize:10}]}>{message.reply.name}</Text><Text numberOfLines={2} style={[f.muted,{fontSize:10}]}>{message.reply.text}</Text></View>:null}<Text selectable style={[f.body,{fontSize:12,lineHeight:19,color:'#f5eef3'}]}>{message.text}</Text><Text style={styles.time}>{new Date(message.createdAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</Text></MotionPressable></View></View>;
+ const {overflow, expanded, measure, toggle, label} = useChatDisclosure();
+ const body = [f.body, {fontSize:12, lineHeight:19, color:'#f5eef3'}];
+ return <View style={{paddingTop:3,paddingBottom:8}}>{date?<Text style={styles.date}>{date}</Text>:null}<View style={{flexDirection:own?'row-reverse':'row',gap:8,alignItems:'flex-end'}}><Avatar name={message.name} src={message.avatar}/>
+  <View style={[styles.bubble,own&&styles.ownBubble]}>
+   <MotionPressable accessibilityRole="button" accessibilityLabel={`${message.name}: ${message.text}. Действия с сообщением`} onPress={onPress} style={{gap:4}}>
+    <Text style={styles.sender}>{message.name}</Text>{message.reply?<View style={styles.reply}><Text numberOfLines={1} style={[styles.sender,{fontSize:10}]}>{message.reply.name}</Text><Text numberOfLines={2} style={[f.muted,{fontSize:10}]}>{message.reply.text}</Text></View>:null}
+    <View>
+     <Text selectable style={body} numberOfLines={expanded ? undefined : CHAT_PREVIEW_LINES} ellipsizeMode="tail">{message.text}</Text>
+     {/* Measure the full text at the rendered width, including after rotation or font scaling. */}
+     <Text accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+       pointerEvents="none" style={[...body,{position:'absolute',top:0,left:0,right:0,opacity:0}]}
+       onTextLayout={event=>measure(event.nativeEvent.lines.length)}>{message.text}</Text>
+    </View>
+   </MotionPressable>
+   {overflow && <MotionPressable accessibilityRole="button" accessibilityState={{expanded}}
+     accessibilityLabel={label} onPress={toggle} style={{alignSelf:'flex-start',paddingVertical:6}}>
+     <Text style={[f.body,{fontSize:12,color:'#ffdf60',textDecorationLine:'underline'}]}>{label}</Text>
+   </MotionPressable>}
+   <Text style={styles.time}>{new Date(message.createdAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</Text>
+  </View>
+ </View></View>;
 });
 export function ChatScreen(){
  const keyboard=useNativeKeyboard(),auth=useCommunityAuth(),insets=useSafeAreaInsets(),tablet=useIsTablet();

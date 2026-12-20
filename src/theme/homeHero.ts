@@ -1,3 +1,5 @@
+import { formatFestivalDateRange } from '../utils/festivalContent';
+
 /** Shared visual measurements for the native and web home hero. */
 export const homeHero = {
   minHeight: 560,
@@ -17,8 +19,10 @@ export function getHomeHeroTitleSize(width: number, viewportWidth = width) {
   return Math.max(homeHero.title.min, Math.min(mobile ? homeHero.title.mobileMax : homeHero.title.max, contentWidth * homeHero.title.widthRatio));
 }
 
-export function getHomeHeroEyebrow(festival: { locationShort: string; year: number; ageRating: string }) {
-  return `${festival.locationShort} · ${festival.year} · ${festival.ageRating}`;
+export function getHomeHeroEyebrow(festival: { locationShort: string; year: number; ageRating: string; startDate?: string; endDate?: string }) {
+  const { startDate, endDate } = festival;
+  const when = startDate && endDate ? formatFestivalDateRange({ startDate, endDate }) : festival.year;
+  return `${festival.locationShort} · ${when} · ${festival.ageRating}`;
 }
 
 /** Fixed-height native list headers must also leave room for safe areas. */

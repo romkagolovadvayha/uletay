@@ -13,6 +13,7 @@ import { festivalNative as f } from '../theme/native-festival';
 import { appFont } from '../theme/typography';
 import { getRemoteImageSource } from '../utils/imageSource';
 import { splitFoodCourtMenuTitle } from '../utils/foodCourtHelpers';
+import { MENU_NOTICE } from '../../shared/public-facts';
 import type { MoreStackParamList } from '../navigation/types';
 
 export function FoodCourtDetailScreen({ navigation, route }: NativeStackScreenProps<MoreStackParamList, 'FoodCourtDetail'>) {
@@ -29,6 +30,7 @@ export function FoodCourtDetailScreen({ navigation, route }: NativeStackScreenPr
     <View style={[f.content, { paddingBottom: 0, maxWidth: 900, width: '100%', alignSelf: 'center' }]}>
       <FoodCourtReviews key={vendor.id} vendorId={vendor.id} name={vendor.name} />
       <View style={{ gap: 22, paddingTop: 8 }}>
+        {vendor.menu?.length ? <Text style={f.muted}>{MENU_NOTICE}</Text> : null}
         {vendor.menu?.length ? vendor.menu.map((section, index) => {
           const heading = splitFoodCourtMenuTitle(section.title);
           return <View key={index} style={{ gap: 10 }}>

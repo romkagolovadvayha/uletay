@@ -1,4 +1,5 @@
 import { AdminOverview } from './components/AdminOverview';
+import { FAMILY_LABEL, publicFestival } from '../../../../shared/public-facts';
 import { EditorForm, SaveBar } from './components/EditorForm';
 import { buildAdminSearch } from '@/lib/admin-navigation';
 import { redirect } from 'next/navigation';
@@ -89,6 +90,7 @@ export default async function AdminPage({
                 <div>
                   <h2>Основная информация</h2>
                   <p>Базовые данные, которые отображаются в приложении и на сайте.</p>
+                  <a href="/admin/rules">Правила, возрастные условия и источник публикации</a>
                 </div>
               </div>
               <div className="panel-body">
@@ -109,14 +111,15 @@ export default async function AdminPage({
                     />
                   </label>
                   <label>
-                    Возрастной рейтинг
-                    <select name="ageRating" defaultValue={data.festival.ageRating}>
-                      {['0+', '6+', '12+', '16+', '18+'].map((rating) => (
+                    Условия посещения
+                    <select name="ageRating" defaultValue={publicFestival(data.festival).ageRating}>
+                      {(data.festival.year === 2027 ? [FAMILY_LABEL] : [FAMILY_LABEL, '0+', '6+', '12+', '16+', '18+']).map((rating) => (
                         <option key={rating} value={rating}>
                           {rating}
                         </option>
                       ))}
                     </select>
+                    {data.festival.year === 2027 && <small>18+ только на отдельных выступлениях.</small>}
                   </label>
                 </div>
               </div>

@@ -11,11 +11,10 @@ import {
   deleteStoredHeadlinerImages,
   downloadAndOptimizeArtistImage,
   headlinerImageFilename,
-  pickLastFmImageUrl,
-  syncHeadlinerImage,
-} from './lastfm-images';
+} from './artist-image-storage';
+import { resolveArtistImageFallbackUrl } from './artist-image-fallback';
 
-export type HeadlinerImageFetchSource = 'group' | 'fest-artist' | 'lastfm' | 'musicbrainz' | 'web';
+export type HeadlinerImageFetchSource = 'group' | 'fest-artist' | 'musicbrainz' | 'web';
 
 export type HeadlinerImageFetchResult = {
   imageUrl: string;
@@ -141,44 +140,13 @@ async function tryFestArtistImage(
   return null;
 }
 
-async function tryCachedProfileImage(
-  headliner: Headliner,
-  bustCache: boolean,
-): Promise<HeadlinerImageFetchResult | null> {
-  const targetFilename = bustCache ? buildRandomHeadlinerImageFilename(headliner.id) : undefined;
-  const lastFmUrl = pickLastFmImageUrl(headliner.lastfm?.images);
-  if (lastFmUrl) {
-    return {
-      imageUrl: await downloadAndOptimizeArtistImage(lastFmUrl, headliner.id, {
-        filename: targetFilename,
-      }),
-      source: 'lastfm',
-      localFilename: targetFilename ?? headlinerImageFilename(headliner.id),
-    };
-  }
-
-  const synced = await syncHeadlinerImage(headliner.id, headliner.name, headliner.lastfm);
-  if (!synced) {
-    return null;
-  }
-
-  if (bustCache && targetFilename) {
-    const currentFilename = imageUrlToFilename(synced.imageUrl);
-    if (currentFilename && currentFilename !== targetFilename) {
-      await copyFile(localImagePath(currentFilename), localImagePath(targetFilename));
-      await deleteStoredHeadlinerImages(headliner.id, synced.imageUrl);
-      return {
-        imageUrl: publicImageUrl(targetFilename),
-        source: synced.source,
-        localFilename: targetFilename,
-      };
-    }
-  }
-
+async function tryMusicBrainzImage(headliner: Headliner): Promise<HeadlinerImageFetchResult | null> {
+  const source = await resolveArtistImageFallbackUrl(headliner.name, headliner.lastfm?.mbid);
+  if (!source) return null;
   return {
-    imageUrl: synced.imageUrl,
-    source: synced.source,
-    localFilename: imageUrlToFilename(synced.imageUrl) ?? headlinerImageFilename(headliner.id),
+    imageUrl: await downloadAndOptimizeArtistImage(source, headliner.id),
+    source: 'musicbrainz',
+    localFilename: headlinerImageFilename(headliner.id),
   };
 }
 
@@ -227,7 +195,7 @@ export async function resolveHeadlinerGroupImage(
       return fest;
     }
 
-    const cached = await tryCachedProfileImage(headliner, bustCache);
+    const cached = await tryMusicBrainzImage(headliner);
     if (cached) {
       return cached;
     }

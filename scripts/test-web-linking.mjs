@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
-import { encodeSeoRouteId } from '../src/seo/seoRouteUtils.ts';
+import { encodeSeoRouteId } from '../shared/route-id.ts';
 
 const result = await build({
   entryPoints: ['src/navigation/linking.ts'], bundle: true, platform: 'node', format: 'cjs', write: false,

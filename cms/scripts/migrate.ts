@@ -4,6 +4,7 @@ import path from 'node:path';
 import mysql from 'mysql2/promise';
 import { schemaForDatabase } from './database-schema';
 import { migrateAdminAccess } from './migrations/admin-access';
+import { migrateContentRevision } from './migrations/content-revision';
 
 async function main() {
   const dbHost = process.env.DB_HOST || '127.0.0.1';
@@ -23,13 +24,14 @@ async function main() {
   const schema = await schemaForDatabase(dbName);
   await root.query(schema);
   await migrateAdminAccess(root);
+  await migrateContentRevision(root);
   await root.end();
 
   await mkdir(path.join(uploadDir, 'images'), { recursive: true });
 
   console.log('OK');
   console.log(`Database schema: ${dbName}`);
-  console.log('app_content, push subscriptions, foodcourt URLs and uploads were not modified');
+  console.log('Catalog payload, push subscriptions, foodcourt URLs and uploads were preserved');
 }
 
 main().catch((error) => {

@@ -1,4 +1,4 @@
 import type { FestivalRulesTab } from '../types';
-import rules from './festivalRules.json';
+import { publicRules } from '../../shared/public-facts';
 
-export const festivalRules = rules as FestivalRulesTab[];
+export const festivalRules: FestivalRulesTab[] = publicRules();

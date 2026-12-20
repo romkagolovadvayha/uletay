@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 import { saveContentSnapshot } from '../cms/scripts/save-content-snapshot.mjs';
+import './test-module-boundaries.mjs';
 
 const require = createRequire(import.meta.url);
 const temporary = await mkdtemp(path.join(tmpdir(), 'uletay-regressions-'));
@@ -13,8 +14,15 @@ const hash = (text) => createHash('sha256').update(text).digest('hex');
 const seed = JSON.parse(await readFile(new URL('../cms/seed/content.json', import.meta.url), 'utf8'));
 let stored = JSON.stringify(seed);
 let failWrite = false;
+let oldSchema = false;
+const catalogQueries = [];
 const connection = {
   async query(sql, args) {
+    catalogQueries.push(sql);
+    if (sql.includes('content_revision AS revision')) {
+      if (oldSchema) throw Object.assign(new Error('legacy schema'), { code: 'ER_BAD_FIELD_ERROR' });
+      return [[{ content: sql.startsWith('SELECT content,') ? stored : undefined, revision: hash(stored), updated: 1797800000 }]];
+    }
     if (sql.startsWith('SELECT SHA2')) return [[{ revision: hash(stored) }]];
     if (sql.startsWith('SELECT content')) return [[{ content: stored, revision: hash(stored) }]];
     if (sql.startsWith('UPDATE app_content')) {
@@ -65,7 +73,16 @@ try {
   assert.equal(schema.validateAppData(badProfile), false, 'reject malformed nested profile');
 
   const app = await bundle('cms/src/lib/app-data.ts', 'app-data', [mockDb]);
+  oldSchema = true;
   const draft = await app.getAppData();
+  assert.equal(draft.revision, hash(stored), 'unmigrated schema still serves editor snapshots');
+  oldSchema = false;
+  app.invalidateAppDataCache();
+  catalogQueries.length = 0;
+  const snapshots = await Promise.all(Array.from({ length: 12 }, () => app.getClientAppResponse()));
+  assert.equal(catalogQueries.length, 1, 'concurrent cold reads share one load');
+  assert.ok(snapshots.every(snapshot => snapshot === snapshots[0] && Object.isFrozen(snapshot)));
+  assert.equal((await app.getClientAppSnapshot()).updatedAt, new Date(1797800000 * 1000).toISOString());
   const originalName = draft.festival.name;
   draft.festival.name = 'Unsaved draft';
   assert.equal((await app.getClientAppData()).festival.name, originalName, 'draft is isolated from public cache');
@@ -100,9 +117,38 @@ try {
   assert.equal(response.headers.get('cache-control'), 'no-cache', 'HTTP caches must revalidate catalog data');
   const etag = response.headers.get('etag');
   assert.equal(etag, `"${await app.getAppDataRevision()}"`);
+  assert.notEqual(etag, `"${hash(stored)}"`, 'do not reuse the legacy source ETag');
+  assert.equal(response.headers.get('content-type'), 'application/json');
+  const payload = await response.json();
+  assert.equal(etag, `"${payload.revision}"`);
+  assert.equal(schema.validateAppData(payload), true, 'rendered data remains valid for API consumers');
+  catalogQueries.length = 0;
   const unchanged = await apiRoute.GET(new Request('https://app.example/api/data', { headers: { 'If-None-Match': etag } }));
   assert.equal(unchanged.status, 304);
   assert.equal(await unchanged.text(), '', 'Unchanged catalogs do not transfer a JSON body');
+  const fresh = await apiRoute.GET(new Request('https://app.example/api/data'));
+  assert.equal(fresh.status, 200);
+  assert.equal(catalogQueries.length, 2, 'warm 200 and 304 each use one revision lookup');
+  assert.ok(catalogQueries.every(sql => sql.startsWith('SELECT content_revision') && !sql.includes('SHA2')));
+  const fromLegacy = await apiRoute.GET(new Request('https://app.example/api/data', { headers: { 'If-None-Match': `"${hash(stored)}"` } }));
+  assert.equal(fromLegacy.status, 200, 'first load after upgrade replaces the old cached payload');
+  const differentRenderer = await bundle('cms/src/lib/app-data.ts', 'other-renderer', [mockDb, {
+    name: 'different-renderer', setup(builder) {
+      builder.onResolve({ filter: /^\.\/client-headliner$/ }, () => ({ path: 'renderer', namespace: 'different-renderer' }));
+      builder.onLoad({ filter: /.*/, namespace: 'different-renderer' }, () => ({ contents: 'export const toClientHeadliner = item => ({ ...item, description: "Updated renderer" })' }));
+    },
+  }]);
+  assert.notEqual(await differentRenderer.getAppDataRevision(), payload.revision, 'same source, different rendering invalidates 304');
+  const oldPublicDraft = structuredClone(payload);
+  const previousRaw = await app.getAppData();
+  payload.festival.name = 'Authenticated HTTP editor';
+  await app.saveClientAppData(payload);
+  const savedDraft = await app.getAppData();
+  assert.equal(savedDraft.festival.name, payload.festival.name);
+  assert.deepEqual(savedDraft.rules, previousRaw.rules, 'public fallback is not an editorial change');
+  assert.equal(savedDraft.festival.ageRating, previousRaw.festival.ageRating);
+  assert.equal(JSON.stringify(savedDraft.headliners), JSON.stringify(previousRaw.headliners), 'client serialization does not destroy profile metadata');
+  await assert.rejects(app.saveClientAppData(oldPublicDraft), app.AppDataConflictError);
   const changed = await app.getAppData();
   changed.festival.name = 'New content after admin save';
   await app.saveAppData(changed);
@@ -110,6 +156,40 @@ try {
   assert.equal(afterSave.status, 200, 'An admin save invalidates every previous ETag');
   assert.notEqual(afterSave.headers.get('etag'), etag);
   assert.equal((await afterSave.json()).festival.name, changed.festival.name);
+
+  const actions = await bundle('cms/src/app/admin/actions.ts', 'admin-actions', [mockDb, {
+    name: 'admin-guards', setup(builder) {
+      const mocks = {
+        'next/navigation': 'export function redirect(path) { throw Error("redirect " + path) }',
+        '@/lib/session': 'export async function getCurrentAdmin() { return globalThis.__auditAdmin }',
+        '@/lib/push': 'export function sendPushBroadcast(){ throw Error("Unexpected push") }',
+        '@/lib/upload': 'export class ImageUploadError extends Error {}; export function saveUploadedImage(){ throw Error("Unexpected upload") }; export const saveUploadedMapScheme = saveUploadedImage',
+        '@/lib/artist-announcement': 'export function saveArtistAndAnnounce(){ throw Error("Unexpected announcement") }',
+      };
+      builder.onResolve({ filter: /.*/ }, args => Object.hasOwn(mocks, args.path) ? { path: args.path, namespace: 'admin-guards' } : undefined);
+      builder.onLoad({ filter: /.*/, namespace: 'admin-guards' }, args => ({ contents: mocks[args.path] }));
+    },
+  }]);
+  assert.equal(Object.keys(actions).length, 22, 'current server actions are reachable');
+  assert.equal(actions.refreshHeadlinerMusicAction, undefined, 'remote refresh is retired');
+  catalogQueries.length = 0;
+  for (const [name, action] of Object.entries(actions)) {
+    await assert.rejects(action(new FormData()), /redirect \/admin\/login/, name);
+  }
+  assert.equal(catalogQueries.length, 0, 'anonymous actions never touch the catalog');
+  globalThis.__auditAdmin = { id: 1 };
+  for (const section of ['foodcourt', 'headliners']) {
+    const reorder = section === 'headliners' ? actions.reorderHeadlinersAction : actions.reorderFoodcourtAction;
+    const catalog = await actions.loadAdminData();
+    const ids = catalog[section].map(item => item.id);
+    const last = ids.at(-1);
+    assert.ok(ids.length > 1);
+    assert.equal((await reorder(['unknown'], catalog.revision)).ok, false);
+    assert.equal((await reorder([last, last], catalog.revision)).ok, true);
+    assert.deepEqual((await actions.loadAdminData())[section].map(item => item.id), [last, ...ids.slice(0, -1)]);
+    assert.equal((await reorder(ids, catalog.revision)).ok, false, 'stale reorder cannot overwrite a newer edit');
+  }
+  delete globalThis.__auditAdmin;
 
   let storedToken = '';
   globalThis.__auditPool = { async query(sql, args) {

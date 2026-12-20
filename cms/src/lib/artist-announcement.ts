@@ -1,7 +1,7 @@
 import type { AppData } from '../types';
 import { saveAppData } from './app-data';
 import { sendPushBroadcast, validatePushBroadcast, type PushSendResult } from './push';
-import { encodeSeoRouteId } from '../../../src/seo/seoRouteUtils';
+import { encodeSeoRouteId } from '../../../shared/route-id';
 
 export type ArtistAnnouncementResult = {
   status: 'announced' | 'already' | 'warning';

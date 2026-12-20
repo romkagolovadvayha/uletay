@@ -1,0 +1,23 @@
+name: Check production availability and catalog
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: deploy
+      - name: Check HTTPS and certificate validity for the next 10 days
+        run: |
+          set -eo pipefail
+          openssl s_client -servername uletayapp.ru -connect uletayapp.ru:443 -verify_return_error </dev/null 2>/dev/null |
+            openssl x509 -noout -checkend 864000
+      - name: Verify that pages match the live catalog
+        run: node deploy/check-live-edition.mjs

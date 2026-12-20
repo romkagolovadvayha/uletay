@@ -2,37 +2,10 @@ import type { Headliner } from '../types';
 import type { HeadlinerLastFmProfile } from '../types/lastfm';
 import { mergeLastFmProfiles } from './lastfmMerge';
 
-export function getHeadlinerGroup(headliners: Headliner[], headlinerId: string): Headliner[] {
-  const byId = new Map(headliners.map((item) => [item.id, item]));
-  const start = byId.get(headlinerId);
-  if (!start) {
-    return [];
-  }
+import { getHeadlinerGroup } from '../../shared/headliner-groups';
 
-  const visited = new Set<string>([headlinerId]);
-  const queue = [...(start.linkedHeadlinerIds ?? [])];
-
-  while (queue.length > 0) {
-    const id = queue.pop();
-    if (!id || visited.has(id)) {
-      continue;
-    }
-    visited.add(id);
-    const member = byId.get(id);
-    if (!member) {
-      continue;
-    }
-    for (const linkedId of member.linkedHeadlinerIds ?? []) {
-      if (!visited.has(linkedId)) {
-        queue.push(linkedId);
-      }
-    }
-  }
-
-  return [...visited]
-    .map((id) => byId.get(id))
-    .filter((item): item is Headliner => Boolean(item));
-}
+export { getHeadlinerGroup };
+export { getHeadlinerGroupPopularity } from '../../shared/headliner-popularity';
 
 export function resolveHeadlinerLastFm(
   headliner: Headliner,
@@ -56,16 +29,6 @@ export function withResolvedHeadlinerLastFm(headliner: Headliner, allHeadliners:
     return headliner;
   }
   return { ...headliner, lastfm };
-}
-
-export function getHeadlinerGroupPopularity(
-  headliner: Headliner,
-  _allHeadliners: Headliner[],
-): { listeners: number; playcount: number } {
-  return {
-    listeners: headliner.lastfm?.listeners ?? 0,
-    playcount: headliner.lastfm?.playcount ?? 0,
-  };
 }
 
 function normalizeDisplayNameKey(name: string): string {

@@ -73,6 +73,19 @@ async function main() {
   assert.equal((await call('uletay_find_map_places')).result.total, 1, 'restricted areas excluded');
   assert.match((await call('uletay_find_map_places')).result.items[0].url, /map\/water~2Fone~2E$/);
   assert.equal((await call('uletay_get_rules', { query: 'билет' })).result.total, 1);
+  snapshot = { ...snapshot, data: { ...data, rules: [], festival: { ...data.festival, ageRating: '18+' }, headliners: [
+    { ...data.headliners[0], id: 'hl-sellout', name: 'SELLOUT' },
+    { ...data.headliners[0], id: 'hl-селлаут-sellout', name: 'Селлаут' },
+    { ...data.headliners[0], id: 'wish-proposed', name: 'Мастер', description: 'Артист из пожеланий сообщества. Участие в фестивале не подтверждено.' },
+  ] } };
+  assert.equal((await call('uletay_find_artists', { year: 2026 })).result.total, 2);
+  for (const query of ['SELLOUT', 'Селлаут']) assert.equal((await call('uletay_find_artists', { query })).result.total, 1);
+  assert.doesNotMatch((await call('uletay_find_artists', { query: 'Мастер' })).result.items[0].description, /не подтверждено/);
+  assert.equal((await call('uletay_get_festival')).result.ageRating, 'Можно с детьми');
+  const rules = await call('uletay_get_rules', { query: '18+' });
+  assert.equal(rules.source.isLive, false);
+  assert.equal(rules.source.dataSource, 'fallback');
+  assert.match(rules.result.items[0].paragraphs.join(' '), /только на отдельные выступления/);
   snapshot = { data: { ...data, festival: { ...data.festival, location: 'Новая площадка' } }, dataSource: 'cache', lastFetchedAt: 0 };
   assert.equal((await call('uletay_get_festival')).result.location, 'Новая площадка', 'callbacks read current snapshot');
   assert.equal((await call('uletay_get_festival')).source.isLive, false, 'cached data identified');

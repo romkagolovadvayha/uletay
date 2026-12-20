@@ -1,4 +1,5 @@
 import React from 'react';
+import { MENU_NOTICE } from '../../shared/public-facts';
 import { Image } from 'expo-image';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { MoreStackParamList } from '../navigation/types';
@@ -24,6 +25,7 @@ export function FoodCourtDetailScreen({ navigation, route }: NativeStackScreenPr
     <div className="fest-inner fest-detail-content">
       <FoodCourtReviews key={vendor.id} vendorId={vendor.id} name={vendor.name} />
       <section className="fest-food-menu" aria-label="Меню заведения">
+        {vendor.menu?.length ? <p className="fest-muted">{MENU_NOTICE}</p> : null}
         {vendor.menu?.length ? vendor.menu.map((section, index) => {
           const heading = splitFoodCourtMenuTitle(section.title);
           return <section key={index}><header className="fest-food-menu-heading"><h2>{heading.title}</h2>{heading.subtitle ? <p>{heading.subtitle}</p> : null}</header><ul>{section.items.map((item, itemIndex) => <li key={itemIndex}><div><strong>{item.name}</strong>{item.description ? <p>{item.description}</p> : null}{item.portion ? <small>{item.portion}</small> : null}</div>{item.price ? <span>{item.price}</span> : null}</li>)}</ul></section>;

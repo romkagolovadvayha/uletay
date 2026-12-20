@@ -1,3 +1,4 @@
+import { TICKET_VENDOR_URL } from './src/constants/legal';
 import { NavigationContainer, DarkTheme } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
@@ -6,7 +7,6 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppDownloadBanner } from './src/components/AppDownloadBanner';
 import { ArtistWishesPreloader } from './src/components/ArtistWishesPreloader';
-import { ChatPreloader } from './src/components/ChatPreloader';
 import { PackingListPreloader } from './src/components/PackingListPreloader';
 import {
   DEMO_MODE_BANNER_HEIGHT,
@@ -33,7 +33,8 @@ import { installWebMainLandmark } from './src/utils/webMainLandmark';
 import { installWebOffline } from './src/utils/installWebOffline';
 import { installWebPreventInputZoom } from './src/utils/webPreventInputZoom';
 import { installWebScrollbarStyles } from './src/utils/webScrollbarStyles';
-import { trackWebPageView } from './src/utils/webAnalytics';
+import { observeTicketClicks, observeWebVitals, trackWebPageView } from './src/utils/webAnalytics';
+import { isCatalogPath } from './src/utils/webDocument';
 
 const navigationTheme = {
   ...DarkTheme,
@@ -49,7 +50,8 @@ const navigationTheme = {
 
 function AppContent() {
   const { loaded: fontsLoaded, iconsReady } = useAppFonts();
-  const {isInitialLoading}=useAppData();
+  const {isInitialLoading,refreshData}=useAppData();
+  const priorPath = React.useRef(Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.pathname : '');
   const headlinersInMore = useHeadlinersInMoreTab();
   const { mode, ready: demoModeReady } = useDemoMode();
   const demoModeActive = demoModeReady && mode === 'demo';
@@ -81,6 +83,7 @@ function AppContent() {
                 : undefined
             }
             onReady={() => {
+                if (Platform.OS === 'web') priorPath.current = window.location.pathname;
               syncWebSeo();
               trackWebPageView();
             }}
@@ -94,6 +97,10 @@ function AppContent() {
               requestAnimationFrame(() => {
                 if (navigationRef.isReady()) {
                   syncNestedStacksWithActiveTab(navigationRef);
+                }
+                if (Platform.OS === 'web' && priorPath.current !== window.location.pathname) {
+                  priorPath.current = window.location.pathname;
+                  if (navigator.onLine !== false && isCatalogPath(priorPath.current)) void refreshData(true);
                 }
                 syncWebSeo();
                 trackWebPageView();
@@ -114,11 +121,14 @@ function AppContent() {
 export default function App() {
   useEffect(() => {
     installWebMainLandmark();
+    observeWebVitals();
+    const stopTickets = observeTicketClicks(TICKET_VENDOR_URL);
     installWebOffline();
     const disposeZoom = installWebPreventInputZoom();
     const disposeScrollbars = installWebScrollbarStyles();
     const disposeExternalRel = installExternalLinkRel();
     return () => {
+      stopTickets?.();
       disposeZoom();
       disposeScrollbars();
       disposeExternalRel();
@@ -129,8 +139,7 @@ export default function App() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <DataProvider>
-          <ArtistWishesPreloader />
-          <ChatPreloader />
+          {Platform.OS !== 'web' && <ArtistWishesPreloader />}
           <PackingListPreloader />
           <WebMcpBridge />
           <DemoModeProvider>

@@ -65,6 +65,7 @@ export function useMapEditorHistory(initial: MapLayersState) {
 
   const commit = useCallback(
     (next: MapLayersState) => {
+      if (next === currentRef.current) return;
       pastRef.current = [...pastRef.current.slice(-MAX_HISTORY + 1), currentRef.current];
       futureRef.current = [];
       applyState(next);

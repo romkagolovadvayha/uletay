@@ -41,13 +41,11 @@
 | `DB_PORT` | `3306` | Порт MySQL |
 | `VK_APP_ID` | пусто | Публичный ID приложения VK ID |
 | `VK_REDIRECT_URI` | пусто | `https://DOMAIN/admin/auth/vk/callback`; тот же адрес должен быть разрешён в VK ID |
-| `LASTFM_API_KEY` | пусто | **Secret**, нужен scheduled sync |
-| `LASTFM_PROXY_URL` | пусто | **Secret**, если URL содержит логин/пароль |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | генерируются один раз | Web Push; private key — **Secret** |
 | `VAPID_SUBJECT` | `mailto:admin@DOMAIN` | Контакт Web Push |
 | `EXPO_PUSH_ACCESS_TOKEN` | пусто | **Secret**, если включена enhanced push security |
 
-> `DB_PASS`, `ADMIN_PASSWORD`, `SESSION_SECRET`, SSH-ключ, Last.fm/proxy,
+> `DB_PASS`, `ADMIN_PASSWORD`, `SESSION_SECRET`, SSH-ключ,
 > VAPID private key и push token хранятся **только в Secrets**. Workflow намеренно
 > не читает эти значения из Variables.
 
@@ -132,7 +130,7 @@ workflow запускается отдельным deployment-ключом по�
 1. Проверки Expo, TypeScript, lint, регрессионные тесты, web/PWA/SEO и CMS production build.
 2. `rsync` каталогов `dist`, `assets`, `cms`, `shared`, `deploy` в новый `DEPLOY_PATH/releases/<commit>-<run>-<attempt>`. Повторная запись в существующий релиз запрещена.
 3. `release-deploy.sh` берёт блокировку, сохраняет конфигурацию nginx и заданий push. `uploads` и `logs` общие, `cms/.env` переносится из предыдущего релиза с правами 600. Старые хешированные JS и шрифты сохраняются для открытых вкладок.
-4. В новом каталоге выполняются `npm ci`, `db:migrate` и версия миграции карты. Схема создаётся без пересоздания таблиц; миграция карты сохраняет резервную копию контента и не меняет остальные разделы. `db:install` автоматически не выполняется.
+4. Node.js 24 и зависимости CMS передаются из сборки Linux. На VPS выполняются `db:migrate` и версия миграции карты. Схема создаётся без пересоздания таблиц; миграция карты сохраняет резервную копию контента и не меняет остальные разделы. `db:install` автоматически не выполняется.
 5. Новый процесс PM2 стартует на `CMS_PORT` или `CMS_PORT + 1`, слушает только 127.0.0.1. Предыдущий процесс продолжает работать. Проверяются API, версия/состав карты и статические файлы.
 6. nginx переключается на новый каталог и порт. После проверок HTTPS и `/api/health` с ожидаемым commit обновляется ссылка `DEPLOY_PATH/current`, затем останавливается предыдущий процесс.
 7. При ошибке до завершения активации восстанавливаются nginx, задания push, ссылка `current` и файлы активного порта/процесса. Новый процесс удаляется, старый остаётся доступен. Неуспешный workflow нужно повторить с новым run attempt.

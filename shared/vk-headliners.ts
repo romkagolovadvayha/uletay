@@ -1,6 +1,6 @@
 import { getArtistGenres } from './music-genres';
 import type { AppData, Headliner } from '../src/types';
-import { encodeSeoRouteId } from '../src/seo/seoRouteUtils';
+import { encodeSeoRouteId } from './route-id';
 import { sortHeadlinersByPopularity } from './headliner-popularity';
 
 /** Accept music destinations only; CMS content must not introduce arbitrary redirects. */

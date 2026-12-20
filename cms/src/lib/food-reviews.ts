@@ -1,7 +1,7 @@
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { foodReviewYear, foodVendorId, readFoodReviewInput, type FoodRating, type FoodRatingsFeed, type FoodReview, type FoodReviewsPage } from '../../../shared/food-reviews';
 import { getPool } from './db';
-import { getClientAppData } from './app-data';
+import { getClientDirectory } from './app-data';
 import { ChatError, requireChatUser } from './chat';
 import { chatId } from './chat-input';
 import { jsonResponse } from './api-response';
@@ -23,8 +23,8 @@ export function foodFailure(error: unknown) {
 }
 async function vendor(value: unknown) {
   let id: string; try { id = foodVendorId(value); } catch (error) { throw new FoodReviewError((error as Error).message); }
-  const data = await getClientAppData();
-  if (!data.foodcourt.some(item => item.id === id)) throw new FoodReviewError('Заведение не найдено', 404);
+  const data = await getClientDirectory();
+  if (!data.vendorIds.includes(id)) throw new FoodReviewError('Заведение не найдено', 404);
   return id;
 }
 const visible = 'r.deleted_at IS NULL AND u.is_active=TRUE';
@@ -34,10 +34,10 @@ function serialize(row: RowDataPacket): FoodReview {
     stars: Number(row.stars), text: row.body, year: Number(row.review_year), createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString() };
 }
 export async function getFoodRatings(): Promise<FoodRatingsFeed> {
-  const year = foodReviewYear(), data = await getClientAppData();
+  const year = foodReviewYear(), data = await getClientDirectory();
   const [rows] = await getPool().execute<RowDataPacket[]>(`SELECT r.vendor_id,COUNT(*) AS total,SUM(r.review_year=?) AS votes,AVG(CASE WHEN r.review_year=? THEN r.stars END) AS average FROM foodcourt_reviews r JOIN chat_users u ON u.id=r.user_id WHERE ${visible} GROUP BY r.vendor_id`, [year, year]);
   const byId = new Map(rows.map(row => [row.vendor_id, row]));
-  return { year, ratings: data.foodcourt.map(item => { const row = byId.get(item.id); return { vendorId: item.id, year, average: row?.average == null ? null : Number(row.average), count: Number(row?.votes || 0), totalReviews: Number(row?.total || 0) }; }) };
+  return { year, ratings: data.vendorIds.map(vendorId => { const row = byId.get(vendorId); return { vendorId, year, average: row?.average == null ? null : Number(row.average), count: Number(row?.votes || 0), totalReviews: Number(row?.total || 0) }; }) };
 }
 async function rating(id: string): Promise<FoodRating> {
   const year = foodReviewYear();

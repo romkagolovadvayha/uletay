@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { fetchArtistImage } from './fetch-artist-image';
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -120,10 +121,7 @@ export async function fetchFirstUsableImageUrl(
     const imageUrl = result.image.trim();
 
     try {
-      const response = await fetch(imageUrl, {
-        headers: { 'User-Agent': USER_AGENT },
-        redirect: 'follow',
-      });
+      const response = await fetchArtistImage(imageUrl, USER_AGENT);
       if (!response.ok) {
         continue;
       }

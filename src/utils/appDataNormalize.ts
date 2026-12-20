@@ -1,5 +1,5 @@
 import { AppData, FestivalInfo, Stage } from '../types';
-import { festivalRules } from '../data/festivalRules';
+import { publicArtists, publicFestival, publicRules } from '../../shared/public-facts';
 import { TICKET_VENDOR_URL } from '../constants/legal';
 import { capPerformanceEndTime } from './performanceTime';
 import { getDefaultMapData } from '../data/festivalMapSeed';
@@ -23,7 +23,7 @@ export function normalizeAppData(data: AppData): AppData {
   const base: AppData = {
     ...data,
     festival: {
-      ...data.festival,
+      ...publicFestival(data.festival),
       heroImageUrl: data.festival.heroImageUrl ?? undefined,
       logoImageUrl: data.festival.logoImageUrl ?? undefined,
     },
@@ -43,8 +43,8 @@ export function normalizeAppData(data: AppData): AppData {
       menuImageUrls: item.menuImageUrls?.length ? item.menuImageUrls : undefined,
       menu: item.menu?.length ? item.menu : undefined,
     })),
-    headliners: Array.isArray(data.headliners) ? data.headliners : [],
-    rules: (Array.isArray(data.rules) && data.rules.length ? data.rules : festivalRules).map(
+    headliners: publicArtists(Array.isArray(data.headliners) ? data.headliners : []),
+    rules: publicRules(Array.isArray(data.rules) ? data.rules : [], data.festival.year).map(
       (tab) => ({
         ...tab,
         blocks: tab.blocks.map((block) =>

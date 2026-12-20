@@ -1,6 +1,6 @@
 import type {AppData} from '../src/types';
 import type {FestivalWeather} from './festival-weather';
-import {addDaysToDateString, parseFestivalLocalDateTime} from '../src/utils/festivalTime';
+import {addDaysToDateString, parseFestivalLocalDateTime} from './festival-time';
 
 export type WidgetPerformance={id:string;artist:string;stage:string;startAt:string;endAt:string;url:string};
 export type FestivalWidgetData={

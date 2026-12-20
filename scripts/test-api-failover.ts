@@ -15,6 +15,15 @@ calls.length=0;const body=JSON.stringify({text:'message',requestId:'stable-reque
 calls.length=0;await assert.rejects(transport('/chat/session',{credentials:'include'}));assert.equal(calls[0].url,primary+'/chat/session','Browser cookie bootstrap remains on the primary');assert.equal(calls.length,1);
 const canceled=new AbortController();canceled.abort();calls.length=0;await assert.rejects(transport('/data',{signal:canceled.signal}));assert.equal(calls.length,0,'Caller cancellation must not trigger a fallback');
 mode='server-error';const failedServer=createFailoverFetch({primary,fallbacks:[fallback],fetcher:fake});calls.length=0;assert.equal((await failedServer('/data')).status,200);assert.equal(calls.length,2);
+const hung = new Response(new ReadableStream({start(controller) {controller.enqueue(new TextEncoder().encode('{'));}}), {headers:{'Content-Type':'application/json'}});
+let streamCalls=0;
+const stalled=createFailoverFetch({primary, fallbacks:[fallback], fetcher:async()=>++streamCalls===1?hung:Response.json({ok:true})});
+const data=await stalled('/data', {headers:{Accept:'application/json'}}, 40, response=>response.json());
+assert.deepEqual(data,{ok:true},'Stalled body must fail over after the headers arrived');
+assert.equal(streamCalls,2);
+const caller=new AbortController();
+await assert.rejects(stalled('/data',{signal:caller.signal},1000,async()=>{caller.abort();return new Promise(()=>{});}), {name:'AbortError'});
+assert.equal(streamCalls,3,'Cancellation during body parsing may not trigger another request');
 console.log('API failover: outages, cooldown, recovery, 401, cancellation, cookies and mutation idempotency OK');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

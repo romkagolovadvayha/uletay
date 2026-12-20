@@ -4,14 +4,11 @@ import { chatStore, type ChatMessage as Message } from '../api/chatStore';
 import { apiFetch } from '../api/apiFetch';
 import { API_BASE_URL } from '../config/api';
 import { FestivalIcon } from '../components/FestivalIcon.web';
+import { ChatBubble } from '../components/ChatBubble.web';
 import { LiquidDialog } from '../components/LiquidDialog';
 import { DeferredIonicons } from '../components/DeferredIonicons';
-import { setRemotePushChatSession } from '../utils/remotePushNotifications';
-import { artistWishesStore } from '../api/artistWishesStore';
-import { foodReviewsStore } from '../api/foodReviewsStore';
-
+import { useWebCommunityAuth } from '../context/CommunityAuthContext.web';
 import {CHAT_BLOCKED_KEY,readBlockedUsers,visibleChatMessages} from '../../shared/chat-safety';
-type Session={user:{id:number;name:string;avatar:string|null}|null;csrf:string;bearer:string|null;loginAvailable:boolean};
 const DRAFT_KEY='uletay_chat_draft_v1';
 function readDraft(){try{return localStorage.getItem(DRAFT_KEY)||'';}catch{return '';}}
 function chatDateLabel(value:string){
@@ -31,19 +28,19 @@ async function result<T>(response:Response):Promise<T>{const payload=await respo
 
 
 export function ChatScreen() {
-  const {messages,loading,loadingOlder,hasMore,error:feedError,focused}=useChatMessages();const [session,setSession]=useState<Session|null>(null);const sessionRef=useRef<Session|null>(null);
+  const {messages,loading,loadingOlder,hasMore,error:feedError,focused}=useChatMessages();const {session,refresh:refreshSession,clear:clearSession}=useWebCommunityAuth();const sessionRef=useRef(session);
   const messagesRef=useRef<Message[]>([]);
   const [draft,setDraft]=useState(readDraft);const [reply,setReply]=useState<Message|null>(null);const [sending,setSending]=useState(false);const sendingRef=useRef(false);
   const [error,setError]=useState('');const [notice,setNotice]=useState('');const [newCount,setNewCount]=useState(0);const [deleteTarget,setDeleteTarget]=useState<number|null>(null);
-  const [accountOpen,setAccountOpen]=useState(false);const [loginOpen,setLoginOpen]=useState(false);const feed=useRef<HTMLDivElement>(null);const input=useRef<HTMLTextAreaElement>(null);
+  const [accountOpen,setAccountOpen]=useState(false);const [loginRequested,setLoginOpen]=useState(false);const loginOpen=loginRequested&&!session?.user;const feed=useRef<HTMLDivElement>(null);const input=useRef<HTMLTextAreaElement>(null);
   const [selectedMessageId,setSelectedMessageId]=useState<number|null>(null);
   const [blocked,setBlocked]=useState<number[]>(()=>typeof window==='undefined'?[]:readBlockedUsers(localStorage.getItem(CHAT_BLOCKED_KEY)));
   const visible=useMemo(()=>visibleChatMessages(messages,blocked),[messages,blocked]);
   const blockSelected=()=>{if(!selectedMessage)return;const ids=[...new Set([...blocked,selectedMessage.userId])];setBlocked(ids);try{localStorage.setItem(CHAT_BLOCKED_KEY,JSON.stringify(ids));}catch{}setSelectedMessageId(null);setReply(null);setNotice('Участник заблокирован. Его сообщения скрыты.');};
   const selectedMessage=messages.find(message=>message.id===selectedMessageId&&!message.deleted)||null;
-  const scrollIntent=useRef<{type:'bottom'}|{type:'preserve';height:number;top:number}|null>(null);const nearBottom=useRef(true);const requestRef=useRef<{text:string;replyTo:number|null;id:string}|null>(null);const alive=useRef(true);
+  const scrollIntent=useRef<{type:'bottom'}|{type:'preserve';height:number;top:number}|null>(null);const nearBottom=useRef(true);const requestRef=useRef<{text:string;replyTo:number|null;id:string}|null>(null);
   const headers=useCallback(()=>({'Content-Type':'application/json',Accept:'application/json',...(sessionRef.current?{'X-Chat-CSRF':sessionRef.current.csrf,...(sessionRef.current.bearer?{Authorization:`Bearer ${sessionRef.current.bearer}`}:{})}:{})}),[]);
-  useEffect(()=>{sessionRef.current=session;if(session!==null){artistWishesStore.setSession(session);foodReviewsStore.setSession(session);}void setRemotePushChatSession(session).catch(()=>{});},[session]);
+  useEffect(()=>{sessionRef.current=session;},[session]);
   useEffect(()=>{const timer=setTimeout(()=>{try{localStorage.setItem(DRAFT_KEY,draft);}catch{}},200);return()=>clearTimeout(timer);},[draft]);
   useLayoutEffect(()=>{
     const node=feed.current;if(!focused||!node)return;
@@ -64,17 +61,12 @@ export function ChatScreen() {
     resize.observe(node);
     return()=>resize.disconnect();
   },[focused]);
-  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),5000);return()=>clearTimeout(timer);},[notice]);
-  const refreshSession=useCallback(async(signal?:AbortSignal)=>{
-    const data=await result<Session>(await apiFetch('/chat/session',{headers:{Accept:'application/json'},credentials:'include',signal}));if(alive.current){sessionRef.current=data;setSession(data);if(data.user)setLoginOpen(false);}return data;
-  },[]);
   useEffect(()=>{
-    if(!focused)return;const controller=new AbortController();
-    const refresh=()=>{if(!document.hidden)void refreshSession(controller.signal).catch(error=>{if(!controller.signal.aborted)setError(error.message);});};
-    refresh();const timer=setInterval(refresh,20*60*1000);
-    document.addEventListener('visibilitychange',refresh);window.addEventListener('online',refresh);
-    return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('online',refresh);};
+    if(!focused)return;
+    let active=true;
+    void refreshSession().catch(error=>{if(active)setError(error.message);});
+    return()=>{active=false;};
   },[focused,refreshSession]);
 
   const older=async()=>{
@@ -109,12 +101,12 @@ export function ChatScreen() {
     try{
       const data=await result<{message:Message}>(await apiFetch('/chat/messages',{method:'POST',headers:headers(),credentials:'include',body:JSON.stringify({text,replyTo,requestId:requestRef.current.id}),replaySafe:true}));
       scrollIntent.current={type:'bottom'};chatStore.ingest(data.message);setDraft(current=>current.trim()===text?'':current);setReply(current=>current?.id===replyTo?null:current);requestRef.current=null;setNotice('Сообщение отправлено');input.current?.focus({preventScroll:true});
-    }catch(error){if((error as {status?:number}).status===401){sessionRef.current=null;setSession(null);setError('');requestLogin();void refreshSession().catch(()=>{});}else setError((error as Error).message);}
+    }catch(error){if((error as {status?:number}).status===401){sessionRef.current=null;clearSession();setError('');requestLogin();void refreshSession().catch(()=>{});}else setError((error as Error).message);}
     finally{sendingRef.current=false;setSending(false);}
   };
   const remove=async()=>{if(!deleteTarget)return;const id=deleteTarget;try{await result(await apiFetch(`/chat/messages/${id}`,{method:'DELETE',headers:headers(),credentials:'include'}));chatStore.remove(id);setDeleteTarget(null);}catch(error){setError((error as Error).message);}};
   const report=async(id:number)=>{try{await result(await apiFetch('/chat/report',{method:'POST',headers:headers(),credentials:'include',body:JSON.stringify({messageId:id})}));setNotice('Жалоба отправлена модератору');}catch(error){setError((error as Error).message);}};
-  const logout=async()=>{try{await result(await apiFetch('/chat/session',{method:'DELETE',headers:headers(),credentials:'include'}));artistWishesStore.setSession(null);foodReviewsStore.setSession(null);setSession(null);sessionRef.current=null;setAccountOpen(false);setDraft('');setReply(null);try{localStorage.removeItem(DRAFT_KEY);}catch{}await refreshSession();}catch(error){setError((error as Error).message);}};
+  const logout=async()=>{try{await result(await apiFetch('/chat/session',{method:'DELETE',headers:headers(),credentials:'include'}));clearSession();sessionRef.current=null;setLoginOpen(false);setAccountOpen(false);setDraft('');setReply(null);try{localStorage.removeItem(DRAFT_KEY);}catch{}await refreshSession();}catch(error){setError((error as Error).message);}};
   const jumpBottom=()=>{if(feed.current){feed.current.scrollTo({top:feed.current.scrollHeight,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});setNewCount(0);nearBottom.current=true;}};
   const authError=typeof window!=='undefined'?new URLSearchParams(window.location.search).get('auth'):null;
   return <section className="fest-chat" aria-label="Общий чат фестиваля">
@@ -125,18 +117,11 @@ export function ChatScreen() {
         {index===0||new Date(visible[index-1].createdAt).toDateString()!==new Date(message.createdAt).toDateString()?<div className="fest-chat-date" role="separator" aria-label={chatDateLabel(message.createdAt)}><span>{chatDateLabel(message.createdAt)}</span></div>:null}
         <article id={`chat-message-${message.id}`} className="fest-message" data-own={message.userId===session?.user?.id}>
           <Avatar name={message.name} src={message.avatar}/>
-          <div
-            className="fest-message-main" role="button" tabIndex={0}
-            aria-label={`Действия с сообщением от ${message.name}`}
-            aria-describedby={`chat-message-text-${message.id}`}
-            aria-haspopup="dialog" aria-expanded={selectedMessageId===message.id}
-            onClick={event=>{const selection=window.getSelection();if(selection?.toString()&&event.currentTarget.contains(selection.anchorNode))return;setSelectedMessageId(message.id);}}
-            onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();setSelectedMessageId(message.id);}}}
-          >
+          <ChatBubble id={message.id} name={message.name} text={message.text}
+            menuOpen={selectedMessageId===message.id} onOpen={()=>setSelectedMessageId(message.id)}>
             <div className="fest-message-meta"><strong>{message.name}</strong><time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString('ru-RU')}>{new Date(message.createdAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</time></div>
             {message.reply?<div className="fest-reply"><strong>{message.reply.name}</strong>{message.reply.text}</div>:null}
-            <p id={`chat-message-text-${message.id}`}>{message.text}</p>
-          </div>
+          </ChatBubble>
         </article>
       </React.Fragment>)}
       {newCount>0?<button type="button" className="fest-pill fest-chat-new" onClick={jumpBottom}>Новых сообщений: {newCount}</button>:null}
@@ -158,14 +143,14 @@ export function ChatScreen() {
         <button type="submit" className="fest-button" data-primary="true" disabled={sending||!!session?.user&&!draft.trim()} aria-label={sending?'Отправляем сообщение':'Отправить сообщение'}><FestivalIcon name="send" size={22}/></button>
       </form>
     </div>
-    <LiquidDialog open={accountOpen} onClose={()=>setAccountOpen(false)} title="Мой аккаунт" variant="sheet" description={session?.user?.name} actions={[{label:'Выйти из VK-сессии',onPress:()=>void logout()}]}><p className="fest-muted">Здесь можно общаться, отвечать участникам и сообщать модератору о нарушениях.</p><a className="fest-button" href="/api/chat/account">Удалить профиль и данные</a>{blocked.length?<button className="fest-button" onClick={()=>{setBlocked([]);try{localStorage.removeItem(CHAT_BLOCKED_KEY);}catch{}}}>Разблокировать участников ({blocked.length})</button>:null}</LiquidDialog>
+    <LiquidDialog open={accountOpen} onClose={()=>setAccountOpen(false)} title="Мой аккаунт" variant="sheet" description={session?.user?.name} actions={[{label:'Выйти из VK-сессии',onPress:()=>void logout()}]}><p className="fest-muted">Здесь можно общаться, отвечать участникам и сообщать модератору о нарушениях.</p><a className="fest-button" rel="nofollow" href="/api/chat/account">Удалить профиль и данные</a>{blocked.length?<button className="fest-button" onClick={()=>{setBlocked([]);try{localStorage.removeItem(CHAT_BLOCKED_KEY);}catch{}}}>Разблокировать участников ({blocked.length})</button>:null}</LiquidDialog>
     <LiquidDialog
       id="chat-message-sheet" open={loginOpen||deleteTarget!==null||!!selectedMessage} onClose={closeMessageSheet} variant="sheet"
       title={loginOpen?'Войди, чтобы общаться':deleteTarget!==null?'Удалить сообщение?':'Сообщение'}
       description={loginOpen?'Продолжая вход через VK, вы принимаете правила общения: без оскорблений, травли, незаконного контента и спама. Жалоба и блокировка доступны в меню сообщения.':deleteTarget!==null?'Сообщение исчезнет из общего чата.':undefined}
       actions={deleteTarget!==null?[{label:'Отмена',onPress:closeMessageSheet},{label:'Удалить',tone:'destructive',onPress:()=>void remove()}]:undefined}
     >
-      {loginOpen?<a className="fest-button fest-vk-login" href={`${API_BASE_URL}/chat/auth/vk`} onClick={()=>{try{localStorage.setItem(DRAFT_KEY,draft);}catch{}}}><span aria-hidden="true"><DeferredIonicons name="logo-vk" size={28} color="#fff"/></span>Войти через VK</a>:deleteTarget===null&&selectedMessage?<>
+      {loginOpen?<a className="fest-button fest-vk-login" rel="nofollow" href={`${API_BASE_URL}/chat/auth/vk`} onClick={()=>{try{localStorage.setItem(DRAFT_KEY,draft);}catch{}}}><span aria-hidden="true"><DeferredIonicons name="logo-vk" size={28} color="#fff"/></span>Войти через VK</a>:deleteTarget===null&&selectedMessage?<>
         <div className="fest-chat-action-preview"><strong>{selectedMessage.name}</strong><p>{selectedMessage.text}</p></div>
         <div className="fest-chat-actions">
           <button type="button" className="fest-chat-action" onClick={replyToSelected}><FestivalIcon name="reply" size={22}/><span>Ответить</span></button>

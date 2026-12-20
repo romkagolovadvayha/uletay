@@ -5,6 +5,7 @@ import mysql from 'mysql2/promise';
 import { hashPassword } from '../src/lib/auth';
 import { schemaForDatabase } from './database-schema';
 import { migrateAdminAccess } from './migrations/admin-access';
+import { migrateContentRevision } from './migrations/content-revision';
 
 async function main() {
   const dbHost = process.env.DB_HOST || '127.0.0.1';
@@ -37,6 +38,7 @@ async function main() {
   });
 
   await migrateAdminAccess(pool);
+  await migrateContentRevision(pool);
 
   const [rows] = await pool.query('SELECT id FROM app_content WHERE id = 1 LIMIT 1');
   const hasContent = Array.isArray(rows) && rows.length > 0;

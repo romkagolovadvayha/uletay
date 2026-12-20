@@ -26,6 +26,7 @@ const paths: Record<string, React.ReactNode> = {
   document: <><path d="M14 3H5v18h14V8l-5-5ZM14 3v5h5M8 12h8M8 16h6"/></>,
   shield: <><path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></>,
   play: <path d="m9 5 12 7-12 7V5Z"/>,
+  pause: <path d="M8 5v14m8-14v14" strokeWidth="3"/>,
   share: <><circle cx="18" cy="4" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="20" r="3"/><path d="m8.5 10.5 7-5m-7 8 7 5"/></>,
 };
 export function FestivalIcon({name, size=24, filled=false}: {name:string; size?:number; filled?:boolean}) {

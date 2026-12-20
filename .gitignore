@@ -80,3 +80,6 @@ __pycache__/
 *.pyc
 # Private Apple server credentials are generated only during deployment.
 **/.private/
+
+/deploy/documents/
+/deploy/runtime/

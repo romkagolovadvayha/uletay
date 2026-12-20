@@ -25,6 +25,6 @@ export function ArtistGenresField({ selected = [] }: { selected?: string[] }) {
       </label>)}
     </div>
     {!ARTIST_GENRE_OPTIONS.some(matches) ? <p className="hint">Такого жанра в списке нет.</p> : null}
-    <p className="hint">Выбрано: {values.size}. Жанры задаются вручную и не меняются при обновлении Last.fm.</p>
+    <p className="hint">Выбрано: {values.size}. Жанры задаются вручную.</p>
   </fieldset>;
 }

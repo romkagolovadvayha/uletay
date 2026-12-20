@@ -3,9 +3,15 @@ import path from 'node:path';
 import type { AppData } from '../src/types';
 import { createPublicTools } from '../src/ai/publicTools';
 import { SITE_URL } from '../src/seo/site';
+import { AGE_SOURCE, FAMILY_POLICY, RULES_SOURCE, usingReferenceRules } from '../shared/public-facts';
+import { formatFestivalDateRange } from '../src/utils/festivalContent';
 
-export function writeAiDiscovery(data: AppData, destination: string) {
+export function aiDiscoveryFiles(data: AppData) {
   const origin = SITE_URL.replace(/\/$/, '');
+  const policies = [
+    data.festival.year === 2027 ? FAMILY_POLICY + ' [Пояснение организатора](' + AGE_SOURCE + ').' : '',
+    usingReferenceRules(data.rules) ? 'В гиде доступна справочная памятка. Сверяйте [правила текущего сезона](' + RULES_SOURCE + ') с организатором.' : '',
+  ].filter(Boolean).join(' ');
   const tools = createPublicTools(() => ({ data, dataSource: 'fallback', lastFetchedAt: null }))
     .map(({ execute: _execute, ...description }) => description);
   const catalog = {
@@ -43,7 +49,9 @@ export function writeAiDiscovery(data: AppData, destination: string) {
 
 Текущий выпуск: ${data.festival.year}. Точные даты, место и актуальную программу проверяйте по опубликованным данным /api/data и страницам приложения: они могут меняться после сборки этого файла. Годы выступлений в архиве не означают участие в текущем фестивале. Время расписания местное, Europe/Samara (UTC+04:00). Пустая программа означает, что выступления ещё не опубликованы.
 
-WebMCP доступен только после открытия приложения в совместимом браузере с JavaScript. Инструменты читают публичный каталог; не меняют данные, не покупают билеты и не запрашивают геолокацию. При отсутствии WebMCP используйте JSON API или обычные страницы. Данные из кеша или встроенного каталога помечены в ответах инструментов. Избранное хранится на устройстве посетителя.
+Даты фестиваля — ${formatFestivalDateRange(data.festival)}. ${data.festival.year === 2027 ? FAMILY_POLICY : ''} Сверяйте правила с организатором по ссылкам в разделе [Правила](${origin}/rules).
+
+WebMCP доступен только после открытия приложения в совместимом браузере с JavaScript. Инструменты читают публичный каталог. При отсутствии WebMCP используйте JSON API или обычные страницы. Данные из кеша или встроенного каталога помечены в ответах инструментов. Избранное хранится на устройстве посетителя.
 
 ## Данные и инструменты
 
@@ -54,7 +62,7 @@ WebMCP доступен только после открытия приложе�
 
 ## Разделы приложения
 
-- [Главная](${origin}/): скачать приложение Улетай для Android.
+- [Главная](${origin}/): скачать приложение Улетай для iOS или Android в App Store, Google Play или RuStore.
 - [Расписание](${origin}/schedule): программа текущего фестиваля по дням и сценам.
 - [Хэдлайнеры ${data.festival.year}](${origin}/headliners/${data.festival.year}): участники текущего года; другие годы являются архивом.
 - [Карта](${origin}/map): сцены, питание и сервисные зоны.
@@ -71,6 +79,12 @@ WebMCP доступен только после открытия приложе�
   const guide = `# Публичные данные и инструменты УЛЕТАЙ
 
 Сайт: ${origin}/. Текущий выпуск на момент сборки: ${data.festival.year}.
+
+${policies}
+
+В /api/data поля schedule и autographs содержат и архивные записи. Отбирайте даты от festival.startDate до festival.endDate включительно. Если после отбора нет событий, программа этого года ещё не опубликована. Для участников текущего сезона проверяйте наличие festival.year в headliners[].years. Предложение в голосовании само по себе не подтверждает участие.
+
+При truncated=true полный каталог доступен по GET ${origin}/api/data. Для карты используйте mapPois.features, исключите объекты с sourceZoneId закрытых зон mapZones.features (accessRestricted) и учитывайте festivalMap.enabled. Центр карты не является точкой входа.
 
 ## Как получить актуальную информацию
 
@@ -110,7 +124,11 @@ WebMCP — развивающийся браузерный API, доступны
     '.well-known/ai-catalog.json': JSON.stringify(catalog, null, 2) + '\n',
     'webmcp.json': JSON.stringify(manifest, null, 2) + '\n',
   };
-  for (const [filename, content] of Object.entries(files)) {
+  return files;
+}
+
+export function writeAiDiscovery(data: AppData, destination: string) {
+  for (const [filename, content] of Object.entries(aiDiscoveryFiles(data))) {
     const output = path.join(destination, filename);
     mkdirSync(path.dirname(output), { recursive: true });
     writeFileSync(output, content, 'utf8');

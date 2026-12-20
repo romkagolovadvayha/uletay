@@ -6,6 +6,7 @@ import { useAppData } from '../context/DataContext';
 import type { MoreStackParamList } from '../navigation/types';
 import { FOOD_COURT_CATEGORIES, type FoodCourtFilter } from '../utils/foodCourtHelpers';
 import { useFoodReviews } from '../hooks/useFoodReviews';
+import { MENU_NOTICE } from '../../shared/public-facts';
 
 export function FoodCourtScreen({ navigation }: NativeStackScreenProps<MoreStackParamList, 'FoodCourtMain'>) {
   useFoodReviews();
@@ -15,7 +16,7 @@ export function FoodCourtScreen({ navigation }: NativeStackScreenProps<MoreStack
 
   return <section className="fest-screen" aria-labelledby="foodcourt-title">
     <div className="fest-inner">
-      <header className="fest-heading"><div><div className="fest-eyebrow">Улетай {data.festival.year}</div><h1 id="foodcourt-title">Фудкорт</h1></div></header>
+      <header className="fest-heading"><div><div className="fest-eyebrow">Улетай</div><h1 id="foodcourt-title">Фудкорт</h1><p className="fest-muted">{MENU_NOTICE}</p></div></header>
       <FestivalCarousel label="Категории фудкорта" items={FOOD_COURT_CATEGORIES} value={selected} onChange={id => setSelected(id as FoodCourtFilter)} />
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         {vendors.length ? vendors.map(vendor => <FoodCourtCard key={vendor.id} vendor={vendor} onPress={() => navigation.navigate('FoodCourtDetail', { vendorId: vendor.id })} />) : <p className="fest-muted">Нет точек в этой категории</p>}

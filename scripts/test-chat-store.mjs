@@ -120,7 +120,7 @@ await check('Malformed responses and events cannot replace a valid cache', async
   assert.deepEqual(ids(f), [10, 11]); assert(f.state().error);
 });
 const preloaderCode = ts.transpileModule(await readFile('src/components/ChatPreloader.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-function runtime(platform) {
+function runtime(platform, focused = true) {
   let cleanup, time = 1_000_000, hidden = false;
   const intervals = new Map(), timers = new Map(), documentEvents = new Map(), windowEvents = new Map(), streams = [], calls = [], events = [], appListeners = new Set();
   const app = { currentState: 'active', addEventListener: (_name, listener) => { appListeners.add(listener); return { remove: () => appListeners.delete(listener) }; } };
@@ -139,23 +139,31 @@ function runtime(platform) {
     setTimeout: (fn, ms) => { timers.set(fn, ms); return fn; }, clearTimeout: fn => timers.delete(fn),
     require: name => name === 'react' ? { useEffect: fn => { cleanup = fn(); } } : name === 'react-native' ? { Platform: { OS: platform }, AppState: app } : name.includes('chatStore') ? { chatStore: store } : name.includes('chatBlockedUsers') ? { loadChatBlockedUsers: () => Promise.resolve([]) } : { API_BASE_URL: '/api' },
   });
-  module.exports.ChatPreloader();
+  module.exports.useChatTransport(focused);
   return { calls, streams, events, intervals, timers, documentEvents, windowEvents, appListeners,
     poll: (ms = 4000) => { time += ms; [...intervals.keys()].forEach(fn => fn()); },
     appState: state => { app.currentState = state; [...appListeners].forEach(fn => fn(state)); },
     visibility: value => { hidden = value; documentEvents.get('visibilitychange')?.(); }, cleanup: () => cleanup(),
   };
 }
-for (const platform of ['ios', 'android']) await check(`${platform}: global preload polls without a chat screen and pauses while the app is backgrounded`, async () => {
+for (const platform of ['web', 'ios', 'android']) await check(`${platform}: away from chat no requests, timers or streams`, async () => {
+  const r = runtime(platform, false);
+  r.poll(60_000); r.appState('active'); r.visibility(false);
+  assert.equal(r.calls.length, 0); assert.equal(r.streams.length, 0);
+  assert.equal(r.intervals.size, 0); assert.equal(r.appListeners.size, 0);
+});
+for (const platform of ['ios', 'android']) await check(`${platform}: active chat polls and pauses while the app is backgrounded`, async () => {
   const r = runtime(platform); assert.equal(r.calls.length, 1); assert.equal(r.streams.length, 0);
   r.poll(); assert.equal(r.calls.length, 2); r.appState('background'); r.poll(); assert.equal(r.calls.length, 2);
   r.appState('active'); assert.equal(r.calls.length, 3); assert.equal(r.calls.at(-1), true);
   r.cleanup(); assert.equal(r.intervals.size, 0); assert.equal(r.timers.size, 0); assert.equal(r.appListeners.size, 0);
 });
-await check('Web: one global event stream, polling fallback, hidden-tab pause and clean reconnect', async () => {
+await check('Web: one focused event stream, polling fallback, hidden-tab pause and clean reconnect', async () => {
   const r = runtime('web'), first = r.streams[0]; assert.equal(r.streams.length, 1);
   first.onopen(); const initial = r.calls.length; r.poll(); assert.equal(r.calls.length, initial);
-  r.poll(20_000); assert.equal(r.calls.length, initial + 1);
+  assert.equal(initial, 1, 'Opening SSE does not duplicate the initial GET');
+  r.poll(20_000); assert.equal(r.calls.length, initial);
+  r.poll(40_000); assert.equal(r.calls.length, initial + 1);
   first.emit({ type: 'message', message: message(50) }); first.emit({ type: 'removed', id: 50 }); first.emit('broken json');
   assert.equal(r.events.length, 2); assert.equal(r.events[1][1], 50);
   first.onerror(); assert(first.closed); const failed = r.calls.length; r.poll(); assert.equal(r.calls.length, failed + 1);

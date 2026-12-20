@@ -46,7 +46,7 @@ export function FoodCourtReviews({ vendorId, name }: { vendorId: string; name: s
         {vendor.hasMore ? <button type="button" className="fest-button" disabled={vendor.loadingMore} onClick={() => void foodReviewsStore.refreshReviews(vendorId, true)}>{vendor.loadingMore ? 'Загружаем…' : 'Предыдущие отзывы'}</button> : null}
       </div> : null}
     </LiquidDialog>
-    <LiquidDialog open={editor.focused && login} onClose={() => setLogin(false)} title="Поделитесь впечатлением" description="Войдите, чтобы оценить заведение и написать отзыв." variant="sheet"><a className="fest-button fest-vk-login" href={`${API_BASE_URL}/chat/auth/vk?returnTo=${encodeURIComponent(window.location.pathname)}`}><DeferredIonicons name="logo-vk" size={28} color="#fff" />Войти через VK</a></LiquidDialog>
+    <LiquidDialog open={editor.focused && login} onClose={() => setLogin(false)} title="Поделитесь впечатлением" description="Войдите, чтобы оценить заведение и написать отзыв." variant="sheet">{editor.focused && login?<a className="fest-button fest-vk-login" rel="nofollow" href={`${API_BASE_URL}/chat/auth/vk?returnTo=${encodeURIComponent(window.location.pathname)}`}><DeferredIonicons name="logo-vk" size={28} color="#fff" />Войти через VK</a>:null}</LiquidDialog>
     <LiquidDialog open={deleting !== null} onClose={() => setDeleting(null)} title="Удалить отзыв?" description="Отзыв и его оценка будут удалены из рейтинга." actions={[{ label: 'Отмена', onPress: () => setDeleting(null) }, { label: 'Удалить', tone: 'destructive', onPress: () => { const id = deleting!; setDeleting(null); void act(() => foodReviewsStore.remove(vendorId, id)); } }]} />
   </section>;
 }

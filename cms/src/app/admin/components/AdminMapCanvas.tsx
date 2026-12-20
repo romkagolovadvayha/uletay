@@ -2,20 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GeoJSONSource, Map as WebMap, Marker } from 'maplibre-gl';
-import { loadMapLibre } from '../../../../../src/components/map/maplibre-loader.web';
-import { festivalMapStyle, MAP_MAX_ZOOM, MAP_MIN_ZOOM } from '../../../../../src/components/map/map-style';
 import {
-  buildPaths,
-  buildPlaceLabels,
-  buildPlaceScene,
-  buildRoutes,
-  buildSceneImages,
-  buildSiteGround,
-  collection,
-  sceneLayers,
-} from '../../../../../src/components/map/map-scene';
-import { syncWebMapScene, type AppliedScene } from '../../../../../src/components/map/web-map-scene';
-import type { RouteSegment } from '../../../../../src/types/map';
+  loadMapLibre, festivalMapStyle, MAP_MAX_ZOOM, MAP_MIN_ZOOM,
+  buildPaths, buildPlaceLabels, buildPlaceScene, buildRoutes, buildSceneImages,
+  buildSiteGround, collection, sceneLayers, syncWebMapScene,
+  type AppliedScene, type RouteSegment,
+} from '../../../../../src/components/map/editor';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { selectionFeature, type Coordinate, type MapSelection } from '@/lib/admin-map-model';
 import type {

@@ -1,5 +1,5 @@
-import { RADIO_STATE_URL } from '../../../src/config/radio';
-import { parseLiscaseRadioSnapshot, type RadioSnapshot } from '../../../src/utils/radioSnapshot';
+import { RADIO_STATE_URL } from '../../../shared/radio';
+import { parseLiscaseRadioSnapshot, type RadioSnapshot } from '../../../shared/radio-snapshot';
 
 const CACHE_TTL_MS = 3_000;
 let cachedSnapshot: RadioSnapshot | null = null;

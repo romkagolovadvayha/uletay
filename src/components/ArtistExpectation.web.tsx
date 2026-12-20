@@ -28,6 +28,6 @@ export function ArtistExpectation({artistId,year}:{artistId:string;year:number})
     </>:!error?<p role="status" className="fest-muted">Считаем голоса…</p>:null}
     {error?<p className="fest-expectation-error" role="status">{error} <button type="button" className="fest-text-button" onClick={()=>void refresh()}>Повторить</button></p>:null}
     {!error&&burst?<FavoriteParticles key={burst.id} origin={burst}/>:null}
-    <LiquidDialog open={focused&&(login||authRequired)} onClose={()=>{setLogin(false);if(authRequired)artistWishesStore.setSession(null);}} title="Пусть тебя услышат" description="Войди через VK, чтобы голосовать за любимых артистов." variant="sheet"><a className="fest-button fest-vk-login" href={`${API_BASE_URL}/chat/auth/vk?returnTo=${encodeURIComponent(window.location.pathname)}`}><span aria-hidden="true"><DeferredIonicons name="logo-vk" size={28} color="#fff"/></span>Войти через VK</a></LiquidDialog>
+    <LiquidDialog open={focused&&(login||authRequired)} onClose={()=>{setLogin(false);if(authRequired)artistWishesStore.setSession(null);}} title="Пусть тебя услышат" description="Войди через VK, чтобы голосовать за любимых артистов." variant="sheet">{focused&&(login||authRequired)?<a className="fest-button fest-vk-login" rel="nofollow" href={`${API_BASE_URL}/chat/auth/vk?returnTo=${encodeURIComponent(window.location.pathname)}`}><span aria-hidden="true"><DeferredIonicons name="logo-vk" size={28} color="#fff"/></span>Войти через VK</a>:null}</LiquidDialog>
   </section>;
 }

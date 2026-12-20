@@ -5,7 +5,7 @@ set -euo pipefail
 
 CRON_FILE="/etc/cron.d/uletay-push-reminders"
 LOGROTATE_FILE="/etc/logrotate.d/uletay-push-reminders"
-LOG_DIR="$DEPLOY_PATH/logs"
+LOG_DIR="$(realpath "$DEPLOY_PATH/logs")"
 RUNNER="$DEPLOY_PATH/cms/node_modules/.bin/tsx"
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -28,10 +28,10 @@ chmod 775 "$LOG_DIR"
 
 cat > "$CRON_FILE" <<CRON
 SHELL=/bin/bash
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+PATH=$DEPLOY_PATH/deploy/runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 MAILTO=""
-* * * * * root flock -n /tmp/uletay-push-reminders.lock bash -lc 'set -a; source "$DEPLOY_PATH/cms/.env"; set +a; cd "$DEPLOY_PATH/cms"; "$RUNNER" scripts/send-favorite-reminders.ts >> "$LOG_DIR/push-reminders.log" 2>&1'
-* * * * * root flock -n /tmp/uletay-live-activities.lock bash -lc 'set -a; source "$DEPLOY_PATH/cms/.env"; set +a; cd "$DEPLOY_PATH/cms"; "$RUNNER" scripts/send-festival-activities.ts >> "$LOG_DIR/live-activities.log" 2>&1'
+* * * * * root flock -n /tmp/uletay-push-reminders.lock runuser -u uletay-cms -- bash -c 'set -a; source "$DEPLOY_PATH/cms/.env"; set +a; cd "$DEPLOY_PATH/cms"; "$RUNNER" scripts/send-favorite-reminders.ts' >> "$LOG_DIR/push-reminders.log" 2>&1
+* * * * * root flock -n /tmp/uletay-live-activities.lock runuser -u uletay-cms -- bash -c 'set -a; source "$DEPLOY_PATH/cms/.env"; set +a; cd "$DEPLOY_PATH/cms"; "$RUNNER" scripts/send-festival-activities.ts' >> "$LOG_DIR/live-activities.log" 2>&1
 CRON
 
 chmod 0644 "$CRON_FILE"

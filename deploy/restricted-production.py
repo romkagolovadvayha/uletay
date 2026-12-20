@@ -16,7 +16,7 @@ import tempfile
 ROOT = Path('/var/www/uletay')
 FIELDS = ['DOMAIN','DEPLOY_PATH','LE_EMAIL','CMS_PORT','DB_HOST','DB_NAME','DB_USER','DB_PASS',
           'ADMIN_USER','ADMIN_PASSWORD','SESSION_SECRET','NEXT_PUBLIC_YANDEX_MAPS_API_KEY',
-          'LASTFM_API_KEY','LASTFM_PROXY_URL','VAPID_PUBLIC_KEY','VAPID_PRIVATE_KEY','VAPID_SUBJECT',
+          'RESERVED_1','RESERVED_2','VAPID_PUBLIC_KEY','VAPID_PRIVATE_KEY','VAPID_SUBJECT',
           'EXPO_PUSH_ACCESS_TOKEN','RUSTORE_PUSH_PROJECT_ID','RUSTORE_PUSH_SERVICE_TOKEN','DB_PORT','VK_APP_ID','VK_REDIRECT_URI','RELEASE_SHA','RELEASE_ID']
 
 
@@ -51,11 +51,16 @@ def maintenance(operation):
         fcntl.flock(lock,fcntl.LOCK_EX)
         cms=(ROOT/'current/cms').resolve()
         runtime=load_env(cms/'.env')
-        runtime.update(PATH='/usr/local/bin:/usr/bin:/bin',HOME='/root',NODE_OPTIONS='--max-old-space-size=384')
+        node = cms.parent/'deploy/runtime/bin/node'
+        runtime.update(PATH=str(node.parent)+':/usr/local/bin:/usr/bin:/bin',HOME='/nonexistent',NODE_OPTIONS='--max-old-space-size=256')
         if operation=='sync-images':
             runtime['NODE_OPTIONS']+=' --require=/usr/local/lib/gitlub-uletay-image-proxy.cjs'
-        task='headliners:sync-lastfm' if operation=='sync-lastfm' else 'headliners:sync-web-images'
-        subprocess.run(['nice','-n','10','npm','run',task,'--',*args],cwd=cms,env=runtime,check=True,timeout=10200,umask=0o022)
+        task='sync-headliner-web-images.ts'
+        # Old releases can still be activated during a rollback.
+        command=[str(node) if node.is_file() else '/usr/local/bin/node','node_modules/tsx/dist/cli.mjs','scripts/'+task,*args]
+        if node.is_file():
+            command=['/usr/sbin/runuser','-u','uletay-cms','--',*command]
+        subprocess.run(['nice','-n','10',*command],cwd=cms,env=runtime,check=True,timeout=10200,umask=0o022)
         print(operation+' completed',flush=True)
 
 
@@ -115,7 +120,7 @@ def deploy(commit,release_id):
 def main():
     os.umask(0o077)
     args=os.environ.get('SSH_ORIGINAL_COMMAND','').split()
-    if len(args)==1 and args[0] in ['sync-lastfm','sync-images']:
+    if len(args)==1 and args[0]=='sync-images':
         maintenance(args[0]);return
     if len(args)!=4 or args[:2]!=['deploy','master'] or not re.fullmatch('[0-9a-f]{40}',args[2]):
         raise ValueError('Only deploy master COMMIT RELEASE or fixed maintenance operations are allowed')

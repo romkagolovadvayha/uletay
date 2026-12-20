@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { APP_DATA_REFRESH_INTERVAL_MS, CachedAppData } from '../config/api';
 import { AppData } from '../types';
-import { apiFetch } from './apiFetch';
+import { apiFetchJson } from './apiFetch';
 import { normalizeAppData } from '../utils/appDataNormalize';
 import { validateAppData } from '../../shared/app-data-validation';
 
@@ -103,7 +103,7 @@ async function fetchRemoteAppData(): Promise<{ data: AppData; offline: boolean }
     }
 
     try {
-      const response = await apiFetch(
+      const { response, payload } = await apiFetchJson(
         '/data',
         {
           cache: 'no-store',
@@ -117,7 +117,6 @@ async function fetchRemoteAppData(): Promise<{ data: AppData; offline: boolean }
         throw new ApiResponseError(response.status);
       }
 
-      const payload: unknown = await response.json();
       if (!validateAppData(payload)) throw new ApiResponseError(422);
       return { data: payload, offline: response.headers.get('X-Uletay-Offline') === '1' };
     } catch (error) {

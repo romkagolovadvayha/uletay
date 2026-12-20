@@ -8,18 +8,16 @@ import { deleteHeadlinerAction, reorderHeadlinersAction } from '../actions';
 import { DeleteButton } from './DeleteButton';
 import type { Headliner } from '@/types';
 import { formatHeadlinerYears } from '@/lib/headliner-helpers';
-import { HeadlinerRefreshStatus, useHeadlinerMusicRefresh } from './HeadlinerMusicRefresh';
 
 type RowItem = Headliner & { imageSrc?: string };
 
 type Props = {
   items: RowItem[];
-  allItems: { id: string; name: string }[];
   listHref: string;
   sortable?: boolean;
 };
 
-export function HeadlinersSortableTable({ items, allItems, sortable = true, listHref }: Props) {
+export function HeadlinersSortableTable({ items, sortable = true, listHref }: Props) {
   const revision = useContentRevision();
   const router = useRouter();
   const [rows, setRows] = useState(items);
@@ -27,12 +25,7 @@ export function HeadlinersSortableTable({ items, allItems, sortable = true, list
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle');
   const dragIndexRef = useRef<number | null>(null);
-  const [isPending, startTransition] = useTransition();
-  const refresh = useHeadlinerMusicRefresh();
-  const locked = isPending || refresh.busy;
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const selectedRows = rows.filter((item) => selected.has(item.id));
-  const allSelected = rows.length > 0 && selectedRows.length === rows.length;
+  const [locked, startTransition] = useTransition();
 
   function commitOrder(nextRows: RowItem[]) {
     const previous = rows;
@@ -95,41 +88,17 @@ export function HeadlinersSortableTable({ items, allItems, sortable = true, list
 
   return (
     <>
-      <div className="music-refresh-panel">
-        <h3>Обновление данных из Last.fm</h3>
-        <p className="hint">Загрузить заново песни, биографию, похожих артистов и статистику. Ручные жанры сохраняются. Связанные артисты обновляются вместе.</p>
-        <div className="music-refresh-controls">
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={allSelected}
-              disabled={locked || !rows.length}
-              onChange={(event) => setSelected(event.target.checked ? new Set(rows.map((row) => row.id)) : new Set())}
-            />
-            Выбрать всех в списке
-          </label>
-          <button type="button" className="btn-secondary" disabled={locked || !selectedRows.length} onClick={() => void refresh.start(selectedRows)}>
-            Обновить выбранных ({selectedRows.length})
-          </button>
-          <button type="button" className="btn-secondary" disabled={locked || !allItems.length} onClick={() => void refresh.start(allItems)}>
-            Обновить всех ({allItems.length})
-          </button>
-        </div>
-        {rows.length !== allItems.length && <p className="hint">«Обновить всех» обновляет весь каталог, независимо от поиска и года.</p>}
-        <HeadlinerRefreshStatus refresh={refresh} />
-      </div>
       <p className="hint">
         {sortable
           ? 'Порядок в приложении: перетащите за ⋮⋮ или используйте стрелки.'
           : 'Сбросьте поиск и фильтры, чтобы изменить порядок.'}
       </p>
-      {status === 'saving' || isPending ? <p className="hint">Сохранение порядка…</p> : null}
+      {status === 'saving' || locked ? <p className="hint">Сохранение порядка…</p> : null}
       {status === 'error' ? <p className="error">Не удалось сохранить порядок</p> : null}
 
       <table className="data-table responsive-table">
         <thead>
           <tr>
-            <th aria-label="Выбор артистов" />
             <th aria-label="Порядок" />
             <th />
             <th>Артист</th>
@@ -152,23 +121,6 @@ export function HeadlinersSortableTable({ items, allItems, sortable = true, list
               onDragOver={(event) => handleDragOver(event, index)}
               onDrop={() => handleDrop(index)}
             >
-              <td className="music-refresh-select">
-                <input
-                  type="checkbox"
-                  aria-label={`Выбрать «${item.name}»`}
-                  checked={selected.has(item.id)}
-                  disabled={locked}
-                  onChange={(event) => {
-                    const checked = event.target.checked;
-                    setSelected((current) => {
-                      const next = new Set(current);
-                      if (checked) next.add(item.id);
-                      else next.delete(item.id);
-                      return next;
-                    });
-                  }}
-                />
-              </td>
               <td className="drag-handle-cell">
                 <button
                   type="button"
@@ -209,22 +161,12 @@ export function HeadlinersSortableTable({ items, allItems, sortable = true, list
               </td>
               <td className="row-title">
                 {item.name}
-                {refresh.profiles[item.id] && <span className="music-refresh-done">Данные обновлены</span>}
               </td>
               <td data-label="Годы">{formatHeadlinerYears(item.years)}</td>
               <td className="row-description">
                 <span>{item.description || 'Нет описания'}</span>
               </td>
               <td className="row-actions">
-                <button
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  aria-label={`Обновить данные «${item.name}»`}
-                  disabled={locked}
-                  onClick={() => void refresh.start([item])}
-                >
-                  Обновить данные
-                </button>
                 <Link
                   className="btn-secondary btn-sm"
                   href={`${listHref}&edit=${encodeURIComponent(item.id)}`}

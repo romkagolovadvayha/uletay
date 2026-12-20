@@ -22,44 +22,45 @@ jobs:
     env:
       NODE_VERSION: '24'
       DOMAIN: ${{ vars.DOMAIN || secrets.DOMAIN }}
-      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || secrets.DEPLOY_PATH || '/var/www/uletay' }}
-      LE_EMAIL: ${{ vars.LE_EMAIL || secrets.LE_EMAIL }}
-      SSH_HOST: ${{ vars.SSH_HOST || secrets.SSH_HOST }}
-      SSH_USER: ${{ vars.SSH_USER || secrets.SSH_USER }}
-      SSH_PORT: ${{ vars.SSH_PORT || secrets.SSH_PORT || '22' }}
-      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-      SSH_PRIVATE_KEY_B64: ${{ secrets.SSH_PRIVATE_KEY_B64 }}
-      SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-      CMS_PORT: ${{ vars.CMS_PORT || secrets.CMS_PORT || '3000' }}
-      ADMIN_USER: ${{ vars.ADMIN_USER || secrets.ADMIN_USER || 'admin' }}
-      DB_HOST: ${{ vars.DB_HOST || secrets.DB_HOST }}
-      DB_PORT: ${{ vars.DB_PORT || '3306' }}
-      VK_APP_ID: ${{ vars.VK_APP_ID }}
-      VK_REDIRECT_URI: ${{ vars.VK_REDIRECT_URI }}
-      DB_NAME: ${{ vars.DB_NAME || secrets.DB_NAME }}
-      DB_USER: ${{ vars.DB_USER || secrets.DB_USER }}
-      DB_PASS: ${{ secrets.DB_PASS }}
-      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-      SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
       EXPO_PUBLIC_API_URL: https://${{ vars.DOMAIN || secrets.DOMAIN }}/api
       EXPO_PUBLIC_SITE_URL: https://${{ vars.DOMAIN || secrets.DOMAIN }}
       EXPO_PUBLIC_YANDEX_MAPS_API_KEY: ${{ vars.EXPO_PUBLIC_YANDEX_MAPS_API_KEY || secrets.EXPO_PUBLIC_YANDEX_MAPS_API_KEY }}
       NEXT_PUBLIC_YANDEX_MAPS_API_KEY: ${{ vars.NEXT_PUBLIC_YANDEX_MAPS_API_KEY || vars.EXPO_PUBLIC_YANDEX_MAPS_API_KEY || secrets.NEXT_PUBLIC_YANDEX_MAPS_API_KEY || secrets.EXPO_PUBLIC_YANDEX_MAPS_API_KEY }}
-      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-      LASTFM_PROXY_URL: ${{ secrets.LASTFM_PROXY_URL }}
-      VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
-      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-      VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT || secrets.VAPID_SUBJECT }}
-      EXPO_PUSH_ACCESS_TOKEN: ${{ secrets.EXPO_PUSH_ACCESS_TOKEN }}
-      RUSTORE_PUSH_PROJECT_ID: ${{ vars.RUSTORE_PUSH_PROJECT_ID }}
-      RUSTORE_PUSH_SERVICE_TOKEN: ${{ secrets.RUSTORE_PUSH_SERVICE_TOKEN }}
       RELEASE_ID: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
       - name: Validate production configuration
+        env:
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || secrets.DEPLOY_PATH || '/var/www/uletay' }}
+          LE_EMAIL: ${{ vars.LE_EMAIL || secrets.LE_EMAIL }}
+          SSH_HOST: ${{ vars.SSH_HOST || secrets.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER || secrets.SSH_USER }}
+          SSH_PORT: ${{ vars.SSH_PORT || secrets.SSH_PORT || '22' }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PRIVATE_KEY_B64: ${{ secrets.SSH_PRIVATE_KEY_B64 }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          CMS_PORT: ${{ vars.CMS_PORT || secrets.CMS_PORT || '3000' }}
+          ADMIN_USER: ${{ vars.ADMIN_USER || secrets.ADMIN_USER || 'admin' }}
+          DB_HOST: ${{ vars.DB_HOST || secrets.DB_HOST }}
+          DB_PORT: ${{ vars.DB_PORT || '3306' }}
+          VK_APP_ID: ${{ vars.VK_APP_ID }}
+          VK_REDIRECT_URI: ${{ vars.VK_REDIRECT_URI }}
+          DB_NAME: ${{ vars.DB_NAME || secrets.DB_NAME }}
+          DB_USER: ${{ vars.DB_USER || secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT || secrets.VAPID_SUBJECT }}
+          EXPO_PUSH_ACCESS_TOKEN: ${{ secrets.EXPO_PUSH_ACCESS_TOKEN }}
+          RUSTORE_PUSH_PROJECT_ID: ${{ vars.RUSTORE_PUSH_PROJECT_ID }}
+          RUSTORE_PUSH_SERVICE_TOKEN: ${{ secrets.RUSTORE_PUSH_SERVICE_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
@@ -109,12 +110,9 @@ jobs:
             exit 1
           fi
 
-          if [ -z "$LASTFM_API_KEY" ]; then
-            echo "::warning::LASTFM_API_KEY is not set; the scheduled Last.fm sync will not work."
-          fi
 
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -124,6 +122,9 @@ jobs:
 
       - name: Install dependencies
         run: |
+          for key in SSH_PRIVATE_KEY SSH_PRIVATE_KEY_B64 SESSION_SECRET DB_PASS ADMIN_PASSWORD LASTFM_API_KEY VAPID_PRIVATE_KEY; do
+            if [[ -v $key ]]; then echo "::error::Unexpected privileged variable in build"; exit 1; fi
+          done
           git config --global http.version HTTP/1.1
           npm ci
           npm ci --prefix cms
@@ -137,6 +138,8 @@ jobs:
           npm run cms:typecheck
           npm run test:http-cache --prefix cms
           npm run test:ai
+          node scripts/test-web-audit.mjs
+          npm run test:documents
           npm run test:auth --prefix cms
           python3 scripts/test-release-transport.py
           python3 scripts/test-release-retention.py
@@ -183,6 +186,7 @@ jobs:
           SEO_REQUIRE_LIVE_DATA: '1'
         run: |
           npm run build:web
+          node scripts/build-document-renderer.mjs
           npm run test:seo
           mkdir -p tmp
           curl --fail --silent --show-error --retry 2 "https://${DOMAIN}/api/data" -o tmp/seo-http-public-data.json
@@ -203,6 +207,13 @@ jobs:
           test -f cms/.next/standalone/server.js
 
       - name: Setup pinned SSH connection
+        env:
+          SSH_HOST: ${{ vars.SSH_HOST || secrets.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER || secrets.SSH_USER }}
+          SSH_PORT: ${{ vars.SSH_PORT || secrets.SSH_PORT || '22' }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PRIVATE_KEY_B64: ${{ secrets.SSH_PRIVATE_KEY_B64 }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: bash deploy/gha-setup-ssh.sh
 
       - name: Prepare private Apple sign-in server credentials
@@ -212,11 +223,35 @@ jobs:
 
       - name: Package release without environment files
         run: |
-          tar --dereference --hard-dereference --exclude='cms/.env*' --exclude='cms/node_modules' --exclude='cms/.next/cache' \
+          install -Dm755 "$(command -v node)" deploy/runtime/bin/node
+          tar --owner=0 --group=0 --numeric-owner --dereference --hard-dereference --exclude='.env*' --exclude='*/.bin' --exclude='cms/.next/cache' \
             -czf release.tar.gz dist assets cms deploy shared src
           bash deploy/check-release-maintenance.sh release.tar.gz
 
       - name: Transfer and activate release with restricted SSH
+        env:
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || secrets.DEPLOY_PATH || '/var/www/uletay' }}
+          LE_EMAIL: ${{ vars.LE_EMAIL || secrets.LE_EMAIL }}
+          SSH_HOST: ${{ vars.SSH_HOST || secrets.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER || secrets.SSH_USER }}
+          SSH_PORT: ${{ vars.SSH_PORT || secrets.SSH_PORT || '22' }}
+          CMS_PORT: ${{ vars.CMS_PORT || secrets.CMS_PORT || '3000' }}
+          ADMIN_USER: ${{ vars.ADMIN_USER || secrets.ADMIN_USER || 'admin' }}
+          DB_HOST: ${{ vars.DB_HOST || secrets.DB_HOST }}
+          DB_PORT: ${{ vars.DB_PORT || '3306' }}
+          VK_APP_ID: ${{ vars.VK_APP_ID }}
+          VK_REDIRECT_URI: ${{ vars.VK_REDIRECT_URI }}
+          DB_NAME: ${{ vars.DB_NAME || secrets.DB_NAME }}
+          DB_USER: ${{ vars.DB_USER || secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT || secrets.VAPID_SUBJECT }}
+          EXPO_PUSH_ACCESS_TOKEN: ${{ secrets.EXPO_PUSH_ACCESS_TOKEN }}
+          RUSTORE_PUSH_PROJECT_ID: ${{ vars.RUSTORE_PUSH_PROJECT_ID }}
+          RUSTORE_PUSH_SERVICE_TOKEN: ${{ secrets.RUSTORE_PUSH_SERVICE_TOKEN }}
         run: python3 deploy/send-release.py release.tar.gz
 
       - name: Verify public production endpoints

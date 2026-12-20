@@ -19,9 +19,7 @@ import {
   type Coordinate,
   type MapSelection,
 } from '@/lib/admin-map-model';
-import { polygonLabelLayout } from '../../../../../src/utils/map/polygonLabelLayout';
-import type { RouteSegment } from '../../../../../src/types/map';
-import { buildingHeight } from '../../../../../src/utils/map/buildingHeight';
+import { polygonLabelLayout, type RouteSegment, buildingHeight } from '../../../../../src/components/map/editor';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { defaultZoneProps, PATH_KIND_LABELS, type DrawTool, ZONE_TYPE_LABELS } from '@/lib/map-draw-styles';
 import {
@@ -33,6 +31,7 @@ import {
   translateCoords,
   type RectLayout,
 } from '@/lib/map-geometry';
+import { duplicateMapSelection, hasChildZones, removeMapSelection, setLayerAccessPoint, updateZoneLayer } from '@/lib/map-editing';
 import { useMapEditorHistory } from '@/lib/use-map-editor-history';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import type {
@@ -158,29 +157,7 @@ export function MapDrawEditor({
         z: GeoJSON.Feature<GeoJSON.Polygon, MapZoneProperties>,
       ) => GeoJSON.Feature<GeoJSON.Polygon, MapZoneProperties>,
     ) => {
-      setLayers((prev) => {
-        const old = prev.zones.features.find((f) => f.properties.id === id);
-        if (!old) return prev;
-        const next = updater(old);
-        const accessChanged = next.properties.accessPoint !== old.properties.accessPoint;
-        return {
-          ...prev,
-          zones: {
-            ...prev.zones,
-            features: prev.zones.features.map((f) => (f.properties.id === id ? next : f)),
-          },
-          pois: accessChanged
-            ? {
-                ...prev.pois,
-                features: prev.pois.features.map((f) =>
-                  f.properties.sourceZoneId === id
-                    ? { ...f, properties: { ...f.properties, accessPoint: next.properties.accessPoint } }
-                    : f,
-                ),
-              }
-            : prev.pois,
-        };
-      });
+      setLayers(prev => updateZoneLayer(prev, id, updater));
       markDirty();
     },
     [markDirty, setLayers],
@@ -261,99 +238,22 @@ export function MapDrawEditor({
 
   const deleteSelection = useCallback(() => {
     if (!activeSelection) return;
-    if (
-      activeSelection.kind === 'zone' &&
-      zones.features.some((f) => f.properties.parentZoneId === activeSelection.id)
-    ) {
+    if (hasChildZones(activeSelection, zones)) {
       setNotice('Внутри зоны есть отдельные места. Сначала перенесите или удалите их.');
       return;
     }
-    if (activeSelection.kind === 'zone') {
-      // Remove associated POI records together, avoiding an orphan duplicate marker.
-      setLayers((prev) => ({
-        ...prev,
-        zones: {
-          ...prev.zones,
-          features: prev.zones.features.filter((f) => f.properties.id !== activeSelection.id),
-        },
-        pois: {
-          type: 'FeatureCollection',
-          features: (prev.pois?.features ?? []).filter(
-            (f) => f.properties.sourceZoneId !== activeSelection.id,
-          ),
-        },
-      }));
-    } else if (activeSelection.kind === 'path')
-      setPaths((prev) => ({
-        ...prev,
-        features: prev.features.filter((f) => f.properties.id !== activeSelection.id),
-      }));
-    else
-      setPois((prev) => ({
-        ...prev,
-        features: prev.features.filter((f) => f.properties.id !== activeSelection.id),
-      }));
+    setLayers(prev => removeMapSelection(prev, activeSelection));
     setSelection(null);
     markDirty();
-  }, [activeSelection, zones, markDirty, setLayers, setPaths, setPois]);
+  }, [activeSelection, zones, markDirty, setLayers]);
 
   const duplicateSelection = useCallback(() => {
-    if (!selection) return;
-    const source = selectionFeature(selection, zones, paths, pois);
-    if (!source) return;
-    const center = featureCenter(source),
-      shifted = nudgeLatLng(center[1], center[0], 0, 8);
-    const delta: Coordinate = [shifted.lng - center[0], shifted.lat - center[1]];
+    if (!selection || !selectionFeature(selection, zones, paths, pois)) return;
     const id = newMapId(selection.kind);
-    if (selection.kind === 'zone') {
-      const original = zones.features.find((f) => f.properties.id === selection.id)!;
-      const copy = moveZone(original, delta);
-      setZones((prev) => ({
-        ...prev,
-        features: [
-          ...prev.features,
-          { ...copy, properties: { ...copy.properties, id, name: copy.properties.name + ' — копия' } },
-        ],
-      }));
-    } else if (selection.kind === 'path') {
-      const original = paths.features.find((f) => f.properties.id === selection.id)!;
-      setPaths((prev) => ({
-        ...prev,
-        features: [
-          ...prev.features,
-          {
-            ...original,
-            properties: { ...original.properties, id },
-            geometry: {
-              type: 'LineString',
-              coordinates: translateCoords(original.geometry.coordinates as Coordinate[], ...delta),
-            },
-          },
-        ],
-      }));
-    } else {
-      const original = pois.features.find((f) => f.properties.id === selection.id)!;
-      setPois((prev) => ({
-        ...prev,
-        features: [
-          ...prev.features,
-          {
-            ...original,
-            properties: {
-              ...original.properties,
-              id,
-              name: original.properties.name + ' — копия',
-              sourceZoneId: undefined,
-              accessPoint: undefined,
-            },
-            geometry: { type: 'Point', coordinates: [shifted.lng, shifted.lat] },
-          },
-        ],
-      }));
-    }
+    setLayers(prev => duplicateMapSelection(prev, selection, id));
     setSelection({ kind: selection.kind, id });
     markDirty();
-  }, [selection, zones, paths, pois, setZones, setPaths, setPois, markDirty]);
+  }, [selection, zones, paths, pois, setLayers, markDirty]);
 
   const finishDraft = useCallback(() => {
     if (draftCoords.length < (tool === 'polygon' ? 3 : 2)) return;
@@ -523,28 +423,8 @@ export function MapDrawEditor({
 
   const setAccessPoint = useCallback(
     (coordinate: Coordinate) => {
-      const accessPoint = { lng: coordinate[0], lat: coordinate[1] };
       const zoneId = selectedZone?.properties.id ?? selectedPoi?.properties.sourceZoneId;
-      const poiId = selectedPoi?.properties.id;
-      setLayers((prev) => ({
-        ...prev,
-        zones: {
-          ...prev.zones,
-          features: prev.zones.features.map((f) =>
-            f.properties.id === zoneId
-              ? { ...f, properties: { ...f.properties, accessPoint, accessPointGenerated: false } }
-              : f,
-          ),
-        },
-        pois: {
-          ...prev.pois,
-          features: prev.pois.features.map((f) =>
-            f.properties.id === poiId || (zoneId && f.properties.sourceZoneId === zoneId)
-              ? { ...f, properties: { ...f.properties, accessPoint } }
-              : f,
-          ),
-        },
-      }));
+      setLayers(prev => setLayerAccessPoint(prev, coordinate, zoneId, selectedPoi?.properties.id));
       setPickingAccess(false);
       markDirty();
     },

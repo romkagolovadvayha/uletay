@@ -1,6 +1,5 @@
 import { Platform } from 'react-native';
 
-const RELOAD_FLAG = 'uletay_sw_reloaded';
 const LOCAL_CLEANUP_RELOAD_FLAG = 'uletay_local_sw_cleanup_reloaded';
 const APP_CACHE_PREFIX = 'uletay-';
 let installed = false;
@@ -12,15 +11,6 @@ function isLoopbackHostname(hostname: string): boolean {
 function afterPageLoad(callback: () => void): void {
   if (document.readyState === 'complete') callback();
   else window.addEventListener('load', callback, { once: true });
-}
-
-function reloadOnceForNewWorker(): void {
-  // Avoid reload loops if something goes wrong with SW activation.
-  if (sessionStorage.getItem(RELOAD_FLAG) === '1') {
-    return;
-  }
-  sessionStorage.setItem(RELOAD_FLAG, '1');
-  window.location.reload();
 }
 
 async function disableLocalServiceWorker(): Promise<void> {
@@ -100,16 +90,8 @@ export function installWebOffline(): void {
           });
         });
 
-        // After a new worker takes control, refresh once so JS/HTML match the deploy.
-        let refreshing = false;
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (refreshing) {
-            return;
-          }
-          refreshing = true;
-          reloadOnceForNewWorker();
-        });
-
+        // clients.claim() fires even on the first install. Preserve the current
+        // navigation, drafts and analytics, using the new HTML on next navigation.
         // Periodic + focus checks so phones pick up deploys without a full reinstall.
         const checkForUpdate = () => {
           void registration.update().catch(() => {});
@@ -122,10 +104,6 @@ export function installWebOffline(): void {
         });
         window.setInterval(checkForUpdate, 60 * 60 * 1000);
 
-        // Clear the one-shot reload guard after a successful controlled load.
-        if (navigator.serviceWorker.controller) {
-          sessionStorage.removeItem(RELOAD_FLAG);
-        }
       } catch {
         // AsyncStorage remains the fallback when service workers are unavailable.
       }

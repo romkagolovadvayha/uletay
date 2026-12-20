@@ -1,5 +1,14 @@
 import type { Headliner } from '../src/types';
-import { getHeadlinerGroupPopularity } from '../src/utils/headlinerGroups';
+
+export function getHeadlinerGroupPopularity(
+  headliner: Headliner,
+  _allHeadliners: Headliner[],
+): { listeners: number; playcount: number } {
+  return {
+    listeners: headliner.lastfm?.listeners ?? 0,
+    playcount: headliner.lastfm?.playcount ?? 0,
+  };
+}
 
 export function compareHeadlinerPopularity(a: Headliner, b: Headliner, allHeadliners: Headliner[]): number {
   const aStats = getHeadlinerGroupPopularity(a, allHeadliners);

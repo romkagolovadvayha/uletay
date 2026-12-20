@@ -1,4 +1,5 @@
 import {NATIVE_NAV_HEIGHT} from '../theme/native-festival';
+import { trackWebEvent } from '../utils/webAnalytics';
 import { ios, webStyle } from '../theme/ios';
 import { RouteProp, useFocusEffect } from '@react-navigation/native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -299,6 +300,7 @@ export function FestivalMapScreen({ route, navigation }: Props) {
         }
         setActiveRoute(combined);
         mapApi.current?.fitRoute(allRouteCoordinates(combined));
+        trackWebEvent('route_started', { destination_type: restoreZoneId ? 'zone' : 'poi' });
         if (Platform.OS !== 'web') {
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }

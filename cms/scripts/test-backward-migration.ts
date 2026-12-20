@@ -37,7 +37,9 @@ async function main() {
       const result: Record<string, string> = {};
       for (const row of tables) {
         const table = String(Object.values(row)[0]);
-        const [rows] = await db.query<RowDataPacket[]>(`SELECT * FROM ${mysql.escapeId(table)}`);
+        // Compare all legacy fields. The only additional field is derived from the catalog bytes.
+        const fields = table === 'app_content' ? 'id,content,updated_at' : '*';
+        const [rows] = await db.query<RowDataPacket[]>(`SELECT ${fields} FROM ${mysql.escapeId(table)}`);
         result[table] = JSON.stringify(rows.map(item => JSON.stringify(item)).sort());
       }
       return result;
@@ -52,7 +54,20 @@ async function main() {
       });
       assert.equal(migration.status, 0, migration.error?.message || migration.stderr);
       assert.deepEqual(await snapshot(), before, 'Migration changed existing rows, tokens, favorites or messages.');
+      const [versions] = await db.query<RowDataPacket[]>('SELECT content_revision FROM app_content WHERE id=1');
+      assert.equal(versions[0].content_revision, createHash('sha256').update(content).digest('hex'));
     }
+    await db.beginTransaction();
+    try {
+      const alternate = content + ' ';
+      await db.execute('UPDATE app_content SET content=? WHERE id=1', [alternate]);
+      const [versions] = await db.query<RowDataPacket[]>('SELECT content_revision FROM app_content WHERE id=1');
+      assert.equal(versions[0].content_revision, createHash('sha256').update(alternate).digest('hex'),
+        'Old writers must invalidate the cache even when updated_at has not changed');
+    } finally {
+      await db.rollback();
+    }
+    assert.deepEqual(await snapshot(), before);
     for (const table of ['chat_push_subscriptions', 'chat_reply_notifications', 'foodcourt_reviews', 'foodcourt_review_reports']) {
       const [rows] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS count FROM ${mysql.escapeId(table)}`);
       assert.equal(rows[0].count, 0, `${table} must be added without fabricated data`);

@@ -46,16 +46,6 @@ if [[ -z "$SESSION_SECRET" ]]; then
   SESSION_SECRET="$(read_existing_env SESSION_SECRET)"
 fi
 
-LASTFM_API_KEY="${LASTFM_API_KEY:-}"
-if [[ -z "$LASTFM_API_KEY" ]]; then
-  LASTFM_API_KEY="$(read_existing_env LASTFM_API_KEY)"
-fi
-
-LASTFM_PROXY_URL="${LASTFM_PROXY_URL:-}"
-if [[ -z "$LASTFM_PROXY_URL" ]]; then
-  LASTFM_PROXY_URL="$(read_existing_env LASTFM_PROXY_URL)"
-fi
-
 VAPID_PUBLIC_KEY="${VAPID_PUBLIC_KEY:-}"
 VAPID_PRIVATE_KEY="${VAPID_PRIVATE_KEY:-}"
 VAPID_SUBJECT="${VAPID_SUBJECT:-}"
@@ -130,8 +120,23 @@ if [ ! -f "$DEPLOY_PATH/dist/404.html" ]; then
   exit 1
 fi
 
-mkdir -p "$DEPLOY_PATH/uploads/images"
-chmod 775 "$DEPLOY_PATH/uploads" "$DEPLOY_PATH/uploads/images" || true
+# Dependencies and Node are verified on the Linux builder. Never install on the live VPS.
+export PATH="$DEPLOY_PATH/deploy/runtime/bin:$PATH"
+NODE_BIN="$DEPLOY_PATH/deploy/runtime/bin/node"
+[[ -x "$NODE_BIN" && "$("$NODE_BIN" -p 'process.versions.node.split(".")[0]')" = 24 ]]
+[[ -s "$DEPLOY_PATH/deploy/documents/template.html" && -s "$DEPLOY_PATH/deploy/documents/document-renderer.mjs" ]]
+cd "$DEPLOY_PATH/cms"
+test -f node_modules/tsx/dist/cli.mjs
+mkdir -p node_modules/.bin
+ln -sfn ../tsx/dist/cli.mjs node_modules/.bin/tsx
+node -e 'require("sharp"); require("mysql2/promise")'
+if ! id -u uletay-cms >/dev/null 2>&1; then
+  useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin uletay-cms
+fi
+[[ "$(id -u uletay-cms)" -ne 0 ]]
+mkdir -p "$SHARED_ROOT/uploads/images"
+chgrp uletay-cms "$SHARED_ROOT/uploads" "$SHARED_ROOT/uploads/images"
+chmod 2775 "$SHARED_ROOT/uploads" "$SHARED_ROOT/uploads/images"
 
 ENV_TMP=$(mktemp "$DEPLOY_PATH/cms/.env.tmp.XXXXXX")
 trap 'rm -f "$ENV_TMP"' EXIT
@@ -154,14 +159,13 @@ write_env SESSION_SECRET "$SESSION_SECRET"
 write_env CORS_ORIGIN "https://${DOMAIN}"
 write_env BASE_PATH ""
 write_env UPLOAD_DIR "${SHARED_ROOT}/uploads"
+write_env PUBLIC_DOCUMENT_DIR "$DEPLOY_PATH/deploy/documents"
 write_env REPO_ASSETS_DIR "${DEPLOY_PATH}/assets"
 write_env PORT "$CMS_PORT"
 write_env NODE_ENV "production"
 write_env TRUST_PROXY "1"
 write_env RELEASE_SHA "$RELEASE_SHA"
 write_env NEXT_PUBLIC_YANDEX_MAPS_API_KEY "${NEXT_PUBLIC_YANDEX_MAPS_API_KEY:-}"
-write_env LASTFM_API_KEY "$LASTFM_API_KEY"
-write_env LASTFM_PROXY_URL "$LASTFM_PROXY_URL"
 write_env VAPID_PUBLIC_KEY "$VAPID_PUBLIC_KEY"
 write_env VAPID_PRIVATE_KEY "$VAPID_PRIVATE_KEY"
 write_env VAPID_SUBJECT "$VAPID_SUBJECT"
@@ -175,24 +179,13 @@ for activity_setting in FESTIVAL_ACTIVITY_APNS_ENABLED FESTIVAL_ACTIVITY_APNS_TE
   write_env "$activity_setting" "${!activity_setting:-$(read_existing_env "$activity_setting")}"
 done
 
-chmod 600 "$ENV_TMP"
+chgrp uletay-cms "$ENV_TMP"
+chmod 640 "$ENV_TMP"
 mv -f "$ENV_TMP" "$DEPLOY_PATH/cms/.env"
 trap - EXIT
 
-if [[ -z "$LASTFM_API_KEY" ]]; then
-  echo "Warning: LASTFM_API_KEY is empty — headliners:sync-lastfm will fail until you set it in GitHub production secrets or cms/.env"
-else
-  echo "LASTFM_API_KEY configured (${#LASTFM_API_KEY} characters)"
-fi
-
-if [[ -n "$LASTFM_PROXY_URL" ]]; then
-  echo "LASTFM_PROXY_URL configured"
-fi
-
-bash "$DEPLOY_PATH/deploy/setup-lastfm-cron.sh"
 
 cd "$DEPLOY_PATH/cms"
-npm ci
 
 if [ ! -f .next/BUILD_ID ] || [ ! -f .next/standalone/server.js ]; then
   echo "CMS build artifacts from CI are missing"
@@ -220,22 +213,12 @@ npm run db:migrate
 # Apply each versioned map seed once. The migration preserves all non-map CMS
 # content and writes a full backup before replacing the map collections.
 npm run map:migrate-production
-npx tsx scripts/migrate-community-release.ts --apply-production
-npx tsx scripts/sync-headliner-yandex.ts --from-snapshot --apply-production
-npx tsx scripts/seed-chat-preview.ts --apply-production-if-empty
+node node_modules/tsx/dist/cli.mjs scripts/migrate-community-release.ts --apply-production
+node node_modules/tsx/dist/cli.mjs scripts/sync-headliner-yandex.ts --from-snapshot --apply-production
 
 # Create 160×160 *-list.webp siblings only — never overwrites originals.
 echo "Generating list image variants (siblings only)..."
 UPLOAD_DIR="${UPLOAD_DIR:-$DEPLOY_PATH/uploads}" npm run images:generate-list
-
-export PATH="/usr/local/bin:/usr/local/node/bin:$(npm prefix -g 2>/dev/null)/bin:${PATH}"
-
-if ! command -v pm2 >/dev/null 2>&1; then
-  echo "Installing PM2..."
-  sudo npm install -g pm2
-  hash -r 2>/dev/null || true
-  export PATH="/usr/local/bin:/usr/local/node/bin:$(npm prefix -g 2>/dev/null)/bin:${PATH}"
-fi
 
 PM2_BIN=$(command -v pm2 || true)
 for candidate in /usr/local/bin/pm2 /usr/local/node/bin/pm2 /usr/bin/pm2; do
@@ -266,13 +249,24 @@ fi
 # Next's standalone entry changes cwd to its own directory. Keep private runtime
 # files reachable there without tracing them into a build or a public directory.
 if [ -f "$DEPLOY_PATH/cms/.private/apple-sign-in.json" ]; then
+  chgrp uletay-cms "$DEPLOY_PATH/cms/.private" "$DEPLOY_PATH/cms/.private/apple-sign-in.json"
+  chmod 750 "$DEPLOY_PATH/cms/.private"
+  chgrp uletay-cms "$DEPLOY_PATH/cms/.private/apple-sign-in.p8"
+  chmod 640 "$DEPLOY_PATH/cms/.private/apple-sign-in.json" "$DEPLOY_PATH/cms/.private/apple-sign-in.p8"
   ln -sfnT "$DEPLOY_PATH/cms/.private" "$DEPLOY_PATH/cms/.next/standalone/.private"
 fi
 
+if [[ "${FESTIVAL_ACTIVITY_APNS_KEY_PATH:-}" == /etc/uletay/apns/AuthKey.p8 ]]; then
+  chgrp uletay-cms /etc/uletay /etc/uletay/apns "$FESTIVAL_ACTIVITY_APNS_KEY_PATH"
+  chmod 710 /etc/uletay /etc/uletay/apns
+  chmod 640 "$FESTIVAL_ACTIVITY_APNS_KEY_PATH"
+fi
+install -d -m 0750 -o uletay-cms -g uletay-cms .next/standalone/.next/cache
+runuser -u uletay-cms -- "$NODE_BIN" -e 'const fs=require("fs"); for(const f of [".env",".next/standalone/server.js","../deploy/documents/template.html"]) fs.accessSync(f,fs.constants.R_OK);'
 if "$PM2_BIN" describe "$CMS_PROCESS_NAME" >/dev/null 2>&1; then
   "$PM2_BIN" restart "$CMS_PROCESS_NAME" --update-env
 else
-  "$PM2_BIN" start "$CMS_SERVER" --name "$CMS_PROCESS_NAME" --cwd "$DEPLOY_PATH/cms" --update-env
+  "$PM2_BIN" start "$CMS_SERVER" --uid uletay-cms --gid uletay-cms --interpreter "$NODE_BIN" --name "$CMS_PROCESS_NAME" --cwd "$DEPLOY_PATH/cms" --update-env
 fi
 "$PM2_BIN" save || true
 
@@ -283,7 +277,8 @@ if [ -z "$FONT_FILE" ]; then
   exit 1
 fi
 
-CMS_CHECK="/tmp/uletay-cms-check.json"
+CMS_CHECK="$(mktemp)"
+trap 'rm -f "$CMS_CHECK"' EXIT
 cms_ok=0
 for _ in $(seq 1 20); do
   if curl -fsS --max-time 5 "http://127.0.0.1:${CMS_PORT}/api/data" -o "$CMS_CHECK" 2>/dev/null; then
@@ -296,12 +291,17 @@ for _ in $(seq 1 20); do
 done
 if [ "$cms_ok" -ne 1 ]; then
   echo "CMS is not responding on port ${CMS_PORT}"
-  "$PM2_BIN" logs "$CMS_PROCESS_NAME" --lines 40 --nostream 2>/dev/null || true
+  echo "Inspect candidate logs on the host."
   exit 1
 fi
 
 node "$DEPLOY_PATH/deploy/verify-map-data.mjs" \
   "$CMS_CHECK" "$DEPLOY_PATH/cms/seed/content.json"
+candidate_pid="$("$PM2_BIN" pid "$CMS_PROCESS_NAME")"
+[[ "$candidate_pid" =~ ^[1-9][0-9]*$ ]]
+[[ "$(stat -c %U /proc/"$candidate_pid")" == uletay-cms ]]
+[[ "$(readlink -f /proc/"$candidate_pid"/exe)" == "$NODE_BIN" ]]
+node "$DEPLOY_PATH/deploy/check-candidate.mjs" "$CMS_PORT" "$CMS_CHECK"
 rm -f "$CMS_CHECK"
 
 PUSH_CONFIG=$(curl -fsS --max-time 5 "http://127.0.0.1:${CMS_PORT}/api/push/subscribe")

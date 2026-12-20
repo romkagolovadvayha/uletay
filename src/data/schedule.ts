@@ -1,5 +1,6 @@
 import { Stage, SchedulePerformance } from '../types';
 import { stageColors } from '../theme/palettes';
+import { FAMILY_LABEL } from '../../shared/public-facts';
 
 /** Minimal festival stub until API loads. No offline schedule seed. */
 export const festivalInfo = {
@@ -9,7 +10,7 @@ export const festivalInfo = {
   endDate: '2027-07-11',
   location: 'Лагуново, Удмуртия',
   locationShort: 'Удмуртия, с. Лагуново',
-  ageRating: '6+',
+  ageRating: FAMILY_LABEL,
 };
 
 export const stages: Stage[] = [

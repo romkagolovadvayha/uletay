@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createConnection, createServer } from 'node:net';
+import {createServer as createHTTP} from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { checkWebRoutes } from '../deploy/check-web-routes.mjs';
@@ -11,6 +12,7 @@ const temporary = await mkdtemp(path.join(tmpdir(), 'uletay-web-routes-'));
 const nginxPath = (value) => value.replaceAll('\\', '/');
 let processHandle;
 let publicProxy;
+let documents;
 const proxySockets = new Set();
 try {
   // A root-started nginx drops worker privileges on Linux.
@@ -57,9 +59,25 @@ try {
     stages: [{ id: 'ren-tv' }],
     mapPois: { features: [{ properties: { id: 'new-poi' } }] },
   }));
+  const catalog = JSON.parse(await readFile(path.join(temporary,'dist/api/data'),'utf8'));
+  const valid = new Set(['/','/privacy','/map','/schedule','/schedule/full','/autographs','/favorites','/foodcourt','/rules','/settings','/help','/chat','/wishes','/quiz','/packing','/headliners/2027','/headliners/2026','/map/new-poi']);
+  for (const [field,prefix] of Object.entries({headliners:'/headliners/',schedule:'/schedule/live/',stages:'/schedule/full/',foodcourt:'/foodcourt/',autographs:'/autographs/'})) {
+    for(const row of catalog[field]) valid.add(prefix+row.id.replaceAll('.','~2E'));
+  }
+  documents=createHTTP(async(req,res)=>{
+    const raw=req.headers['x-uletay-path']||'';
+    const route=decodeURIComponent(raw.split('?')[0]);
+    if(req.url!='/api/public-document') return res.writeHead(400).end();
+    if (route==='/headliners'||route==='/headliners/') return res.writeHead(301,{Location:'/headliners/2027'+raw.slice(route.length)}).end();
+    if (route==='/sitemap.xml') return res.end(await readFile(path.join(temporary,'dist/sitemap.xml')));
+    if (!valid.has(route)) return res.writeHead(404).end();
+    res.setHeader('Content-Type','text/html');
+    res.end(route==='/privacy'?await readFile(path.join(temporary,'dist/privacy/index.html')):document(route===decodeURIComponent(encodedArtist)?'Ария SEO · live':route));
+  });
+  await new Promise(resolve=>documents.listen(0,'127.0.0.1',resolve));
   for (const name of ['nginx.security-headers.conf', 'nginx.spa-routes.map', 'nginx.spa-locations.conf']) {
     const content = await readFile(new URL('../deploy/' + name, import.meta.url), 'utf8');
-    await file('deploy/' + name, content.replaceAll('__DEPLOY_PATH__', nginxPath(temporary)).replaceAll('__FESTIVAL_YEAR__', '2027'));
+    await file('deploy/' + name, content.replaceAll('__DEPLOY_PATH__', nginxPath(temporary)).replaceAll('__FESTIVAL_YEAR__', '2027').replaceAll('__CMS_PORT__',String(documents.address().port)));
   }
   await file('logs/.keep', '');
   await file('temp/.keep', '');
@@ -100,10 +118,11 @@ http {
   for (const suffix of ['', '?utm_source=refresh']) {
     const response = await fetch(origin + encodedArtist + suffix);
     assert.equal(response.status, 200);
-    assert.match(await response.text(), /Ария SEO/, 'existing SEO pages must take precedence over the app shell');
+    assert.match(await response.text(), /Ария SEO · live/, 'current CMS documents take precedence over static pages');
   }
   console.log(`test-web-routes: actual nginx passed ${result.requests + 2} HTTP checks`);
 } finally {
+  if(documents?.listening) await new Promise(resolve=>documents.close(resolve));
   for (const socket of proxySockets) socket.destroy();
   if (publicProxy?.listening) await new Promise((resolve) => publicProxy.close(resolve));
   if (processHandle) {

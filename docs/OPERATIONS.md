@@ -48,9 +48,9 @@ npm run cms:migrate
 sudo env DEPLOY_PATH=/var/www/uletay bash deploy/setup-push-reminders-cron.sh
 ```
 
-Проверьте `/etc/cron.d/uletay-push-reminders` и журнал, путь к которому указан в нём. Last.fm синхронизируется workflow `.github/workflows/sync-lastfm.yml`; на новом сервере без GitHub Actions можно запускать `npm --prefix cms run headliners:sync-lastfm` вручную после заполнения ключа. Не запускайте обе схемы одновременно. Автоматический поиск/замена изображений — отдельная операция импорта.
+Проверьте `/etc/cron.d/uletay-push-reminders` и журнал, путь к которому указан в нём. Сохранённые профили Last.fm читаются из БД. Внешняя синхронизация отключена. Автоматический поиск/замена изображений — отдельная операция импорта.
 
-Для каждого интеграционного сервиса проверьте лимиты и владельца доступа: VK ID, Last.fm, Expo Push/FCM/APNs, RuStore Push, Web Push, картографические сервисы и источник радио. [Описание радио](radio-liscase.md).
+Для каждого интеграционного сервиса проверьте лимиты и владельца доступа: VK ID, Expo Push/FCM/APNs, RuStore Push, Web Push, картографические сервисы и источник радио. [Описание радио](radio-liscase.md).
 
 ## Диагностика
 

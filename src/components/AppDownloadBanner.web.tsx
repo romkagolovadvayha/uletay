@@ -1,3 +1,4 @@
+import { trackWebEvent } from '../utils/webAnalytics';
 import React, { useEffect, useState } from 'react';
 import { APP_STORES } from '../constants/appDownload';
 import { useInstalledAppMode } from '../hooks/useInstalledAppMode.web';
@@ -114,7 +115,8 @@ export function AppDownloadBanner() {
       <a
         className="app-download-banner__link"
         href={store.href}
-        aria-label={`Скачать приложение Улетай в ${store.name}`}
+        aria-label={`Скачать приложение на телефон — Улетай в ${store.name}`}
+        onClick={() => trackWebEvent('app_store_click', {store: store.name, placement: 'banner'})}
       >
         <img className="app-download-banner__logo" src={store.image} width={36} height={36} alt="" />
         <span className="app-download-banner__copy">

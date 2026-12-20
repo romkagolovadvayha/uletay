@@ -128,7 +128,7 @@ if (!existsSync(sitemapPath)) {
           'WebSite',
           'WebPage',
           'BreadcrumbList',
-          'Festival',
+          ...(types.includes('EventSeries') ? ['EventSeries'] : ['Festival']),
         ]) {
           if (!types.includes(requiredType)) {
             fail(`${url} JSON-LD has no ${requiredType} node`);
@@ -140,6 +140,19 @@ if (!existsSync(sitemapPath)) {
         const webpage = graph.find((node) => node?.['@type'] === 'WebPage');
         if (webpage?.url !== url) {
           fail(`${url} JSON-LD WebPage URL mismatch: ${webpage?.url ?? 'missing'}`);
+        }
+        if (types.includes('EventSeries')) {
+          const pathname = new URL(url).pathname;
+          const year = pathname.match(/^\/headliners\/(\d{4})$/)?.[1];
+          if (year && (!types.includes('ItemList') || !webpage?.about?.['@id']?.endsWith('#festival-' + year))) {
+            fail(`${url} wrong lineup year or missing artist list`);
+          }
+          if ((year && year !== festivalYear || pathname === '/wishes') && types.includes('Festival')) {
+            fail(`${url} refers to an unrelated festival edition`);
+          }
+          if ((pathname === '/' || year === festivalYear) && !types.includes('Festival')) fail(`${url} has no festival`);
+          if (!/<meta\s+charset=["']utf-8["']/i.test(html.slice(0, 500))) fail(`${url} missing early charset`);
+          if (pathname !== '/' && /rel="preload"[^>]+hero-video-poster/.test(html)) fail(`${url} preloads unrelated home image`);
         }
         for (const event of graph.filter((node) => ['Event', 'MusicEvent'].includes(node?.['@type']))) {
           if (!event.startDate || !event.endDate || event.endDate <= event.startDate) {

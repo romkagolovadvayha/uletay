@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { editZoneVertex, moveZone, transformZone, transformZoneGroup } from '../src/lib/admin-map-model';
+import { duplicateMapSelection, removeMapSelection, setLayerAccessPoint, updateZoneLayer } from '../src/lib/map-editing';
 import { buildPlaceScene } from '../../src/components/map/map-scene';
 import { findInternalPathAsync } from '../../src/utils/map/pathfinding';
 import { zoneTargetPoint } from '../../src/utils/map/zoneGeo';
@@ -137,6 +138,28 @@ async function main() {
     'Linked POI follows the group',
   );
   assert.deepEqual(group.pois.features[0].properties.accessPoint, { lng: 53.01, lat: 56.02 });
+  const layers = { ...group, paths: data.mapPaths! };
+  const frozen = JSON.stringify(layers);
+  const parent = { kind: 'zone', id: 'compound' } as const;
+  const selectedChild = { kind: 'zone', id: 'child' } as const;
+  assert.equal(removeMapSelection(layers, parent), layers, 'Parent cannot be removed while children exist');
+  const editedLayers = setLayerAccessPoint(layers, [52, 54], 'child');
+  assert.deepEqual(editedLayers.pois.features[0].properties.accessPoint, { lng: 52, lat: 54 });
+  const updated = updateZoneLayer(layers, 'child', z => moveZone(z, [0, 0.01]));
+  assert.deepEqual(updated.zones.features[1].properties.accessPoint, updated.pois.features[0].properties.accessPoint);
+  assert.equal(updated.zones.features[0], layers.zones.features[0], 'Sibling feature remains untouched');
+  const copied = duplicateMapSelection(layers, selectedChild, 'child-copy');
+  assert.equal(copied.zones.features.length, 3);
+  assert.notDeepEqual(copied.zones.features[2].geometry, layers.zones.features[1].geometry);
+  assert.equal(duplicateMapSelection(copied, selectedChild, 'child-copy'), copied, 'Duplicate ID refused');
+  const copiedPoi = duplicateMapSelection(layers, { kind: 'poi', id: 'poi' }, 'poi-copy');
+  assert.equal(copiedPoi.pois.features[1].properties.sourceZoneId, undefined);
+  const copiedPath = duplicateMapSelection(layers, { kind: 'path', id: layers.paths.features[0].properties.id }, 'path-copy');
+  assert.equal(copiedPath.paths.features.at(-1)?.properties.id, 'path-copy');
+  const removedChild = removeMapSelection(layers, selectedChild);
+  assert.equal(removedChild.pois.features.length, 0, 'Removing a child removes its linked marker');
+  assert.equal(removedChild.zones.features[0], layers.zones.features[0]);
+  assert.equal(JSON.stringify(layers), frozen, 'Selection changes preserve undo snapshots');
 
   const places = buildPlaceScene({ zones: data.mapZones, pois: data.mapPois, filter: 'all' });
   const added = buildPlaceScene({

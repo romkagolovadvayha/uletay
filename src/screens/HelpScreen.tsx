@@ -1,3 +1,4 @@
+import { OFFLINE_INSTRUCTIONS } from '../constants/help';
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import * as Linking from 'expo-linking';
@@ -26,21 +27,6 @@ import { nearestPois, poiCoordinate } from '../utils/map/poiData';
 
 type Navigation = BottomTabNavigationProp<RootTabParamList, 'HelpTab'>;
 type Props = { navigation: Navigation };
-
-const OFFLINE_INSTRUCTIONS = [
-  {
-    title: 'Если стало плохо',
-    body: 'Не оставайтесь один. Обратитесь к сотруднику фестиваля или идите к медпункту. При угрозе жизни звоните 112.',
-  },
-  {
-    title: 'Потерялся человек или ребёнок',
-    body: 'Оставайтесь у заметного объекта, сообщите охране имя, приметы и последнее место встречи. Не публикуйте персональные данные в открытых чатах.',
-  },
-  {
-    title: 'Потерянные вещи',
-    body: 'Обратитесь к охране или организатору. Назовите место и примерное время потери, опишите вещь без раскрытия её уникальных признаков.',
-  },
-];
 
 export function HelpScreen({ navigation }: Props) {
   const { data } = useAppData();

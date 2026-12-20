@@ -34,7 +34,7 @@ Workflow проверяет приложение, собирает Expo web и C
 архивы неудачных входов сжимаются. Перед настройкой сохранены исходные конфигурации
 в `/var/backups/uletay-storage-20261121`.
 
-SSH-ключ GitHub разрешает только `deploy master COMMIT RELEASE`, `sync-lastfm`
+SSH-ключ GitHub разрешает только `deploy master COMMIT RELEASE`
 и `sync-images`; интерактивная оболочка и перенаправление портов запрещены.
 Публичный ключ установлен с `restrict,command="/usr/local/sbin/gitlub-uletay-production"`.
 Ключ сервера закреплён в `SSH_KNOWN_HOSTS`. Изменения обработчика устанавливаются
@@ -49,23 +49,21 @@ SSH-ключ GitHub разрешает только `deploy master COMMIT RELEAS
 `RUSTORE_PUSH_PROJECT_ID`, `VAPID_SUBJECT`.
 
 Secrets: `SSH_PRIVATE_KEY_B64`, `SSH_PRIVATE_KEY` (резервный формат),
-`SSH_KNOWN_HOSTS`, `DB_PASS`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `LASTFM_API_KEY`,
-`LASTFM_PROXY_URL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+`SSH_KNOWN_HOSTS`, `DB_PASS`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
 `EXPO_PUSH_ACCESS_TOKEN`, `RUSTORE_PUSH_SERVICE_TOKEN`.
 Последние два значения необязательны и совпадают с настройками рабочего CMS.
 
 При возврате на GitHub 28 октября 2026 года значения сверены с активным CMS:
-перенесены прокси Last.fm от 26 октября, постоянные ключи Web Push,
+перенесены постоянные ключи Web Push,
 `VK_APP_ID=54857258` и
 `VK_REDIRECT_URI=https://uletayapp.ru/admin/auth/vk/callback`.
 Секреты сессий и базы сохраняются; новые ключи Web Push не генерируются.
-`LASTFM_API_KEY` хранится в Secrets, а не в Variables.
 
 ## Синхронизация
 
-**Sync Last.fm** запускается ежедневно в 01:00 UTC (05:00 Самара) и вручную.
+Синхронизация Last.fm отключена. Сохранённые профили продолжают поступать в API.
 **Sync headliner web images** запускается вручную с `dry_run`, `force`, `limit`.
-Оба задания выполняются через ограниченный SSH-вход в текущем CMS на production,
+Задание выполняется через ограниченный SSH-вход в текущем CMS на production,
 используя его актуальное `.env`, прокси и общий uploads. Общая группа GitHub
 `uletay-production` и серверная блокировка исключают пересечение с деплоем.
 

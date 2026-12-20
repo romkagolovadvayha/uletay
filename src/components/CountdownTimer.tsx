@@ -23,6 +23,7 @@ type Props = {
   prominent?: boolean;
   textStyle?: StyleProp<TextStyle>;
   showLiveBadge?: boolean;
+  showSeconds?: boolean;
   appearance?: 'default' | 'hero';
 };
 
@@ -39,9 +40,10 @@ export function CountdownTimer({
   prominent = false,
   textStyle,
   showLiveBadge = true,
+  showSeconds = true,
   appearance = 'default',
 }: Props) {
-  const now = useNow(1000);
+  const now = useNow(showSeconds ? 1000 : 10_000);
   const hero = appearance === 'hero';
 
   const showFestivalEnded = isFestivalFinished(
@@ -78,7 +80,7 @@ export function CountdownTimer({
     { value: pad(countdown.days), label: 'ДНЕЙ' },
     { value: pad(countdown.hours), label: 'ЧАСОВ' },
     { value: pad(countdown.minutes), label: 'МИНУТ' },
-    { value: pad(countdown.seconds), label: 'СЕКУНД' },
+    ...(showSeconds ? [{ value: pad(countdown.seconds), label: 'СЕКУНД' }] : []),
   ];
 
   return (

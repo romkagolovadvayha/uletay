@@ -167,7 +167,7 @@ const STATIC_SEO: Record<string, Omit<SeoMeta, 'path' | 'siteName'> & { path: st
   HelpTab: {
     title: `Помощь — ${SITE_NAME}`,
     description:
-      'Помощь по приложению фестиваля УЛЕТАЙ: расписание, карта, уведомления и ответы на частые вопросы.',
+      'Помощь на фестивале УЛЕТАЙ. Как найти медпункт и охрану, что делать, если потерялся ребёнок или пропали вещи.',
     path: '/help',
   },
 };
@@ -330,9 +330,9 @@ export function resolveSeoMeta(
 
   if (routeName === 'HomeTab') {
     return {
-      title: `Улетай ${data.festival.year} — артисты, расписание и общение`,
+      title: `Улетай — ${formatFestivalDateRange(data.festival)} в Удмуртии, артисты и карта`,
       siteName,
-      description: `Фестиваль Улетай ${data.festival.year}: участники, расписание выступлений, общий чат, карта площадки и голосование за любимых артистов.`,
+      description: `Фестиваль Улетай пройдёт ${formatFestivalDateRange(data.festival)} у села Лагуново в Удмуртии. Участники, расписание, карта и правила посещения с детьми.`,
       path: '/',
     };
   }
@@ -348,7 +348,7 @@ export function resolveSeoMeta(
       siteName,
       description: published
         ? `${subject} фестиваля УЛЕТАЙ ${data.festival.year}: дни, время и участники. Данные обновляются по мере публикации.`
-        : `${subject} фестиваля УЛЕТАЙ ${data.festival.year} ещё не опубликованы. Даты фестиваля: ${formatFestivalDateRange(data.festival)}. Следите за обновлениями.`,
+        : `${subject} фестиваля УЛЕТАЙ ${data.festival.year} ещё не ${isSchedule ? 'опубликовано' : 'опубликованы'}. Даты фестиваля: ${formatFestivalDateRange(data.festival)}. Следите за обновлениями.`,
       path: isSchedule ? '/schedule' : '/autographs',
     };
   }
@@ -394,7 +394,7 @@ export function resolveSeoMeta(
     const vendor = data.foodcourt.find((item) => item.id === params.vendorId);
     const name = vendor?.name ?? 'Вендор';
     return {
-      title: `${name} — фудкорт | ${siteName}`,
+      title: `${name} — фудкорт фестиваля УЛЕТАЙ`,
       siteName,
       description: vendor
         ? `${name} на фудкорте фестиваля УЛЕТАЙ: меню, цены и описание точки питания.`

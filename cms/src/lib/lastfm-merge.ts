@@ -149,7 +149,8 @@ export function mergeLastFmProfiles(
     topTracks: mergedTracks.tracks,
     topTracksTotal: mergedTracks.total,
     images: pickBestImages(unique),
-    updatedAt: new Date().toISOString(),
+    // Rendering a catalog does not refresh Last.fm. Match the released client.
+    updatedAt: primary.updatedAt,
     searchQuery: primary.searchQuery,
   };
 }

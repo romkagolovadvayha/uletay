@@ -20,7 +20,7 @@ function createWorker(hostname, options = {}) {
     console,
     caches: {
       async keys() {
-        return ['uletay-shell-v2', 'uletay-data-v2', 'uletay-data-v8', 'uletay-media-v1', 'unrelated-cache'];
+        return ['uletay-shell-v2', 'uletay-data-v2', 'uletay-data-v8', 'uletay-media-v1', 'unrelated-cache', ...(options.extraShells ?? [])];
       },
       async delete(key) {
         deletedCaches.push(key);
@@ -39,7 +39,7 @@ function createWorker(hostname, options = {}) {
           },
         };
       },
-      async match() { return undefined; },
+      async match(request) { return options.priorChunk && request.url?.startsWith('http://uletayapp.ru:4174/_expo/') ? options.priorChunk.clone() : undefined; },
     },
     fetch: options.fetch ?? (async () => new Response('{}', { status: 200 })),
     Response,
@@ -119,6 +119,20 @@ assert.equal(productionState.claimed, 1);
 assert.equal(productionState.unregistered, 0);
 assert.equal(productionWorker.handlers.has('push'), true);
 assert.equal(productionWorker.handlers.has('notificationclick'), true);
+
+const updated = createWorker('uletayapp.ru', {
+  extraShells: ['uletay-shell-v9-111111111111', 'uletay-shell-v9-222222222222'],
+  priorChunk: new Response('old route'), fetch: async () => { throw new Error('offline'); },
+});
+await updated.dispatchLifecycle('activate');
+assert.ok(updated.getState().deletedCaches.includes('uletay-shell-v9-111111111111'));
+assert.ok(!updated.getState().deletedCaches.includes('uletay-shell-v9-222222222222'));
+let oldRoute;
+updated.handlers.get('fetch')({
+  request: new Request('http://uletayapp.ru:4174/_expo/static/js/web/Map-ff11223344556677889900aabbccddee.js'),
+  respondWith(value) { oldRoute = value; },
+});
+assert.equal(await (await oldRoute).text(), 'old route', 'An open offline tab can still load its prior route chunk');
 
 let mapAssetResponse;
 productionWorker.handlers.get('fetch')({

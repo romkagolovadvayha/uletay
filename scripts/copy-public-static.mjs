@@ -59,23 +59,33 @@ function analyticsMarkup() {
   <script>
     (function(){
     if(['localhost','127.0.0.1','::1'].includes(window.location.hostname)){return;}
+    var entry=new URL(location.origin+location.pathname);
+    var source=new URL(location.href);
+    ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(function(key){
+      if(source.searchParams.has(key))entry.searchParams.set(key,source.searchParams.get(key).slice(0,150));
+    });
+    var referrer=document.referrer?new URL(document.referrer).origin:'';
+    window.uletayAnalytics={counter:${YANDEX_METRIKA_ID},entry:location.origin+location.pathname,googleReady:false};
     window.dataLayer = window.dataLayer || [];
     window.gtag=function(){window.dataLayer.push(arguments);};
     window.gtag('js', new Date());
     window.gtag('config', '${GOOGLE_TAG_ID}', {send_page_view:false});
+    window.gtag('event','page_view',{page_location:entry.href,page_referrer:referrer});
 
     (function(m,e,t,r,i,k,a){
       m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
       m[i].l=1*new Date();
     })(window,document,'script','https://mc.yandex.ru/metrika/tag.js?id=${YANDEX_METRIKA_ID}','ym');
 
-    window.ym(${YANDEX_METRIKA_ID},'init',{ssr:true,clickmap:true,ecommerce:'dataLayer',referrer:document.referrer,url:location.href,accurateTrackBounce:true,trackLinks:true,defer:true});
+    window.ym(${YANDEX_METRIKA_ID},'init',{ssr:true,clickmap:true,ecommerce:'dataLayer',referrer:referrer,url:entry.href,accurateTrackBounce:true,trackLinks:true,defer:true});
+    window.ym(${YANDEX_METRIKA_ID},'hit',entry.href,{referer:referrer});
 
     (function(){
       var load=function(){
         if(!document.querySelector('script[data-analytics="google"]')){
           var g=document.createElement('script');
           g.async=true;g.dataset.analytics='google';
+          g.onload=function(){window.uletayAnalytics.googleReady=true;};
           g.src='https://www.googletagmanager.com/gtag/js?id=${GOOGLE_TAG_ID}';
           document.head.appendChild(g);
         }
@@ -86,20 +96,15 @@ function analyticsMarkup() {
           document.head.appendChild(y);
         }
       };
-      var schedule=function(){
-        // Keep analytics outside the critical rendering window, while still
-        // starting immediately when the visitor interacts with the page.
-        var timer=window.setTimeout(load,3500);
-        var events=['pointerdown','keydown','touchstart'];
-        var interact=function(){
-          window.clearTimeout(timer);
-          events.forEach(function(event){window.removeEventListener(event,interact);});
-          load();
-        };
-        events.forEach(function(event){window.addEventListener(event,interact,{once:true,passive:true});});
+      // Start after an initial paint, even while a long-running resource delays load.
+      var events=['pointerdown','keydown','touchstart','pagehide'];
+      var start=function(){
+        window.clearTimeout(timer);
+        events.forEach(function(event){window.removeEventListener(event,start);});
+        load();
       };
-      if(document.readyState==='complete'){schedule();}
-      else{window.addEventListener('load',schedule,{once:true});}
+      var timer=window.setTimeout(start,450);
+      events.forEach(function(event){window.addEventListener(event,start,{once:true,passive:true});});
     })();
     })();
   </script>
@@ -130,7 +135,6 @@ function patchIndexHtml() {
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="preload" as="image" href="/hero-video-poster.webp" fetchpriority="high" />
   <meta name="description" content="${DESCRIPTION}" />
   <meta name="keywords" content="УЛЕТАЙ, фестиваль, Лагуново, Удмуртия, расписание, карта, концерты" />
   <meta name="robots" content="index, follow" />
@@ -185,6 +189,7 @@ function patchIndexHtml() {
     '<main$1>$2</main>$3',
   );
 
+  html = html.replace(/<meta\s+charset=[^>]+>/gi, '').replace(/<head([^>]*)>/i, '<head$1>\n  <meta charset="utf-8">');
   writeFileSync(indexPath, html, 'utf8');
 }
 
