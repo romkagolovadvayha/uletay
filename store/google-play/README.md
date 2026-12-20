@@ -1,6 +1,6 @@
-# Google Play — Улетай 1.0.23
+# Google Play — Улетай 1.0.24
 
-Android package: `ru.uletay.app`. Release version code: **60**.
+Android package: `ru.uletay.app`. Release version code: **62**.
 
 `ru-RU/listing.json` contains the title, short and full descriptions.
 `release-notes.txt` contains the production release notes. `graphics/` contains six

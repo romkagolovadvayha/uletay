@@ -50,6 +50,9 @@ cms/.env
 # cms build
 cms/.next/
 cms/.next-dev/
+/cms/data/artist-profiles/
+/deploy/documents/
+/deploy/runtime/
 deploy/ecosystem.runtime.cjs
 
 scripts/.fest-cache/

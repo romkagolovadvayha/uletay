@@ -6,15 +6,15 @@ on:
       version:
         description: Version in app.json
         required: true
-        default: '1.0.23'
+        default: '1.0.24'
       play_code:
         description: Reserved Google Play version code
         required: true
-        default: '60'
+        default: '62'
       rustore_code:
         description: Reserved RuStore version code
         required: true
-        default: '61'
+        default: '63'
       reference_apk:
         description: Previous verified release APK for native VK configuration
         required: true
