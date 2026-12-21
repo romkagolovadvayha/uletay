@@ -22,6 +22,9 @@ export function openChatAction(state: NavigationState) {
 
 export function goBackFromChat() {
   if (!navigationRef.isReady()) return;
+  // Ignore a late end event if Android already handled the system back gesture.
+  const route: string | undefined = navigationRef.getCurrentRoute()?.name;
+  if (route !== 'ChatTab' && route !== 'Chat') return;
   if (navigationRef.canGoBack()) navigationRef.goBack();
   else navigationRef.navigate('HomeTab');
 }

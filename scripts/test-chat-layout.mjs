@@ -15,10 +15,18 @@ const stubs = {
   '../hooks/useIsTablet': 'export const useIsTablet=()=>false;',
   './MobileBottomTabBar': 'export const MobileBottomTabBar=()=>"bottom tab";',
   './TabletSidebar': 'export const TabletSidebar=()=>"sidebar";',
-  '@react-navigation/native': "export { CommonActions } from '@react-navigation/routers';",
+  'react-native': 'export const useWindowDimensions=()=>({width:390});',
+  'react-native-worklets': 'export const scheduleOnRN=fn=>fn();',
+  'react-native-reanimated': "export default {View:({children})=>children}; export const useAnimatedStyle=()=>({}),useReducedMotion=()=>false,useSharedValue=()=>({get:()=>0,set:()=>{}}),withTiming=x=>x;",
+  'react-native-gesture-handler': `
+    export const GestureDetector=({children,gesture})=>{window.chatPan=gesture;return children;};
+    export const Gesture={Pan:()=>Object.fromEntries(['enabled','hitSlop','maxPointers','activeOffsetX','failOffsetY','onUpdate','onEnd','onFinalize']
+      .map(key=>[key,function(value){this[key+'Value']=value;return this}]))};`,
+  '@react-navigation/native': "export const useRoute=()=>window.route; export { CommonActions } from '@react-navigation/routers';",
   './navigationRef': `
     export const navigationRef={
       isReady:()=>true,
+      getCurrentRoute:()=>window.route,
       canGoBack:()=>!!window.previous,
       goBack:()=>{window.destination=window.previous},
       navigate:name=>{window.destination={name}}
@@ -29,13 +37,14 @@ const { outputFiles } = await build({
     import React from 'react';
     import { createRoot } from 'react-dom/client';
     import { ChatScreen } from './src/screens/ChatScreen.web';
-    import { openChatAction } from './src/navigation/ChatReturn';
+    import { ChatBackGesture } from './src/components/ChatBackGesture';
+    import { openChatAction, goBackFromChat } from './src/navigation/ChatReturn';
     import { AdaptiveTabBar } from './src/components/AdaptiveTabBar';
     import { FESTIVAL_WEB_CSS } from './src/theme/festival.web';
     document.head.appendChild(document.createElement('style')).textContent = FESTIVAL_WEB_CSS;
     window.openChatAction=openChatAction;window.route={name:'ChatTab'};
     createRoot(document.getElementById('root')).render(<>
-      <ChatScreen/><AdaptiveTabBar state={{index:0,routes:[window.route]}}/>
+      <ChatBackGesture enabled onBack={goBackFromChat}><ChatScreen/></ChatBackGesture><AdaptiveTabBar state={{index:0,routes:[window.route]}}/>
       <AdaptiveTabBar state={{index:0,routes:[{name:'MoreTab',state:{index:0,routes:[{name:'Chat'}]}}]}}/>
     </>);
   `},
@@ -68,6 +77,21 @@ try {
     });
     await back.click();
     assert.deepEqual(await page.evaluate(()=>window.destination.state.routes[1]),{name:'HeadlinerDetail',params:{headlinerId:'hl-lumen'}});
+    await page.evaluate(()=>{
+      const pan=window.chatPan;
+      if (!pan.enabledValue || pan.hitSlopValue.left!==0 || pan.hitSlopValue.width>36 || pan.maxPointersValue!==1
+        || pan.failOffsetYValue[1]>16 || pan.activeOffsetXValue<8) throw new Error('Chat edge gesture bounds');
+      const drag=(translationX,translationY,velocityX=0,ok=true)=>{
+        window.destination=null;
+        pan.onEndValue({translationX,translationY,velocityX},ok);
+        return window.destination?.name;
+      };
+      if (drag(110,15)!=='HeadlinersTab' || drag(44,-4,800)!=='HeadlinersTab') throw new Error('Swipe should return to the same artist');
+      if (drag(5,140)||drag(105,120)||drag(20,0,1000)||drag(-120,0)||drag(140,0,-500)||drag(120,0,0,false)) throw new Error('Unintended chat exit');
+      window.route={name:'HeadlinerDetail'};
+      if (drag(140,0)) throw new Error('Second back after system navigation');
+      window.route={name:'ChatTab'};
+    });
     const input=page.locator('textarea');
     const layout=async(bottom,height)=>{
       const rect=await input.boundingBox();
@@ -100,7 +124,7 @@ try {
     }
     await page.close();
   }
-  console.log('Chat layout: back, nested route, guest login, compact form, keyboard and viewport resizing passed');
+  console.log('Chat layout: edge swipe, scroll, canceled gesture, back, nested route, guest login, compact form, keyboard and viewport resizing passed');
 } finally {
   await browser.close();
 }

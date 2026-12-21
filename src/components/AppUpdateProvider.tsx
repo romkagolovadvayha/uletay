@@ -96,9 +96,10 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
     const keyboardHide = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
     const state = AppState.addEventListener('change', value => {
       setActive(value === 'active');
-      if (value === 'active') resume();
-      else {
+      if (value === 'active') {
         started = Date.now();
+        resume();
+      } else {
         explored = false;
         setReviewReady(false);
       }
