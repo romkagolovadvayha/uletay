@@ -43,6 +43,7 @@ const stubs = {
   '../constants/legal': 'export const PRIVACY_POLICY_URL="";',
   '../theme/native-festival': 'export const festivalNative={}, NATIVE_NAV_HEIGHT=64;',
   '../theme/typography': 'export const appFont=()=>({});',
+  '../utils/appReview.native': 'export const markReviewHandled=async()=>{window.handled=(window.handled||0)+1;return true;};',
   '../utils/appStore.native': `
     export const getAppStore=()=>window.store, getInstalledVersion=()=>'1.0.25';
     export const getStoreLabel=()=>({play:'Google Play',ios:'App Store',rustore:'RuStore'})[window.store];
@@ -89,6 +90,7 @@ try {
     const review = button('Оценить в '+label);
     await review.click();
     await page.getByText('Не удалось открыть '+label).waitFor();
+    assert.equal(await page.evaluate(()=>window.handled),1);
     assert.deepEqual(await page.evaluate(() => window.calls), []);
 
     const compose = button('Написать команде'), send = button('Отправить команде');
@@ -98,6 +100,7 @@ try {
     await input.fill('Тест');
     assert(await send.isDisabled());
     await star.click();
+    assert.equal(await page.evaluate(()=>window.handled),2);
     assert.match(await input.getAttribute('aria-label'),rating===5 ? /Что понравилось/ : /Что помешало/);
     await input.fill('  ');
     assert(await send.isDisabled());

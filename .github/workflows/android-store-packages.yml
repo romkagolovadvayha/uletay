@@ -10,11 +10,11 @@ on:
       play_code:
         description: Reserved Google Play version code
         required: true
-        default: '66'
+        default: '68'
       rustore_code:
         description: Reserved RuStore version code
         required: true
-        default: '67'
+        default: '69'
       reference_apk:
         description: Previous verified release APK for native VK configuration
         required: true

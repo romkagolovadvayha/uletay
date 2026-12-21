@@ -104,27 +104,27 @@ test('review eligibility requires both seven full days and use on five distinct 
   assert.equal(usage.days, 1);
   for (const day of [2, 3, 5]) usage = recordUsage(JSON.stringify(usage), installedAt, installedAt + day * DAY);
   assert.equal(usage.days, 4);
-  assert(!canRequestReview(usage, play.version, installedAt + 10 * DAY));
+  assert(!canRequestReview(usage, installedAt + 10 * DAY));
   usage = recordUsage(JSON.stringify(usage), installedAt, installedAt + 6 * DAY);
   assert.equal(usage.days, 5);
-  assert(!canRequestReview(usage, play.version, installedAt + 7 * DAY - 1));
-  assert(canRequestReview(usage, play.version, installedAt + 7 * DAY));
+  assert(!canRequestReview(usage, installedAt + 7 * DAY - 1));
+  assert(canRequestReview(usage, installedAt + 7 * DAY));
 });
 
-test('review cooldown survives relaunch and requires 180 days plus a different version', () => {
+test('a past review attempt permanently suppresses requests across app updates', () => {
   const attempt = installedAt + 7 * DAY;
   const previous = JSON.stringify({ first: installedAt, days: 5, attempt, attemptedVersion: play.version });
   const usage = recordUsage(previous, 0, attempt + DAY);
   assert.equal(usage.first, installedAt);
   assert.equal(usage.days, 5);
-  assert(!canRequestReview(usage, '1.0.10', attempt + 180 * DAY - 1));
-  assert(canRequestReview(usage, '1.0.10', attempt + 180 * DAY));
-  assert(!canRequestReview(usage, play.version, attempt + 365 * DAY));
+  assert(!canRequestReview(usage, attempt + 180 * DAY));
+  assert(!canRequestReview(recordUsage(JSON.stringify(usage), 0, attempt + 3650 * DAY), attempt + 3650 * DAY));
+  assert(!canRequestReview(usage, attempt + 365 * DAY));
   for (const saved of ['{', 'null', '{"days":-5,"attempt":"bad"}']) {
     const restored = recordUsage(saved, attempt + DAY, attempt);
     assert.equal(restored.days, 1);
     assert.equal(restored.first, attempt);
-    assert(!canRequestReview(restored, play.version, attempt));
+    assert(!canRequestReview(restored, attempt));
   }
 });
 

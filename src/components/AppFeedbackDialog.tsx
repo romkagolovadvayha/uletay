@@ -6,6 +6,7 @@ import { apiFetchJson } from '../api/apiFetch';
 import { colors } from '../theme/colors';
 import { festivalNative as f } from '../theme/native-festival';
 import { appFont } from '../theme/typography';
+import { markReviewHandled } from '../utils/appReview.native';
 import { getAppStore, getInstalledVersion } from '../utils/appStore.native';
 import { LiquidDialog } from './LiquidDialog';
 import { RatingStars } from './RatingStars';
@@ -75,7 +76,7 @@ export function AppFeedbackDialog({ open, onClose, onSent }: Props) {
       <Text style={f.muted}>Сообщение увидит только команда «Улетая». Мы его не публикуем. Не указывай личные данные.</Text>
       <View style={styles.question}>
         <Text style={[f.body, styles.label]}>Насколько удобно пользоваться приложением?</Text>
-        <RatingStars value={rating} disabled={busy} onChange={value => { setRating(value); setError(''); }}/>
+        <RatingStars value={rating} disabled={busy} onChange={value => { void markReviewHandled(); setRating(value); setError(''); }}/>
       </View>
       <Text accessibilityLiveRegion="polite" style={f.body}>{question}</Text>
       <TextInput

@@ -36,10 +36,10 @@ export function nextCheckDelay(success: boolean) {
   return (success ? 30 : 1) * 60_000;
 }
 
-type Usage = { first: number; lastDay: string; days: number; attempt: number; attemptedVersion: string };
+type Usage = { first: number; lastDay: string; days: number; handled: boolean };
 
 export function recordUsage(previous: string | null, installedAt: number, now: number): Usage {
-  let saved: Partial<Usage> | null = null;
+  let saved: (Partial<Usage> & { attempt?: number; attemptedVersion?: string }) | null = null;
   try { saved = JSON.parse(previous || 'null'); } catch { /* Restore a fresh counter. */ }
   const date = new Date(now);
   const lastDay = [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
@@ -48,12 +48,10 @@ export function recordUsage(previous: string | null, installedAt: number, now: n
   return {
     first: Number.isFinite(start) && start > 0 && start <= now ? start : now,
     lastDay, days: Math.min(5, count && saved?.lastDay === lastDay ? count : count + 1),
-    attempt: typeof saved?.attempt === 'number' ? saved.attempt : 0,
-    attemptedVersion: typeof saved?.attemptedVersion === 'string' ? saved.attemptedVersion : '',
+    handled: saved?.handled === true || Number(saved?.attempt) > 0 || !!saved?.attemptedVersion,
   };
 }
 
-export function canRequestReview(usage: Usage, version: string, now: number) {
-  return usage.days >= 5 && now - usage.first >= 7 * DAY && usage.attemptedVersion !== version
-    && (!usage.attempt || now - usage.attempt >= 180 * DAY);
+export function canRequestReview(usage: Usage, now: number) {
+  return !usage.handled && usage.days >= 5 && now - usage.first >= 7 * DAY;
 }

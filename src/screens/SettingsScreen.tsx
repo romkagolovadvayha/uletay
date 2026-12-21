@@ -10,6 +10,7 @@ import { useAppUpdate } from '../context/AppUpdateContext';
 import { useDemoMode } from '../context/DemoModeContext';
 import { useAppData } from '../context/DataContext';
 import { useNotificationSettings } from '../context/NotificationSettingsContext';
+import { markReviewHandled } from '../utils/appReview.native';
 import { getInstalledVersion, getStoreLabel, openStorePage } from '../utils/appStore.native';
 import { clearOfflineAppCache } from '../utils/clearOfflineAppCache';
 import { openExternalUrl } from '../utils/openExternalUrl';
@@ -34,6 +35,7 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<MoreStackP
   };
   const openReviews = async () => {
     setFeedbackNotice('');
+    await markReviewHandled();
     if (!await openStorePage(true).catch(() => false)) {
       setFeedbackNotice(`Не удалось открыть ${getStoreLabel()}. Попробуй ещё раз.`);
     }
