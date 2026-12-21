@@ -33,9 +33,12 @@ async function main() {
     await db.query("INSERT INTO chat_messages(user_id,body,request_id) VALUES(1,'Сохранённое сообщение','legacy-request')");
     await db.query("INSERT INTO chat_sessions(token_hash,user_id,expires_at) VALUES(REPEAT('c',64),1,DATE_ADD(NOW(),INTERVAL 1 DAY))");
     const [tables] = await db.query<RowDataPacket[]>('SHOW TABLES');
-    async function snapshot() {
+    async function snapshot(includeEngagement = false) {
       const result: Record<string, string> = {};
-      for (const row of tables) {
+      const currentTables = includeEngagement
+        ? [...tables, { name: 'app_feedback' }, { name: 'app_update_policies' }]
+        : tables;
+      for (const row of currentTables) {
         const table = String(Object.values(row)[0]);
         // Compare all legacy fields. The only additional field is derived from the catalog bytes.
         const fields = table === 'app_content' ? 'id,content,updated_at' : '*';
@@ -46,13 +49,16 @@ async function main() {
     }
     const before = await snapshot();
     const require = createRequire(import.meta.url);
-    for (let index = 0; index < 2; index++) {
+    const env = { ...process.env, DB_HOST: '127.0.0.1', DB_PORT: String(port), DB_NAME: name, DB_USER: user, DB_PASS: password,
+      UPLOAD_DIR: path.join(cms, '../tmp/release-readiness/migration-uploads') };
+    function migrate() {
       const migration = spawnSync(process.execPath, [require.resolve('tsx/cli'), 'scripts/migrate.ts'], {
-        cwd: cms, encoding: 'utf8', windowsHide: true,
-        env: { ...process.env, DB_HOST: '127.0.0.1', DB_PORT: String(port), DB_NAME: name, DB_USER: user, DB_PASS: password,
-          UPLOAD_DIR: path.join(cms, '../tmp/release-readiness/migration-uploads') },
+        cwd: cms, encoding: 'utf8', windowsHide: true, env,
       });
       assert.equal(migration.status, 0, migration.error?.message || migration.stderr);
+    }
+    for (let index = 0; index < 2; index++) {
+      migrate();
       assert.deepEqual(await snapshot(), before, 'Migration changed existing rows, tokens, favorites or messages.');
       const [versions] = await db.query<RowDataPacket[]>('SELECT content_revision FROM app_content WHERE id=1');
       assert.equal(versions[0].content_revision, createHash('sha256').update(content).digest('hex'));
@@ -68,11 +74,20 @@ async function main() {
       await db.rollback();
     }
     assert.deepEqual(await snapshot(), before);
-    for (const table of ['chat_push_subscriptions', 'chat_reply_notifications', 'foodcourt_reviews', 'foodcourt_review_reports']) {
+    for (const table of ['chat_push_subscriptions', 'chat_reply_notifications', 'foodcourt_reviews', 'foodcourt_review_reports', 'app_feedback', 'app_update_policies']) {
       const [rows] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS count FROM ${mysql.escapeId(table)}`);
       assert.equal(rows[0].count, 0, `${table} must be added without fabricated data`);
     }
-    console.log(`PASS: actual cms:migrate twice from frozen 1.0.21 schema; ${tables.length} legacy tables unchanged, catalog bytes, Expo/iOS/RuStore/Web tokens, favorites, messages and login preserved.`);
+    const engagement = spawnSync(process.execPath, [require.resolve('tsx/cli'), 'scripts/test-app-engagement.ts'], {
+      cwd: cms, encoding: 'utf8', windowsHide: true, env,
+    });
+    assert.equal(engagement.status, 0, engagement.error?.message || engagement.stderr);
+    assert.deepEqual(await snapshot(), before, 'App updates and private feedback must not modify legacy tables.');
+    const withFeedback = await snapshot(true);
+    migrate();
+    assert.deepEqual(await snapshot(true), withFeedback, 'Repeated deployment must preserve versions, build, comments and status.');
+    console.log(engagement.stdout.trim());
+    console.log(`PASS: three migrations from frozen 1.0.21 schema; ${tables.length} legacy tables unchanged, catalog bytes, tokens, favorites, messages, login, policies and feedback preserved.`);
   } finally {
     // Only the unique database created above on the explicit local QA port.
     await db.query(`DROP DATABASE IF EXISTS ${quotedName}`);

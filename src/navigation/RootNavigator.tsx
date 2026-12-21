@@ -1,3 +1,4 @@
+import { AppUpdateProvider } from '../components/AppUpdateProvider';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { getFocusedRouteNameFromRoute, useIsFocused, useNavigationState } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -372,7 +373,7 @@ function RootTabs() {
 
 export function RootNavigator() {
   return (
-    <MoreMenuProvider><NativeGlassProvider><FavoriteBurstProvider>
+    <MoreMenuProvider><AppUpdateProvider><NativeGlassProvider><FavoriteBurstProvider>
       <View style={styles.root}>
         <FestivalWebStyles />
         <AmbientBackground />
@@ -386,6 +387,6 @@ export function RootNavigator() {
         </Suspense>
         <FavoriteAddedToast />
       </View>
-    </FavoriteBurstProvider></NativeGlassProvider></MoreMenuProvider>
+    </FavoriteBurstProvider></NativeGlassProvider></AppUpdateProvider></MoreMenuProvider>
   );
 }

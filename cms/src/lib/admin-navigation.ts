@@ -1,4 +1,5 @@
 import type { AdminTab, AppData } from '@/types';
+import type { AdminUser } from './admin-access';
 
 export const adminSections = [
   {
@@ -65,6 +66,14 @@ export const adminSections = [
     description: 'Название, даты, место проведения и оформление.',
   },
   {
+    key: 'app-feedback', label: 'Отзывы о приложении', icon: 'star', group: 'Управление',
+    description: 'Личные отзывы о том, насколько удобно пользоваться приложением. Их видит только команда.',
+  },
+  {
+    key: 'app-updates', label: 'Обновления приложения', icon: 'upload', group: 'Управление',
+    description: 'Версии приложения и напоминания об обновлении в каждом магазине.',
+  },
+  {
     key: 'access', label: 'Доступы', icon: 'users', group: 'Управление',
     description: 'Команда, вход через VK и управление доступом к админке.',
   },
@@ -104,9 +113,13 @@ export function matchesAdminSearch(query: string, ...values: (string | undefined
     .split(/\s+/)
     .every((word) => text.includes(word));
 }
-export function buildAdminSearch(data: AppData): AdminSearchItem[] {
+export function canOpenAdminTab(tab: AdminTab, role: AdminUser['role']) {
+  return role === 'owner' || (tab !== 'access' && tab !== 'app-updates');
+}
+
+export function buildAdminSearch(data: AppData, role: AdminUser['role'] = 'admin'): AdminSearchItem[] {
   return [
-    ...adminSections.map((section) => ({
+    ...adminSections.filter((section) => canOpenAdminTab(section.key, role)).map((section) => ({
       title: section.label,
       detail: 'Раздел',
       href: adminHref(section.key),

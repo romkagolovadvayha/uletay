@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRef, type ReactNode } from 'react';
 import type { AdminTab } from '@/types';
-import { adminSections, type AdminSearchItem } from '@/lib/admin-navigation';
+import { adminSections, canOpenAdminTab, type AdminSearchItem } from '@/lib/admin-navigation';
 import { AdminIcon } from './AdminIcon';
 import { AdminSearch } from './AdminSearch';
 import { ThemeToggle } from './ThemeToggle';
@@ -30,7 +30,7 @@ export function AdminShell({
   const menu = useRef<HTMLDialogElement>(null);
   const meta = adminSections.find((item) => item.key === activeTab)!;
   const groups = [...new Set(adminSections.map((item) => item.group))];
-  const sections = adminSections.filter((item) => item.key !== 'access' || admin.role === 'owner');
+  const sections = adminSections.filter((item) => canOpenAdminTab(item.key, admin.role));
   function navigation() {
     return (
       <>

@@ -10,7 +10,7 @@ import { MotionPressable } from './MotionPressable';
 import type { LiquidDialogProps, LiquidSelectProps } from './LiquidDialog.types';
 
 // A shared presentation matches the custom dark design chosen for all platforms.
-export function LiquidDialog({ open, onClose, title, description, children, actions = [], variant = 'alert' }: LiquidDialogProps) {
+export function LiquidDialog({ open, onClose, title, description, children, actions = [], dismissible = true, variant = 'alert' }: LiquidDialogProps) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
@@ -18,7 +18,7 @@ export function LiquidDialog({ open, onClose, title, description, children, acti
   if(sheet)return <BottomSheet isPresented={open} onDismiss={onClose} containerColor="#281323" contentPadding={{left:14,right:14,bottom:Math.max(16,insets.bottom)}}><RNHostView matchContents={{vertical:true}}><View style={{maxHeight:height-insets.top-insets.bottom-80}} accessibilityViewIsModal><View style={styles.header}><Text accessibilityRole="header" style={[styles.title,styles.sheetTitle]}>{title}</Text><MotionPressable accessibilityLabel="Закрыть" accessibilityRole="button" onPress={onClose} style={styles.close}><Ionicons name="close" size={22} color={colors.text}/></MotionPressable></View><ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" bounces={false} style={styles.body} contentContainerStyle={styles.bodyContent}>{description?<Text style={[styles.description,styles.sheetDescription]}>{description}</Text>:null}{children}</ScrollView>{actions.length?<View style={styles.actions}>{actions.map(action=><MotionPressable key={action.label} accessibilityRole="button" disabled={action.disabled} onPress={action.onPress} style={[styles.action,action.tone==='primary'&&styles.primary,action.disabled&&styles.disabled]}><Text style={[styles.actionLabel,action.tone==='primary'&&styles.primaryLabel,action.tone==='destructive'&&styles.destructive]}>{action.label}</Text></MotionPressable>)}</View>:null}</View></RNHostView></BottomSheet>;
   return <Modal visible={open} transparent statusBarTranslucent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onClose}>
     <View style={[styles.backdrop, { paddingTop: insets.top + 16, paddingBottom: Math.max(16, insets.bottom) }, sheet && styles.sheetPosition]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Закрыть окно" style={StyleSheet.absoluteFill} onPress={onClose} />
+      {dismissible && <Pressable accessibilityRole="button" accessibilityLabel="Закрыть окно" style={StyleSheet.absoluteFill} onPress={onClose} />}
       <View accessibilityViewIsModal style={[styles.panel, sheet && styles.sheet, { maxHeight: height - insets.top - insets.bottom - 32 }]}>
         {sheet ? <View style={styles.handle} /> : null}
         <View style={styles.header}>

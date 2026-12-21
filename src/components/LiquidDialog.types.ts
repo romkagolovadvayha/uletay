@@ -12,6 +12,7 @@ export type LiquidDialogProps = {
   onClose: () => void;
   title: string;
   description?: string;
+  dismissible?: boolean;
   children?: ReactNode;
   actions?: LiquidDialogAction[];
   variant?: 'alert' | 'sheet' | 'popover';

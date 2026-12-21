@@ -1,7 +1,9 @@
 import { AdminOverview } from './components/AdminOverview';
 import { FAMILY_LABEL, publicFestival } from '../../../../shared/public-facts';
 import { EditorForm, SaveBar } from './components/EditorForm';
-import { buildAdminSearch } from '@/lib/admin-navigation';
+import { buildAdminSearch, canOpenAdminTab } from '@/lib/admin-navigation';
+import { AppFeedback } from './components/AppFeedback';
+import { AppUpdates } from './components/AppUpdates';
 import { redirect } from 'next/navigation';
 import { AdminImageUpload } from './components/AdminImageUpload';
 import { AdminNotice } from './components/AdminNotice';
@@ -36,6 +38,8 @@ const TABS: Record<AdminTab, string> = {
   foodcourt: 'Фудкорт',
   map: 'Карта',
   push: 'Push',
+  'app-feedback': 'Отзывы о приложении',
+  'app-updates': 'Обновления приложения',
   access: 'Доступы',
 };
 
@@ -44,6 +48,10 @@ export default async function AdminPage({
 }: {
   searchParams: Promise<{
     tab?: string;
+    store?: string;
+    page?: string;
+    status?: string;
+    rating?: string;
     q?: string;
     year?: string;
     ok?: string;
@@ -58,12 +66,12 @@ export default async function AdminPage({
   }>;
 }) {
   const params = await searchParams;
-  const tab = (params.tab ?? 'overview') as AdminTab;
+  const tab = (typeof params.tab === 'string' ? params.tab : 'overview') as AdminTab;
   const activeTab = Object.hasOwn(TABS, tab) ? tab : 'overview';
 
   const admin = await getCurrentAdmin();
   if (!admin) redirect('/admin/login');
-  if (activeTab === 'access' && admin.role !== 'owner') redirect('/admin');
+  if (!canOpenAdminTab(activeTab, admin.role)) redirect('/admin');
   const data = await loadAdminData();
 
   return (
@@ -72,7 +80,7 @@ export default async function AdminPage({
         activeTab={activeTab}
         admin={admin}
         logoutAction={logoutAction}
-        searchItems={buildAdminSearch(data).filter((item) => admin.role === 'owner' || item.href !== '/admin?tab=access')}
+        searchItems={buildAdminSearch(data, admin.role)}
         festivalName={data.festival.name}
         festivalYear={data.festival.year}
       >
@@ -81,6 +89,8 @@ export default async function AdminPage({
         {params.ok ? <AdminNotice tone="success">Изменения сохранены</AdminNotice> : null}
         {params.error ? <AdminNotice tone="error">{params.error}</AdminNotice> : null}
         {params.announcement ? <AdminNotice tone={params.announcementWarning ? 'error' : 'success'}>{params.announcement}</AdminNotice> : null}
+        {activeTab === 'app-feedback' && <AppFeedback params={params} />}
+        {activeTab === 'app-updates' && <AppUpdates store={params.store} />}
 
         {activeTab === 'festival' ? (
           <EditorForm action={saveFestivalAction} className="admin-form">

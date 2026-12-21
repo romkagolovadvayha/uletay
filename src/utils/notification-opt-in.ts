@@ -19,6 +19,9 @@ export type NotificationOptInSession = {
   offer: (conditions: PromptConditions) => NotificationOptInReason | null;
 };
 
+let offered = false;
+export const notificationOfferedThisSession = () => offered;
+
 let sessionPromise: Promise<NotificationOptInSession> | null = null;
 
 // Count cold starts once per JS runtime, including provider remounts/Strict Mode.
@@ -51,6 +54,7 @@ async function startSession(): Promise<NotificationOptInSession> {
       if (!reason) return null;
 
       handled = true;
+      offered = true;
       // Remember the offer itself, so Later, a swipe and an OS denial don't nag again.
       void AsyncStorage.setItem(PROMPT_SHOWN_KEY, '1').catch(() => undefined);
       return reason;

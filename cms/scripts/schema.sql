@@ -236,3 +236,30 @@ CREATE TABLE IF NOT EXISTS foodcourt_review_reports (
   CONSTRAINT fk_foodcourt_report_review FOREIGN KEY (review_id) REFERENCES foodcourt_reviews(id) ON DELETE CASCADE,
   CONSTRAINT fk_foodcourt_report_user FOREIGN KEY (user_id) REFERENCES chat_users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Private app feedback is never joined to a visitor account or public reviews.
+CREATE TABLE IF NOT EXISTS app_feedback (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  request_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+  store ENUM('play','rustore','ios') NOT NULL,
+  app_version VARCHAR(40) CHARACTER SET ascii NOT NULL,
+  rating TINYINT UNSIGNED NOT NULL,
+  comment VARCHAR(1000) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  handled_at TIMESTAMP NULL DEFAULT NULL,
+  CONSTRAINT ck_app_feedback_rating CHECK (rating BETWEEN 1 AND 5),
+  KEY idx_app_feedback_queue (handled_at, id),
+  KEY idx_app_feedback_store (store, id),
+  KEY idx_app_feedback_rating (rating, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Each store may approve a release on a different day. Missing rows disable prompts.
+CREATE TABLE IF NOT EXISTS app_update_policies (
+  store ENUM('play','rustore','ios') NOT NULL PRIMARY KEY,
+  latest_version VARCHAR(40) CHARACTER SET ascii NULL,
+  latest_build INT UNSIGNED NULL,
+  minimum_version VARCHAR(40) CHARACTER SET ascii NULL,
+  message VARCHAR(400) NOT NULL,
+  revision INT UNSIGNED NOT NULL DEFAULT 1,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -1,6 +1,6 @@
 {
   "name": "uletay",
-  "version": "1.0.24",
+  "version": "1.0.25",
   "main": "index.ts",
   "expo": {
     "autolinking": {
@@ -29,6 +29,7 @@
     "@turf/nearest-point-on-line": "^7.3.5",
     "expo": "~57.0.26",
     "expo-apple-authentication": "~57.0.2",
+    "expo-application": "~57.0.3",
     "expo-asset": "~57.0.18",
     "expo-audio": "~57.0.5",
     "expo-blur": "~57.0.3",
@@ -44,6 +45,7 @@
     "expo-secure-store": "~57.0.4",
     "expo-splash-screen": "~57.0.9",
     "expo-status-bar": "~57.0.1",
+    "expo-store-review": "~57.0.3",
     "expo-system-ui": "~57.0.4",
     "expo-video": "~57.0.5",
     "expo-web-browser": "~57.0.3",
@@ -112,6 +114,7 @@
     "ai:generate": "tsx scripts/generate-ai-discovery.ts",
     "test:ai": "tsx scripts/test-ai-discovery.ts",
     "test:ai:http": "node scripts/test-ai-http.mjs",
+    "test:app-updates": "tsx scripts/test-app-updates.ts",
     "test:compat": "node scripts/test-api-compat.mjs",
     "test:compat:releases": "node scripts/test-released-clients.mjs",
     "handover": "node scripts/prepare-handover.mjs",
@@ -178,7 +181,7 @@
     "cms:migrate": "npm --prefix cms run db:migrate",
     "cms:typecheck": "npm --prefix cms run typecheck",
     "check": "npm run typecheck && npm run cms:typecheck && npm run lint",
-    "test": "npm run test:documents && node scripts/test-web-audit.mjs && npm run test:audit-fixes && npm run test:hero-video && npm run test:push-registration && npm run test:wishes && npm run test:chat-preload && npm run test:food-reviews && npm run test:packing && npm run test:quiz && npm run test:api-url && npm run test:sw && npm run test:push-web && npm run test:ai && npm run test:compat && npm --prefix cms run test:admin && npm --prefix cms run test:auth && npm run test:notification-settings && npm run test:festival-activity && npm run test:festival-activity:bridge && npm --prefix cms run test:live-activities"
+    "test": "npm run test:app-updates && npm run test:documents && node scripts/test-web-audit.mjs && npm run test:audit-fixes && npm run test:hero-video && npm run test:push-registration && npm run test:wishes && npm run test:chat-preload && npm run test:food-reviews && npm run test:packing && npm run test:quiz && npm run test:api-url && npm run test:sw && npm run test:push-web && npm run test:ai && npm run test:compat && npm --prefix cms run test:admin && npm --prefix cms run test:auth && npm run test:notification-settings && npm run test:festival-activity && npm run test:festival-activity:bridge && npm --prefix cms run test:live-activities"
   },
   "private": true,
   "engines": {

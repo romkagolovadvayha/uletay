@@ -1,0 +1,107 @@
+.app-feedback-filters,
+.app-feedback-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.app-feedback-filters {
+  margin-bottom: 20px;
+}
+.app-feedback-filters label {
+  flex: 1 1 140px;
+}
+.app-feedback-meta {
+  align-items: center;
+  color: var(--admin-text-secondary);
+  font-size: 13px;
+}
+.app-feedback-meta strong,
+.app-update-stores strong {
+  color: var(--admin-text);
+  font-size: 15px;
+}
+.app-feedback-meta time {
+  margin-left: auto;
+}
+.app-feedback-item {
+  padding: 18px 0;
+  border-top: 1px solid var(--admin-border);
+}
+.app-feedback-item p {
+  margin: 10px 0 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.app-new {
+  color: var(--admin-warning);
+}
+.app-handled {
+  color: var(--admin-success);
+}
+.app-update-stores {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.app-update-stores a {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  padding: 14px;
+  color: var(--admin-text-secondary);
+  font-size: 13px;
+  text-decoration: none;
+}
+.app-update-stores a[aria-current],
+.app-update-stores a:hover {
+  background: var(--admin-surface);
+  border-color: var(--admin-accent);
+}
+.app-update-form,
+.app-update-minimum {
+  display: grid;
+  gap: 18px;
+}
+.app-update-form small {
+  font-size: 12px;
+  font-weight: normal;
+}
+.app-update-minimum {
+  background: var(--admin-surface-raised);
+  padding: 15px;
+  border-radius: 10px;
+}
+.app-update-confirm {
+  display: flex;
+  flex-direction: row;
+  align-items: start;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.app-update-confirm input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 4px 0 0;
+}
+@media (max-width: 680px) {
+  .app-update-stores,
+  .app-update-form .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-feedback-meta time {
+    margin-left: 0;
+  }
+  .app-feedback-item button,
+  .app-update-form button,
+  .app-update-stores + .panel button {
+    white-space: normal;
+  }
+  .app-update-stores + .panel .panel-heading {
+    flex-wrap: wrap;
+  }
+}

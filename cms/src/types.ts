@@ -171,4 +171,6 @@ export type AdminTab =
   | 'foodcourt'
   | 'map'
   | 'push'
+  | 'app-feedback'
+  | 'app-updates'
   | 'access';

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './styles/base.css';
 import './styles/workspace.css';
 import './styles/theme.css';
+import './styles/app-engagement.css';
 
 export const metadata: Metadata = {
   title: 'УЛЕТАЙ — админка',

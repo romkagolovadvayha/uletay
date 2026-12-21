@@ -3,11 +3,14 @@ import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { NativeIconButton, NativeButton, NativePills } from '../components/festival-native/native-controls';
+import { AppFeedbackDialog } from '../components/AppFeedbackDialog';
 import { FavoriteNotificationsCard } from '../components/FavoriteNotificationsCard';
 import { LiquidDialog } from '../components/LiquidDialog';
+import { useAppUpdate } from '../context/AppUpdateContext';
 import { useDemoMode } from '../context/DemoModeContext';
 import { useAppData } from '../context/DataContext';
 import { useNotificationSettings } from '../context/NotificationSettingsContext';
+import { getInstalledVersion, getStoreLabel, openStorePage } from '../utils/appStore.native';
 import { clearOfflineAppCache } from '../utils/clearOfflineAppCache';
 import { openExternalUrl } from '../utils/openExternalUrl';
 import { PRIVACY_POLICY_URL } from '../constants/legal';
@@ -19,6 +22,22 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<MoreStackP
   const { mode, ready, setMode, demoDescription } = useDemoMode(), { refreshData } = useAppData(), notifications = useNotificationSettings(), insets = useSafeAreaInsets();
   const [panel, setPanel] = useState<'notifications' | 'time' | null>(null);
   const [reset, setReset] = useState(false), [busy, setBusy] = useState(false), [notice, setNotice] = useState(''), [widgetHelp, setWidgetHelp] = useState(false);
+  const { checkForUpdates, checking } = useAppUpdate();
+  const [updateNotice, setUpdateNotice] = useState('');
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [feedbackNotice, setFeedbackNotice] = useState('');
+  const checkVersion = async () => {
+    setUpdateNotice('');
+    const result = await checkForUpdates().catch(() => 'error');
+    if (result === 'current') setUpdateNotice('Установлена последняя версия.');
+    if (result === 'error') setUpdateNotice('Не удалось проверить обновления. Попробуй ещё раз.');
+  };
+  const openReviews = async () => {
+    setFeedbackNotice('');
+    if (!await openStorePage(true).catch(() => false)) {
+      setFeedbackNotice(`Не удалось открыть ${getStoreLabel()}. Попробуй ещё раз.`);
+    }
+  };
   const notificationStatus = !notifications.ready ? 'проверяем…' : notifications.permission === 'denied' ? 'нужно разрешение' : notifications.permission === 'unsupported' ? 'недоступны' : notifications.enabled ? 'включены' : 'выключены';
   const clear = async () => {
     if (busy) return;
@@ -31,13 +50,25 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<MoreStackP
     <View style={f.header}><NativeIconButton name="arrow-back" label="Назад" onPress={() => navigation.goBack()}/><Text accessibilityRole="header" style={[f.display, { flex: 1 }]}>Настройки</Text></View>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[f.content, styles.content, { paddingBottom: NATIVE_NAV_HEIGHT + insets.bottom + 28 }]}>
       <View style={styles.section}>
-        <Text accessibilityRole="header" style={styles.caption}>Приложение</Text>
+        <Text accessibilityRole="header" style={styles.caption}>Приложение · версия {getInstalledVersion()}</Text>
         <View style={[f.glass, styles.group]}>
+          <NativeButton icon="cloud-download-outline" label={checking ? 'Проверяем обновления…' : 'Проверить обновления'} onPress={() => void checkVersion()} busy={checking} style={styles.row}/>
+          {updateNotice ? <Text accessibilityLiveRegion="polite" style={[f.muted, styles.note, styles.updateNotice]}>{updateNotice}</Text> : null}
+          <View style={styles.separator}/>
           <NativeButton icon="notifications-outline" label={'Уведомления · ' + notificationStatus} onPress={() => setPanel('notifications')} style={styles.row}/>
           <View style={styles.separator}/>
           <NativeButton icon="time-outline" label={'Режим времени · ' + (mode === 'demo' ? 'демо' : 'текущий')} onPress={() => setPanel('time')} style={styles.row}/>
           {Platform.OS === 'ios' ? <><View style={styles.separator}/><NativeButton label="Добавить виджет" icon="grid-outline" onPress={() => setWidgetHelp(true)} style={styles.row}/></> : null}
         </View>
+      </View>
+      <View style={styles.section}>
+        <Text accessibilityRole="header" style={styles.caption}>Обратная связь</Text>
+        <View style={[f.glass, styles.group]}>
+          <NativeButton icon="star-outline" label={`Оценить в ${getStoreLabel()}`} onPress={() => void openReviews()} style={styles.row}/>
+          <View style={styles.separator}/>
+          <NativeButton icon="chatbubble-ellipses-outline" label="Написать команде" onPress={() => { setFeedbackNotice(''); setShowFeedback(true); }} style={styles.row}/>
+        </View>
+        {feedbackNotice ? <Text accessibilityLiveRegion="polite" style={[f.muted, styles.note]}>{feedbackNotice}</Text> : null}
       </View>
       <View style={styles.section}>
         <Text accessibilityRole="header" style={styles.caption}>Данные</Text>
@@ -54,6 +85,10 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<MoreStackP
         </View>
       </View>
     </ScrollView>
+    <AppFeedbackDialog open={showFeedback} onClose={() => setShowFeedback(false)} onSent={() => {
+      setShowFeedback(false);
+      setFeedbackNotice('Спасибо! Сообщение отправлено команде.');
+    }}/>
     <LiquidDialog variant="sheet" open={panel !== null} onClose={() => setPanel(null)} title={panel === 'notifications' ? 'Уведомления' : 'Режим времени'}>
       {panel === 'notifications' ? <FavoriteNotificationsCard/> : <View style={{ gap: 16 }}>
         <Text style={f.body}>Выберите текущее время или посмотрите, как приложение работает во время фестиваля.</Text>
@@ -74,4 +109,5 @@ const styles = StyleSheet.create({
   row: { minHeight: 54, justifyContent: 'flex-start', paddingHorizontal: 16, backgroundColor: 'transparent', borderRadius: 0 },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,.07)', marginLeft: 44 },
   note: { paddingHorizontal: 14 },
+  updateNotice: { paddingLeft: 44, paddingBottom: 12 },
 });

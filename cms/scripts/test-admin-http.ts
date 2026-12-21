@@ -74,6 +74,29 @@ async function main() {
       (await request('/admin?tab=access', { headers: { Cookie: editorCookie } })).status,
       307,
     );
+    assert.equal((await request('/admin?tab=app-feedback')).status, 307);
+    const inbox = await request('/admin?tab=app-feedback', { headers: { Cookie: editorCookie } });
+    assert.equal(inbox.status, 200);
+    assert.match(await inbox.text(), /Отзывы об удобстве приложения/);
+    const updatesPath = '/admin?tab=app-updates&store=play';
+    assert.equal((await request(updatesPath, { headers: { Cookie: editorCookie } })).status, 307);
+    const updates = await request(updatesPath, { headers: { Cookie: ownerCookie } });
+    assert.equal(updates.status, 200);
+    const updateForm = (await updates.text())
+      .match(/<form\b[^>]*>[\s\S]*?<\/form>/g)
+      ?.find((item) => item.includes('name="latestVersion"'));
+    const updateAction = updateForm?.match(/name="(\$ACTION_ID_[a-f0-9]+)"/)?.[1];
+    assert(updateAction, 'Only the owner can receive the version editor');
+    const updateAttempt = new FormData();
+    updateAttempt.set(updateAction, '');
+    for (const [key, value] of Object.entries({
+      store: 'play', latestVersion: '1.2.3', latestBuild: '42', minimumVersion: '', message: '', revision: '0', published: 'yes',
+    })) updateAttempt.set(key, value);
+    const refused = await request(updatesPath, {
+      method: 'POST', headers: { Cookie: editorCookie, Origin: origin }, body: updateAttempt,
+    });
+    assert.equal(refused.status, 303);
+    assert.equal(refused.headers.get('location'), '/admin', 'Direct version changes must also require the owner');
     // Calling the owner's server action directly must still enforce the role.
     const forbiddenId = String(Number(vkId) + 1);
     const form = new FormData();
