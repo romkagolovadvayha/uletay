@@ -4,7 +4,7 @@
     "slug": "romkadvayha",
     "scheme": "uletay",
     "owner": "romkadvayhas-team",
-    "version": "1.0.25",
+    "version": "1.0.26",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "ru.uletay.app",
-      "versionCode": 68,
+      "versionCode": 70,
       "permissions": [
         "SCHEDULE_EXACT_ALARM"
       ],
