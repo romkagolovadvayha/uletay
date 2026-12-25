@@ -13,7 +13,17 @@ export const PACKING_ITEMS: PackingItem[] = [
   ['water', 'Вода', 'daily', 'bottle'], ['snacks', 'Перекус', 'daily', 'snack'], ['cup', 'Кружка', 'daily', 'cup'], ['brush', 'Щётка и паста', 'daily', 'brush'], ['wipes', 'Влажные салфетки', 'daily', 'wipes'], ['towel', 'Полотенце', 'daily', 'towel'],
   ['glasses', 'Солнцезащитные очки', 'comfort', 'glasses'], ['suncream', 'Крем от солнца', 'comfort', 'sun'], ['repellent', 'Средство от комаров', 'comfort', 'spray'], ['earplugs', 'Беруши', 'comfort', 'ear'], ['medicines', 'Личные лекарства', 'comfort', 'medical'], ['trash', 'Пакеты для мусора', 'comfort', 'bag'],
 ].map(([id, title, group, icon]) => ({ id, title, group: group as PackingGroup, icon }));
-export type PackingData = { version: 1; checked: string[]; hidden: string[]; custom: PackingItem[] };
+// Existing lists include the camp kit. Profiles filter suggestions only, never
+// the visitor's own items or stored checkmarks.
+export const CAR_ITEMS: PackingItem[] = [
+  { id: 'car-documents', title: 'Документы на машину и права', group: 'important', icon: 'document' },
+  { id: 'car-keys', title: 'Ключи от машины', group: 'important', icon: 'wallet' },
+  { id: 'car-charger', title: 'Автомобильная зарядка', group: 'important', icon: 'cable' },
+];
+export const SUGGESTED_ITEMS = [...PACKING_ITEMS, ...CAR_ITEMS];
+const OVERNIGHT_ITEMS = new Set(['shirts', 'socks', 'brush', 'towel', 'cup']);
+export type PackingTrip = 'day' | 'camp';
+export type PackingData = { version: 1; trip?: PackingTrip; byCar?: boolean; checked: string[]; hidden: string[]; custom: PackingItem[] };
 export const EMPTY_PACKING_DATA: PackingData = { version: 1, checked: [], hidden: [], custom: [] };
 export const PACKING_MAX_CUSTOM = 60;
 export function packingTitle(value: string): string {
@@ -30,11 +40,16 @@ export function parsePackingData(raw: string | null): PackingData {
       if (typeof item?.id !== 'string' || !/^custom-[a-z0-9-]{1,70}$/.test(item.id) || custom.some(previous => previous.id === item.id) || typeof item.title !== 'string' || !PACKING_GROUPS.some(group => group.id === item.group)) continue;
       try { custom.push({ id: item.id, title: packingTitle(item.title), group: item.group, icon: 'bag', custom: true }); } catch { /* Ignore corrupt entries, keeping the rest of the list. */ }
     }
-    const known = new Set([...PACKING_ITEMS, ...custom].map(item => item.id));
-    return { version: 1, checked: [...new Set<string>(value.checked.filter((id: unknown) => typeof id === 'string' && known.has(id)))], hidden: [...new Set<string>(value.hidden.filter((id: unknown) => typeof id === 'string' && PACKING_ITEMS.some(item => item.id === id)))], custom };
+    const known = new Set([...SUGGESTED_ITEMS, ...custom].map(item => item.id));
+    return { version: 1, trip: value.trip === 'day' ? 'day' : 'camp', byCar: value.byCar === true, checked: [...new Set<string>(value.checked.filter((id: unknown) => typeof id === 'string' && known.has(id)))], hidden: [...new Set<string>(value.hidden.filter((id: unknown) => typeof id === 'string' && SUGGESTED_ITEMS.some(item => item.id === id)))], custom };
   } catch { return { ...EMPTY_PACKING_DATA }; }
 }
-export function visiblePackingItems(data: PackingData) { return [...PACKING_ITEMS, ...data.custom].filter(item => !data.hidden.includes(item.id)); }
+export function visiblePackingItems(data: PackingData) {
+  const defaults = data.trip === 'day'
+    ? PACKING_ITEMS.filter(item => item.group !== 'camp' && !OVERNIGHT_ITEMS.has(item.id))
+    : PACKING_ITEMS;
+  return [...defaults, ...(data.byCar ? CAR_ITEMS : []), ...data.custom].filter(item => !data.hidden.includes(item.id));
+}
 export function packingProgress(data: PackingData) { const items = visiblePackingItems(data); return { done: items.filter(item => data.checked.includes(item.id)).length, total: items.length }; }
 export function packingShareText(data: PackingData, year: number, remaining = false): string {
   const { done, total } = packingProgress(data), items = visiblePackingItems(data).filter(item => !remaining || !data.checked.includes(item.id));

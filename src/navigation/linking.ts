@@ -12,18 +12,16 @@ import {
   addRuStorePushOpenedListener,
   getInitialRuStorePushPath,
 } from '../utils/rustorePushNotifications';
-import {
-  decodeSeoRouteParam,
-  encodeSeoRouteId,
-} from '../seo/seoRouteUtils';
-import { DEFAULT_FESTIVAL_YEAR } from '../seo/site';
+import { decodeSeoRouteParam, encodeSeoRouteId } from '../seo/seoRouteUtils';
+import { DEFAULT_FESTIVAL_YEAR, SITE_URL } from '../seo/site';
 
 const prefixes = [
   Linking.createURL('/'),
+  ...(Platform.OS !== 'web' ? [SITE_URL] : []),
   ...(Platform.OS === 'web' && typeof window !== 'undefined' ? [window.location.origin] : []),
 ];
 
-let headlinersInMoreTab = true;
+let headlinersInMoreTab = false;
 
 export function setHeadlinersInMoreTab(value: boolean) {
   headlinersInMoreTab = value;
@@ -37,10 +35,12 @@ function getHeadlinersStateFromPath(path: string): PartialState<NavigationState>
   const yearMatch = normalized.match(/^\/headliners\/(\d{4})$/);
   if (yearMatch) {
     return {
-      routes: [{
-        name: tabName,
-        state: { routes: [{ name: 'HeadlinersMain', params: { year: yearMatch[1] } }], index: 0 },
-      }],
+      routes: [
+        {
+          name: tabName,
+          state: { routes: [{ name: 'HeadlinersMain', params: { year: yearMatch[1] } }], index: 0 },
+        },
+      ],
       index: 0,
     };
   }
@@ -99,7 +99,7 @@ export const linking: LinkingOptions<RootTabParamList> = {
   prefixes,
   async getInitialURL() {
     const initialUrl = await Linking.getInitialURL();
-    if(initialUrl?.startsWith('uletay://auth'))return null;
+    if (initialUrl?.startsWith('uletay://auth')) return null;
     if (initialUrl || Platform.OS === 'web') {
       return initialUrl;
     }
@@ -113,7 +113,9 @@ export const linking: LinkingOptions<RootTabParamList> = {
     return rustorePath ? Linking.createURL(rustorePath) : null;
   },
   subscribe(listener) {
-    const linkingSubscription = Linking.addEventListener('url', ({ url }) => {if(!url.startsWith('uletay://auth'))listener(url);});
+    const linkingSubscription = Linking.addEventListener('url', ({ url }) => {
+      if (!url.startsWith('uletay://auth')) listener(url);
+    });
     const notificationSubscription =
       Platform.OS === 'web'
         ? null
@@ -142,6 +144,8 @@ export const linking: LinkingOptions<RootTabParamList> = {
         path: 'map/:poiId?',
         parse: {
           poiId: decodeSeoRouteParam,
+          routeTo: value => value === 'true',
+          directions: value => value === 'true',
         },
         stringify: {
           poiId: encodeSeoRouteId,
@@ -152,6 +156,11 @@ export const linking: LinkingOptions<RootTabParamList> = {
         path: 'schedule',
         screens: {
           ScheduleMain: '',
+          AutographDetail: {
+            path: 'autographs/:sessionId',
+            parse: { sessionId: decodeSeoRouteParam },
+            stringify: { sessionId: encodeSeoRouteId },
+          },
           LiveDetail: {
             path: 'live/:performanceId',
             parse: { performanceId: decodeSeoRouteParam },
@@ -218,6 +227,27 @@ export const linking: LinkingOptions<RootTabParamList> = {
       };
     }
 
+    // Existing links and notifications still use /autographs. Open the matching
+    // program section beneath a detail so Back always leads to the session list.
+    const autographMatch = normalized.match(/^\/autographs(?:\/([^/]+))?$/);
+    if (autographMatch) {
+      const sessionId = autographMatch[1] && decodeSeoRouteParam(autographMatch[1]);
+      return {
+        index: 0,
+        routes: [
+          {
+            name: 'ScheduleTab',
+            state: {
+              index: sessionId ? 1 : 0,
+              routes: [
+                { name: 'ScheduleMain', params: { view: 'autographs' } },
+                ...(sessionId ? [{ name: 'AutographDetail', params: { sessionId } }] : []),
+              ],
+            },
+          },
+        ],
+      };
+    }
     const headlinersState = getHeadlinersStateFromPath(path);
     if (headlinersState) {
       return headlinersState;
@@ -228,6 +258,15 @@ export const linking: LinkingOptions<RootTabParamList> = {
     const active = getActiveRoute(state);
 
     if (active?.name === 'Chat') return '/chat';
+    if (active?.name === 'AutographDetail') {
+      const sessionId = (active.params as { sessionId?: string } | undefined)?.sessionId;
+      return sessionId
+        ? '/autographs/' + encodeURIComponent(encodeSeoRouteId(sessionId))
+        : '/autographs';
+    }
+    if (active?.name === 'ScheduleMain' && (active.params as { view?: string })?.view === 'autographs') {
+      return '/autographs';
+    }
 
     if (active?.name === 'MoreHome') {
       return '/';

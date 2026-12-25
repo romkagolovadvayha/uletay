@@ -21,7 +21,13 @@ export function AdminSearch({ items }: { items: AdminSearchItem[] }) {
   }
   useEffect(() => {
     function keydown(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (
+        !dialog.current?.open &&
+        (((event.ctrlKey || event.metaKey) && event.code === 'KeyK') ||
+          (event.key === '/' &&
+            !(event.target as Element)?.closest?.('input,textarea,select,[contenteditable]') &&
+            !document.querySelector('dialog[open]')))
+      ) {
         event.preventDefault();
         open();
       }
@@ -38,13 +44,31 @@ export function AdminSearch({ items }: { items: AdminSearchItem[] }) {
         aria-label="Поиск по админке"
       >
         <AdminIcon name="search" size={18} />
-        <span>Найти в админке</span>
+        <span>Поиск по разделам, артистам, программе…</span>
         <kbd>Ctrl K</kbd>
       </button>
       <dialog
         ref={dialog}
         className="admin-search-dialog"
         aria-labelledby="admin-search-title"
+        onKeyDown={(event) => {
+          const links = Array.from(
+            dialog.current?.querySelectorAll<HTMLAnchorElement>('.admin-search-results a') ?? [],
+          );
+          if (!links.length) return;
+          const current = links.findIndex((link) => link === document.activeElement);
+          if (event.key === 'Enter' && event.target === input.current) {
+            event.preventDefault();
+            links[0].click();
+          }
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            if (current < 0 && event.target !== input.current) return;
+            if (event.key === 'ArrowDown') links[(current + 1) % links.length].focus();
+            else if (current === 0) input.current?.focus();
+            else links[current < 0 ? links.length - 1 : current - 1].focus();
+          }
+        }}
         onClick={(event) => {
           if (event.target === event.currentTarget) dialog.current?.close();
         }}
@@ -94,7 +118,7 @@ export function AdminSearch({ items }: { items: AdminSearchItem[] }) {
               </p>
             )}
           </div>
-          <p className="admin-search-footer">Tab — выбрать · Enter — открыть · Esc — закрыть</p>
+          <p className="admin-search-footer">↑ ↓ Выбрать · Enter Открыть · Esc Закрыть</p>
         </div>
       </dialog>
     </>

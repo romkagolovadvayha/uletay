@@ -33,6 +33,7 @@ export function AdminImageUpload({
   const [preview, setPreview] = useState(currentSrc);
   const [selectedName, setSelectedName] = useState<string>();
   const [removed, setRemoved] = useState(false);
+  const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
@@ -43,7 +44,24 @@ export function AdminImageUpload({
 
   function selectFile(file?: File) {
     if (!file) return;
-    if (!file.type.startsWith('image/')) return;
+    if (
+      !accept
+        .split(',')
+        .some(
+          (item) =>
+            item.trim() === file.type || (item.trim() === 'image/*' && file.type.startsWith('image/')),
+        )
+    ) {
+      setError(
+        'Проверьте формат изображения. Допустимы ' +
+          accept.replaceAll('image/', '').toUpperCase().split(',').join(', '),
+      );
+      if (inputRef.current) inputRef.current.value = '';
+      setPreview(removed ? undefined : currentSrc);
+      setSelectedName(undefined);
+      return;
+    }
+    setError('');
     markDirty();
     if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview);
     setPreview(URL.createObjectURL(file));
@@ -71,10 +89,10 @@ export function AdminImageUpload({
           <strong>{label}</strong>
           <span>{hint}</span>
         </div>
-        {preview ? <span className="image-status">Загружено</span> : null}
+        {preview ? <span className="image-status">{selectedName ? 'Выбрано' : 'Загружено'}</span> : null}
       </div>
 
-      <input name={valueName} type="hidden" value={removed ? '' : currentValue ?? ''} />
+      <input name={valueName} type="hidden" value={removed ? '' : (currentValue ?? '')} />
       <input name={removeName} type="hidden" value={removed ? '1' : '0'} />
       <input
         accept={accept}
@@ -123,6 +141,11 @@ export function AdminImageUpload({
         )}
       </div>
 
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       {selectedName ? <p className="image-selected-name">Выбран файл: {selectedName}</p> : null}
 
       <div className="image-actions">
@@ -134,6 +157,21 @@ export function AdminImageUpload({
             Удалить
           </button>
         ) : null}
+        {(removed || selectedName) && (
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={() => {
+              setPreview(currentSrc);
+              setRemoved(false);
+              setSelectedName(undefined);
+              setError('');
+              if (inputRef.current) inputRef.current.value = '';
+            }}
+          >
+            Отменить
+          </button>
+        )}
       </div>
     </div>
   );

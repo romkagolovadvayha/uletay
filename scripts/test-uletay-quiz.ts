@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { ULETAY_QUIZ_QUESTIONS as questions } from '../src/data/uletayQuiz';
+import { createQuizProgressStore } from '../src/storage/quizProgress';
 import { createQuizGame, currentQuizQuestion, EMPTY_QUIZ_STATS, finishQuizStats, isQuizAnswerCorrect, parseQuizStats, QUIZ_POINTS, quizPoints, quizReducer, type QuizGame } from '../src/utils/uletayQuiz';
 
 assert.equal(questions.length, 50);
@@ -79,6 +80,43 @@ assert.equal(stats.played, 1);
 assert.equal(stats.best, 100000);
 assert.equal(stats.discovered.length, 13, 'Swapped and answered questions are both discovered.');
 assert.deepEqual(parseQuizStats(JSON.stringify(stats)), stats);
+
+async function checkResume() {
+  let raw = JSON.stringify(stats);
+  const storage = {
+    getItem: async () => raw,
+    setItem: async (_key: string, value: string) => { raw = value; },
+  };
+  const store = createQuizProgressStore(storage);
+  assert.deepEqual(await store.load(), { stats, round: null, temporary: false }, 'Legacy stats survive upgrades');
+  let partial = answer(createQuizGame());
+  for (const name of ['swap', 'fifty', 'clue'] as const) {
+    partial = quizReducer(partial, { type: 'lifeline', name });
+    void store.save(stats, partial);
+  }
+  assert.deepEqual((await store.load()).round, partial, 'Question, shuffled answers and used hints survive immediate navigation');
+  assert.deepEqual((await createQuizProgressStore(storage).load()).round, partial, 'Cold start');
+  const checking = quizReducer(partial, { type: 'answer', index: partial.deck[1].order.indexOf(0) });
+  for (const round of [checking, quizReducer(checking, { type: 'reveal' })]) {
+    await store.save(stats, round);
+    const restored = (await store.load()).round!;
+    assert.deepEqual(restored, round);
+    assert.equal(quizReducer(restored, { type: 'answer', index: 0 }), restored, 'Locked answers stay locked');
+  }
+  for (const invalid of [game, { ...partial, index: 12 }, { ...partial, deck: [null] },
+    { ...partial, used: null }, { ...partial, deck: partial.deck.map(slot => ({ ...slot, order: [0, 0, 1, 2] })) }]) {
+    raw = JSON.stringify({ ...stats, round: invalid });
+    assert.deepEqual(await store.load(), { stats, round: null, temporary: false });
+  }
+  const unavailable = createQuizProgressStore({ ...storage, setItem: async () => { throw Error('unavailable'); } });
+  await unavailable.save(stats, partial);
+  assert.deepEqual(await unavailable.load(), { stats, round: partial, temporary: true });
+  await store.save(stats, partial);
+  await store.save(stats, null);
+  assert.deepEqual(await store.load(), { stats, round: null, temporary: false }, 'Completed rounds are retired');
+  console.log('PASS: resume, lifelines, locked answers, finish, legacy and corrupt saves, storage unavailable.');
+}
+void checkResume().catch(error => { console.error(error); process.exitCode = 1; });
 for (const raw of ['bad', 'null', '{}', '{"played":-1}', '{"played":1,"wins":5,"best":0,"discovered":[]}']) assert.deepEqual(parseQuizStats(raw), EMPTY_QUIZ_STATS);
 const fresh = createQuizGame(createQuizGame().deck.map(q => q.id));
 assert.equal(fresh.deck.length, 12);

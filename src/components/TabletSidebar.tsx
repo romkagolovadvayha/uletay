@@ -17,7 +17,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { openChatAction } from '../navigation/ChatReturn';
 import { useAppData } from '../context/DataContext';
-import { useFestivalActive } from '../hooks/useFestivalActive';
 import { useIsDesktopWeb } from '../hooks/useIsDesktopWeb';
 import {
   useHeadlinersInMoreTab,
@@ -27,6 +26,7 @@ import {
 import {
   openAutographsMain,
   openHeadlinersMain,
+  openMoreSection,
   openScheduleTabMain,
   resetAllNestedTabStacks,
 } from '../navigation/scheduleNavigation';
@@ -81,20 +81,10 @@ function SidebarItem({ icon, iconNode, label, active, desktop, onPress }: Sideba
       ]}
     >
       <View style={[styles.iconBox, desktop && styles.iconBoxDesktop, active && styles.iconBoxActive]}>
-        {iconNode ?? (
-          <DeferredIonicons
-            name={displayIcon ?? 'ellipse'}
-            size={22}
-            color={color}
-          />
-        )}
+        {iconNode ?? <DeferredIonicons name={displayIcon ?? 'ellipse'} size={22} color={color} />}
       </View>
       <Text
-        style={[
-          styles.itemLabel,
-          desktop && styles.itemLabelDesktop,
-          active && styles.itemLabelActive,
-        ]}
+        style={[styles.itemLabel, desktop && styles.itemLabelDesktop, active && styles.itemLabelActive]}
         numberOfLines={1}
       >
         {label}
@@ -109,7 +99,6 @@ export function TabletSidebar({ state, descriptors, navigation }: BottomTabBarPr
   const { width } = useWindowDimensions();
   const isDesktop = useIsDesktopWeb();
   const { data } = useAppData();
-  const festivalActive = useFestivalActive();
   const mainTabRoutes = useVisibleMainTabRoutes();
   const headlinersInMore = useHeadlinersInMoreTab();
   const content = useMainTabContentFlags();
@@ -120,19 +109,17 @@ export function TabletSidebar({ state, descriptors, navigation }: BottomTabBarPr
   const currentTabName = currentRoute.name as keyof RootTabParamList;
   const moreNestedRoute =
     currentTabName === 'MoreTab'
-      ? currentRoute.state?.routes[currentRoute.state.index ?? 0]?.name ?? (currentRoute.params as { screen?: string } | undefined)?.screen
+      ? (currentRoute.state?.routes[currentRoute.state.index ?? 0]?.name ??
+        (currentRoute.params as { screen?: string } | undefined)?.screen)
       : null;
 
-  const mainItems = useMemo(
-    () => {
-      const routes = state.routes.filter((route) =>
-        mainTabRoutes.includes(route.name as keyof RootTabParamList),
-      );
-      const order=['HomeTab','HeadlinersTab','ChatTab','ScheduleTab'];
-      return routes.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
-    },
-    [mainTabRoutes, state.routes],
-  );
+  const mainItems = useMemo(() => {
+    const routes = state.routes.filter((route) =>
+      mainTabRoutes.includes(route.name as keyof RootTabParamList),
+    );
+    const order = ['HomeTab', 'HeadlinersTab', 'MapTab', 'ScheduleTab'];
+    return routes.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+  }, [mainTabRoutes, state.routes]);
 
   const handleMainTabPress = (routeName: keyof RootTabParamList) => {
     if (routeName === 'ScheduleTab') {
@@ -160,38 +147,27 @@ export function TabletSidebar({ state, descriptors, navigation }: BottomTabBarPr
   };
 
   const extraItems: ExtraItem[] = [
-    {key:'quiz',icon:'game-controller',label:'Знаток Улетай',isActive:moreNestedRoute==='UletayQuiz',onPress:()=>tabNavigation.navigate('MoreTab',{screen:'UletayQuiz'})},
-    {key:'wishes',icon:'sparkles',label:'Кого ждёте?',isActive:moreNestedRoute==='ArtistWishes',onPress:()=>tabNavigation.navigate('MoreTab',{screen:'ArtistWishes'})},
-    {key:'packing',icon:'bag-handle',label:'Что взять с собой?',isActive:moreNestedRoute==='PackingList',onPress:()=>tabNavigation.navigate('MoreTab',{screen:'PackingList'})},
-    {key:'map',icon:'map',label:'Карта фестиваля',isActive:currentTabName==='MapTab',onPress:()=>tabNavigation.navigate('MapTab')},
-    {key:'favorites',icon:'heart',label:'Моё избранное',isActive:currentTabName==='FavoritesTab',onPress:()=>tabNavigation.navigate('FavoritesTab')},
-    ...(headlinersInMore
-      ? [{
-          key: 'headliners',
-          icon: 'people' as const,
-          label: 'Хэдлайнеры',
-          isActive: moreNestedRoute === 'HeadlinersMain' || moreNestedRoute === 'HeadlinerDetail',
-          onPress: () => openHeadlinersMain(tabNavigation),
-        }]
-      : []),
-    ...(festivalActive && content.hasAutographs
-      ? [{
-          key: 'autographs',
-          icon: 'ticket' as const,
-          label: 'Автографы',
-          isActive: currentTabName === 'Autographs',
-          onPress: () => openAutographsMain(tabNavigation),
-        }]
-      : []),
-    ...(festivalActive
-      ? [{
-          key: 'food-court',
-          icon: 'restaurant' as const,
-          label: 'Фудкорт',
-          isActive: moreNestedRoute === 'FoodCourtMain' || moreNestedRoute === 'FoodCourtDetail',
-          onPress: () => tabNavigation.navigate('MoreTab', { screen: 'FoodCourtMain' }),
-        }]
-      : []),
+    {
+      key: 'favorites',
+      icon: 'heart',
+      label: 'Моё избранное',
+      isActive: currentTabName === 'FavoritesTab',
+      onPress: () => tabNavigation.navigate('FavoritesTab'),
+    },
+    {
+      key: 'chat',
+      icon: 'chatbubbles',
+      label: 'Общий чат',
+      isActive: currentTabName === 'ChatTab',
+      onPress: () => handleMainTabPress('ChatTab'),
+    },
+    {
+      key: 'notifications',
+      icon: 'notifications',
+      label: 'Уведомления',
+      isActive: false,
+      onPress: () => tabNavigation.navigate('HomeTab', { notifications: true }),
+    },
     {
       key: 'help',
       icon: 'medical',
@@ -199,21 +175,77 @@ export function TabletSidebar({ state, descriptors, navigation }: BottomTabBarPr
       isActive: currentTabName === 'HelpTab',
       onPress: () => tabNavigation.navigate('HelpTab'),
     },
+    ...(headlinersInMore
+      ? [
+          {
+            key: 'headliners',
+            icon: 'people' as const,
+            label: 'Хэдлайнеры',
+            isActive: moreNestedRoute === 'HeadlinersMain' || moreNestedRoute === 'HeadlinerDetail',
+            onPress: () => openHeadlinersMain(tabNavigation),
+          },
+        ]
+      : []),
+    ...(content.hasAutographs
+      ? [
+          {
+            key: 'autographs',
+            icon: 'ticket' as const,
+            label: 'Автографы',
+            isActive: currentTabName === 'Autographs',
+            onPress: () => openAutographsMain(tabNavigation),
+          },
+        ]
+      : []),
     {
-      key: 'settings',
-      icon: 'settings',
-      label: 'Настройки',
-      isActive: moreNestedRoute === 'Settings' || moreNestedRoute === 'Legal',
-      onPress: () => tabNavigation.navigate('MoreTab', { screen: 'Settings' }),
+      key: 'food-court',
+      icon: 'restaurant',
+      label: 'Еда и напитки',
+      isActive: moreNestedRoute === 'FoodCourtMain' || moreNestedRoute === 'FoodCourtDetail',
+      onPress: () => openMoreSection(tabNavigation, { screen: 'FoodCourtMain' }),
     },
     {
       key: 'rules',
       icon: 'document-text',
       label: 'Правила и быт',
       isActive: moreNestedRoute === 'FestivalRules',
-      onPress: () => tabNavigation.navigate('MoreTab', { screen: 'FestivalRules' }),
+      onPress: () => openMoreSection(tabNavigation, { screen: 'FestivalRules' }),
     },
-
+    {
+      key: 'packing',
+      icon: 'bag-handle',
+      label: 'Собраться',
+      isActive: moreNestedRoute === 'PackingList',
+      onPress: () => openMoreSection(tabNavigation, { screen: 'PackingList' }),
+    },
+    {
+      key: 'directions',
+      icon: 'navigate',
+      label: 'Как добраться',
+      isActive: false,
+      onPress: () => tabNavigation.navigate('MapTab', { directions: true }),
+    },
+    {
+      key: 'wishes',
+      icon: 'sparkles',
+      label: 'Кого ждёте?',
+      isActive: moreNestedRoute === 'ArtistWishes',
+      onPress: () => openMoreSection(tabNavigation, { screen: 'ArtistWishes' }),
+    },
+    {
+      key: 'quiz',
+      icon: 'game-controller',
+      label: 'Знаток Улетай',
+      isActive: moreNestedRoute === 'UletayQuiz',
+      onPress: () => openMoreSection(tabNavigation, { screen: 'UletayQuiz' }),
+    },
+    {
+      key: 'settings',
+      icon: 'settings',
+      label: 'Настройки',
+      isActive: moreNestedRoute === 'Settings' || moreNestedRoute === 'Legal',
+      onPress: () => openMoreSection(tabNavigation, { screen: 'Settings' }),
+    },
   ];
 
   const tabIcons: Record<keyof RootTabParamList, keyof typeof Ionicons.glyphMap> = {
@@ -225,8 +257,8 @@ export function TabletSidebar({ state, descriptors, navigation }: BottomTabBarPr
     Autographs: 'ticket',
     FavoritesTab: 'star',
     PlaylistTab: 'radio',
-    HeadlinersTab: 'people',
-    MoreTab: 'ellipsis-horizontal',
+    HeadlinersTab: 'mic',
+    MoreTab: 'grid',
   };
   const festivalStart = useMemo(
     () => parseDateTime(data.festival.startDate, '12:00'),
@@ -266,9 +298,10 @@ export function TabletSidebar({ state, descriptors, navigation }: BottomTabBarPr
           {mainItems.map((route) => {
             const { options } = descriptors[route.key];
             const routeName = route.name as keyof RootTabParamList;
-            const label = typeof options.tabBarLabel === 'string'
-              ? options.tabBarLabel
-              : (options.title ?? route.name);
+            const label =
+              typeof options.tabBarLabel === 'string'
+                ? options.tabBarLabel
+                : (options.title ?? route.name);
             const active = currentTabName === routeName;
 
             return (
@@ -323,11 +356,18 @@ export function TabletSidebar({ state, descriptors, navigation }: BottomTabBarPr
 }
 
 const styles = StyleSheet.create({
-  sidebar: { backgroundColor: colors.background, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.borderStrong ,
+  sidebar: {
+    backgroundColor: colors.background,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRightColor: colors.borderStrong,
     ...webStyle({ backgroundColor: colors.surface }),
   },
-  sidebarDesktop: { backgroundColor: '#0F110F', borderRightColor: '#2B2E28', boxShadow: '18px 0 60px rgba(0,0,0,0.28)' ,
-    ...ios.glass, ...webStyle({ borderTopWidth: 0, borderLeftWidth: 0, borderBottomWidth: 0, boxShadow: undefined }),
+  sidebarDesktop: {
+    backgroundColor: '#0F110F',
+    borderRightColor: '#2B2E28',
+    boxShadow: '18px 0 60px rgba(0,0,0,0.28)',
+    ...ios.glass,
+    ...webStyle({ borderTopWidth: 0, borderLeftWidth: 0, borderBottomWidth: 0, boxShadow: undefined }),
   } as ViewStyle,
   brand: { marginBottom: spacing.xxl, paddingHorizontal: spacing.sm },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -335,38 +375,89 @@ const styles = StyleSheet.create({
   brandSubtitle: { ...typography.logoTagline, color: colors.textSecondary, marginTop: spacing.xs },
   scroll: { flex: 1 },
   scrollContent: { paddingBottom: 18 },
-  sectionLabel: { ...appFont('semiBold'), color: '#686D64', fontSize: 8, letterSpacing: 1.6, marginLeft: 9, marginBottom: 9 ,
-    ...webStyle({ fontSize: 12, lineHeight: 16, letterSpacing: 0, color: colors.textMuted, marginBottom: 12 }),
+  sectionLabel: {
+    ...appFont('semiBold'),
+    color: '#686D64',
+    fontSize: 8,
+    letterSpacing: 1.6,
+    marginLeft: 9,
+    marginBottom: 9,
+    ...webStyle({
+      fontSize: 12,
+      lineHeight: 16,
+      letterSpacing: 0,
+      color: colors.textMuted,
+      marginBottom: 12,
+    }),
   },
   section: { gap: spacing.xs },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.borderStrong, marginVertical: spacing.lg, marginHorizontal: spacing.sm },
-  dividerDesktop: { backgroundColor: '#2A2D27', marginVertical: 18, marginHorizontal: 7 ,
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.borderStrong,
+    marginVertical: spacing.lg,
+    marginHorizontal: spacing.sm,
+  },
+  dividerDesktop: {
+    backgroundColor: '#2A2D27',
+    marginVertical: 18,
+    marginHorizontal: 7,
     ...webStyle({ backgroundColor: colors.border }),
   },
-  item: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.md, borderRadius: radius.lg },
-  itemDesktop: { minHeight: 46, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 11, gap: 10 ,
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+  },
+  itemDesktop: {
+    minHeight: 46,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    borderRadius: 11,
+    gap: 10,
     ...webStyle({ minHeight: 52, borderRadius: 20, paddingHorizontal: 12, gap: 12 }),
   },
   itemActive: { backgroundColor: colors.surfaceMuted },
-  itemActiveDesktop: { backgroundColor: 'rgba(255,193,7,0.09)' ,
+  itemActiveDesktop: {
+    backgroundColor: 'rgba(255,193,7,0.09)',
     ...webStyle({ backgroundColor: 'rgba(255,255,255,0.09)' }),
   },
   itemPressed: { opacity: 0.82 },
   iconBox: { alignItems: 'center', justifyContent: 'center' },
-  iconBoxDesktop: { width: 30, height: 30, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.025)' ,
+  iconBoxDesktop: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: 'rgba(255,255,255,0.025)',
     ...webStyle({ width: 28, height: 28, backgroundColor: undefined }),
   },
-  iconBoxActive: { backgroundColor: 'rgba(255,193,7,0.08)' ,
+  iconBoxActive: {
+    backgroundColor: 'rgba(255,193,7,0.08)',
     ...webStyle({ backgroundColor: undefined }),
   },
-  itemLabel: { ...typography.body, ...appFont('medium'), color: colors.tabInactive, fontSize: 15, flex: 1 },
-  itemLabelDesktop: { color: '#AEB3A8', fontSize: 12, letterSpacing: 0.1 ,
+  itemLabel: {
+    ...typography.body,
+    ...appFont('medium'),
+    color: colors.tabInactive,
+    fontSize: 15,
+    flex: 1,
+  },
+  itemLabelDesktop: {
+    color: '#AEB3A8',
+    fontSize: 12,
+    letterSpacing: 0.1,
     ...webStyle({ fontSize: 15, lineHeight: 20, letterSpacing: 0, color: colors.textSecondary }),
   },
-  itemLabelActive: { ...appFont('bold'), color: colors.text ,
-    ...webStyle({ fontWeight: '600' }),
-  },
-  itemActiveDot: { width: 5, height: 5, borderRadius: 3, marginRight: 3, backgroundColor: colors.primary, boxShadow: `0 0 9px ${colors.primary}` ,
+  itemLabelActive: { ...appFont('semiBold'), color: colors.text },
+  itemActiveDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    marginRight: 3,
+    backgroundColor: colors.primary,
+    boxShadow: `0 0 9px ${colors.primary}`,
     ...webStyle({ display: 'none' }),
   },
   sidebarCountdown: {
@@ -380,7 +471,12 @@ const styles = StyleSheet.create({
     ...webStyle({ borderTopColor: colors.border, borderBottomColor: colors.border }),
   },
   sidebarFooter: { alignItems: 'center', marginTop: 17, paddingHorizontal: 7 },
-  sidebarFooterText: { ...appFont('semiBold'), color: '#5E635A', fontSize: 8, letterSpacing: 1.1, textAlign: 'center',
+  sidebarFooterText: {
+    ...appFont('semiBold'),
+    color: '#5E635A',
+    fontSize: 8,
+    letterSpacing: 1.1,
+    textAlign: 'center',
     ...webStyle({ fontSize: 10, lineHeight: 14, letterSpacing: 0, color: colors.textMuted }),
   },
 });

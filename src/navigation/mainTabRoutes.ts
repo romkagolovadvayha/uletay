@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { useAppData } from '../context/DataContext';
 import { useFestivalActive } from '../hooks/useFestivalActive';
 import { getFestivalDayDate } from '../utils/festivalTime';
-import { RootTabParamList } from './types';
+import { mobileTabs } from '../../shared/navigation-bar';
+import type { RootTabParamList } from './types';
 
 export type MainTabContentFlags = {
   hasSchedule: boolean;
@@ -27,7 +28,7 @@ export function getVisibleMainTabRoutes(
   _festivalActive: boolean,
   _content: MainTabContentFlags,
 ): (keyof RootTabParamList)[] {
-  return ['HeadlinersTab', 'ChatTab', 'HomeTab', 'ScheduleTab'];
+  return mobileTabs.filter((tab) => tab.name !== 'MoreTab').map((tab) => tab.name);
 }
 
 export function useMainTabContentFlags(): MainTabContentFlags {
@@ -54,17 +55,11 @@ export function useVisibleMainTabRoutes(): (keyof RootTabParamList)[] {
   const festivalActive = useFestivalActive();
   const content = useMainTabContentFlags();
 
-  return useMemo(
-    () => getVisibleMainTabRoutes(festivalActive, content),
-    [content, festivalActive],
-  );
+  return useMemo(() => getVisibleMainTabRoutes(festivalActive, content), [content, festivalActive]);
 }
 
 export function useHeadlinersInMoreTab(): boolean {
   const festivalActive = useFestivalActive();
 
-  return useMemo(
-    () => shouldPutHeadlinersInMoreTab(festivalActive),
-    [festivalActive],
-  );
+  return useMemo(() => shouldPutHeadlinersInMoreTab(festivalActive), [festivalActive]);
 }

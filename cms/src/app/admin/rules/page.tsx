@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { ArrowLeft, CircleAlert, History, Info } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { getCurrentAdmin } from '@/lib/session';
 import { getAppData } from '@/lib/app-data';
@@ -6,11 +8,12 @@ import { FAMILY_POLICY, RULES_SOURCE, usingReferenceRules } from '../../../../..
 import { saveAdminSnapshot } from '../operations/snapshot';
 import { EditorForm, SaveBar } from '../components/EditorForm';
 import { AdminNotice } from '../components/AdminNotice';
-import type { FestivalRulesBlock } from '@/types';
+import { SectionShell } from '../components/SectionShell';
+import { RulesSections } from '../components/RulesSections';
 
 async function publish(form: FormData) {
   'use server';
-  if (!await getCurrentAdmin()) redirect('/admin/login');
+  if (!(await getCurrentAdmin())) redirect('/admin/login');
   const data = await getAppData();
   if (form.get('_revision') !== data.revision) redirect('/admin/rules?error=conflict');
   try {
@@ -23,46 +26,119 @@ async function publish(form: FormData) {
   redirect('/admin/rules?ok=1');
 }
 
-function Block({ prefix, block = {} }: { prefix: string; block?: FestivalRulesBlock }) {
-  return <fieldset className="grid">
-    <label>Заголовок<input name={prefix + '.title'} defaultValue={block.title}/></label>
-    <label>Выделить<input type="checkbox" name={prefix + '.important'} defaultChecked={block.important}/></label>
-    <label>Абзацы<textarea name={prefix + '.paragraphs'} rows={4} defaultValue={block.paragraphs?.join('\n')}/></label>
-    <label>Пункты списка<textarea name={prefix + '.items'} rows={4} defaultValue={block.items?.join('\n')}/></label>
-    <label>Подпись ссылки<input name={prefix + '.label'} defaultValue={block.link?.label}/></label>
-    <label>Адрес ссылки<input type="url" name={prefix + '.url'} defaultValue={block.link?.url}/></label>
-  </fieldset>;
-}
-
-export default async function RulesPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
-  if (!await getCurrentAdmin()) redirect('/admin/login');
+export default async function RulesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; ok?: string }>;
+}) {
+  const admin = await getCurrentAdmin();
+  if (!admin) redirect('/admin/login');
   const { error, ok } = await searchParams;
-  const { revision, festival, rules } = await getAppData();
-  const source = rules[0]?.id === 'publication-' + festival.year ? rules[0].blocks[0].link?.url : null;
-  return <main style={{ maxWidth: 980, margin: '30px auto', padding: 20 }}>
-    <a href="/admin?tab=festival">Вернуться к фестивалю</a>
-    <h1>Правила Улетай {festival.year}</h1>
-    {error && <AdminNotice tone="error">{error === 'conflict' ? 'Изменения не сохранены. Каталог уже обновился.' : error}</AdminNotice>}
-    {ok && <AdminNotice tone="success">Правила опубликованы</AdminNotice>}
-    {usingReferenceRules(rules, festival.year) && <p>Гости видят справочную памятку. Проверьте весь текст, цены и ссылки перед первой публикацией на этот сезон.</p>}
-    {festival.year === 2027 && <p>{FAMILY_POLICY} Это пояснение добавляется автоматически.</p>}
-    <EditorForm action={publish} className="admin-form">
-      <input type="hidden" name="_revision" value={revision}/>
-      <section className="panel"><div className="panel-body grid">
-        <label>Ссылка организатора<input type="url" name="source" required defaultValue={source ?? RULES_SOURCE}/></label>
-        <label>Дата сверки<input type="date" name="checked" required/></label>
-        <label className="span-2">Что изменилось для посетителей<input name="change" maxLength={180} required/></label>
-      </div></section>
-      <p>Каждый абзац или пункт начинается с новой строки. Полностью пустой блок не публикуется.</p>
-      {editableRules(rules).map((tab, i) => <details className="panel" key={tab.id}>
-        <summary className="panel-heading">{tab.label}</summary>
-        <div className="panel-body">
-          <label>Название вкладки<input name={'label' + i} defaultValue={tab.label} required/></label>
-          {tab.blocks.map((block, j) => <Block key={j} prefix={i + '.' + j} block={block}/>)}
-          <h3>Новый блок</h3><Block prefix={i + '.' + tab.blocks.length}/>
-        </div>
-      </details>)}
-      <SaveBar label="Опубликовать правила"/>
-    </EditorForm>
-  </main>;
+  const data = await getAppData();
+  const { revision, festival, rules } = data;
+  const publication = rules[0]?.id === 'publication-' + festival.year ? rules[0] : null;
+  const source = publication?.blocks[0]?.link?.url;
+  const history = publication?.blocks.find((item) => item.items)?.items;
+  const reference = usingReferenceRules(rules, festival.year);
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Samara' }).format();
+  return (
+    <SectionShell activeTab="rules" admin={admin} data={data}>
+      {error && (
+        <AdminNotice tone="error">
+          {error === 'conflict'
+            ? 'Каталог уже обновился. Сверьте правила с новой версией и повторите публикацию.'
+            : error}
+        </AdminNotice>
+      )}
+      {ok && <AdminNotice tone="success">Правила опубликованы</AdminNotice>}
+      <EditorForm action={publish} className="admin-form cm-space" key={revision}>
+        <input type="hidden" name="_revision" value={revision} />
+        <section className="panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Правила посещения · {festival.year}</h2>
+              <p>
+                {publication?.blocks[0]?.paragraphs?.[0] ??
+                  'Укажите источник и дату проверки перед публикацией.'}
+              </p>
+            </div>
+            <div className="cm-actions">
+              <Link className="btn-secondary" href="/admin?tab=festival">
+                <ArrowLeft size={15} /> К фестивалю
+              </Link>
+              <a className="btn-primary" href="#publish-rules">
+                К публикации
+              </a>
+            </div>
+          </div>
+          {(reference || festival.year === 2027) && (
+            <div className="panel-body cm-stack">
+              {reference && (
+                <p className="cm-warning">
+                  <CircleAlert size={17} /> Посетители видят справочную памятку. Перед первой публикацией
+                  сезона проверьте текст, цены и ссылки.
+                </p>
+              )}
+              {festival.year === 2027 && (
+                <div className="cm-info">
+                  <Info size={17} />
+                  <span>{FAMILY_POLICY} Это пояснение добавляется автоматически.</span>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+        <RulesSections tabs={editableRules(rules)} />
+        <section className="panel" id="publish-rules">
+          <div className="panel-heading">
+            <div>
+              <h2>Публикация</h2>
+              <p>Изменения появятся на сайте и в приложении.</p>
+            </div>
+          </div>
+          <div className="panel-body cm-stack">
+            <div className="cm-fields">
+              <label>
+                Ссылка организатора
+                <input
+                  type="url"
+                  name="source"
+                  pattern="https://.+"
+                  title="Укажите ссылку https"
+                  required
+                  defaultValue={source ?? RULES_SOURCE}
+                />
+              </label>
+              <label>
+                Дата сверки с организатором
+                <input type="date" name="checked" max={today} required />
+              </label>
+            </div>
+            <label>
+              Что изменилось для посетителей
+              <input
+                name="change"
+                maxLength={180}
+                required
+                placeholder="Коротко опишите изменения для истории публикаций"
+              />
+            </label>
+            {!!history?.length && (
+              <details className="cm-history">
+                <summary>
+                  <History size={16} /> История публикаций · {history.length}
+                </summary>
+                <ul>
+                  {history.map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        </section>
+        <SaveBar label="Опубликовать правила" />
+      </EditorForm>
+    </SectionShell>
+  );
 }

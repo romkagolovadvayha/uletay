@@ -2,6 +2,7 @@ const { getDefaultConfig } = require('expo/metro-config');
 const path = require('node:path');
 const fs = require('node:fs');
 require('./scripts/prepare-maplibre-web.cjs').prepareMapLibreWeb();
+require('./scripts/prepare-venue.cjs').prepareVenue();
 
 const config = getDefaultConfig(__dirname);
 config.resolver.assetExts = [...new Set([...config.resolver.assetExts, 'woff2'])];

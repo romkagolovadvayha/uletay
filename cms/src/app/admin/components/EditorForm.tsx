@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { useFormStatus } from 'react-dom';
 import Link from 'next/link';
-import { AdminIcon } from './AdminIcon';
+import { Check, CircleAlert, Save } from 'lucide-react';
 
 const DirtyContext = createContext(false);
 export const useEditorDirty = () => useContext(DirtyContext);
@@ -115,12 +115,8 @@ export function SaveBar({
   return (
     <div className={children ? 'editor-savebar has-extra-action' : 'editor-savebar'}>
       <span className={dirty ? 'save-status is-dirty' : 'save-status'} role="status">
-        <AdminIcon name={dirty ? 'festival' : 'check'} size={17} />
-        {pending
-          ? 'Сохраняем изменения…'
-          : dirty
-            ? 'Есть несохранённые изменения'
-            : 'Изменения появятся после сохранения'}
+        {dirty ? <CircleAlert size={16} /> : <Check size={16} />}
+        {pending ? 'Сохраняем изменения…' : dirty ? 'Изменения не сохранены' : 'Без изменений'}
       </span>
       <div>
         {cancelHref && (
@@ -128,7 +124,13 @@ export function SaveBar({
             Отмена
           </Link>
         )}
-        <SubmitButton>{label}</SubmitButton>
+        <SubmitButton>
+          <Save size={16} />
+          <span className="save-label">{label}</span>
+          <span className="save-label-short">
+            {label.startsWith('Добавить') ? 'Добавить' : 'Сохранить'}
+          </span>
+        </SubmitButton>
         {children}
       </div>
     </div>

@@ -1,17 +1,16 @@
 import React, { useLayoutEffect, useRef } from 'react';
-import { LiquidCloseIcon } from '../LiquidDialog.web';
-import { LIQUID_OVERLAY_CSS } from '../../theme/liquidOverlays.web';
+import { SheetHeader } from '../SheetHeader.web';
 
 type Props = {
   visible: boolean;
   children: React.ReactNode;
   onClose?: () => void;
-  showCloseButton?: boolean;
+  title: string;
   onHeightChange?: (height: number) => void;
 };
 
 /** A nonmodal sheet: map gestures stay available around it. */
-export function MapPoiPopup({ visible, children, onClose, showCloseButton = true, onHeightChange }: Props) {
+export function MapPoiPopup({ visible, children, onClose, title, onHeightChange }: Props) {
   const panel = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
   const onHeightRef = useRef(onHeightChange);
@@ -39,17 +38,15 @@ export function MapPoiPopup({ visible, children, onClose, showCloseButton = true
     return () => {
       observer.disconnect();
       window.removeEventListener('keydown', onKeyDown);
-      if (element.contains(document.activeElement) && previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+      if (element.contains(document.activeElement) && previous instanceof HTMLElement && previous.isConnected && !(previous instanceof HTMLInputElement)) previous.focus({ preventScroll: true });
     };
   }, [visible]);
 
-  return <>
-    <style>{LIQUID_OVERLAY_CSS}</style>
-    <section id="festival-map-popup" ref={panel} className="liquid-map-sheet" data-visible={visible} role="dialog" aria-label="Информация на карте"
-      aria-modal="false" aria-hidden={!visible} inert={!visible} tabIndex={-1}>
-      <div className="liquid-map-sheet__handle" aria-hidden="true" />
-      {onClose && showCloseButton ? <button type="button" className="liquid-dialog__close liquid-map-sheet__close" aria-label="Закрыть карточку" onClick={onClose}><LiquidCloseIcon /></button> : null}
-      <div className="liquid-map-sheet__body">{children}</div>
+  return (
+    <section id="festival-map-popup" ref={panel} className="liquid-sheet liquid-map-sheet" data-visible={visible}
+      role="dialog" aria-labelledby="map-sheet-title" aria-modal="false" aria-hidden={!visible} inert={!visible} tabIndex={-1}>
+      <SheetHeader title={title} titleId="map-sheet-title" onClose={onClose} />
+      <div className="liquid-dialog__body" key={title}>{children}</div>
     </section>
-  </>;
+  );
 }

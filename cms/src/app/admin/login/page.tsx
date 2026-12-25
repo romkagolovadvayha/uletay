@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { AppIcon } from '../components/AppIcon';
+import { PasswordField } from '../components/PasswordField';
 import { SubmitButton } from '../components/EditorForm';
 import { loginAction } from '../auth-actions';
 import { vkAuthConfigured } from '@/lib/vk-auth';
@@ -25,10 +27,10 @@ export default async function LoginPage({
       </div>
       <form action={loginAction} className="auth-card">
         <div className="auth-heading">
-          <span className="admin-brand-mark">У</span>
+          <AppIcon />
           <div>
-            <h1>Добро пожаловать</h1>
-            <p>Управление приложением фестиваля УЛЕТАЙ</p>
+            <h1>Улетай</h1>
+            <p>Вход для команды фестиваля</p>
           </div>
         </div>
         {params.error && messages[params.error] ? (
@@ -42,9 +44,9 @@ export default async function LoginPage({
         </label>
         <label>
           Пароль
-          <input name="password" type="password" required autoComplete="current-password" />
+          <PasswordField />
         </label>
-        <SubmitButton pendingLabel="Входим…">Войти в админку</SubmitButton>
+        <SubmitButton pendingLabel="Входим…">Войти</SubmitButton>
         {vkAuthConfigured() && (
           <>
             <div className="auth-divider">или</div>
@@ -54,7 +56,7 @@ export default async function LoginPage({
           </>
         )}
         <p className="auth-footer">
-          <Link href="/">← Вернуться к приложению</Link>
+          <Link href="https://uletayapp.ru/">← На сайт фестиваля</Link>
         </p>
       </form>
     </div>

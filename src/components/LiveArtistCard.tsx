@@ -20,7 +20,7 @@ import {
   getEndDateTime,
 } from '../utils/scheduleHelpers';
 import { ArtistImage } from './ArtistImage';
-import { ScreenTitle } from './ScreenTitle';
+import { SemanticHeading } from './SemanticHeading';
 import { CompetitionLabel } from './CompetitionLabel';
 import { LiveBadge } from './LiveBadge';
 import { PerformanceTimeDateRow, performanceTimeWeightStyle } from './PerformanceTimeDateRow';
@@ -113,7 +113,7 @@ export function LiveHeroCard({ performance, stageName, status, now = new Date() 
         {isLive ? <LiveBadge /> : isSoon ? <SoonBadge countdown={startsIn ?? undefined} /> : null}
       </View>
       <View style={styles.heroContent}>
-        <ScreenTitle style={styles.heroArtist}>{artist}</ScreenTitle>
+        <SemanticHeading level={2} style={styles.heroArtist}>{artist}</SemanticHeading>
         {performance.isCompetition ? <CompetitionLabel style={styles.heroCompetition} /> : null}
         <Text style={styles.heroStage}>{stageName}</Text>
         <PerformanceTimeDateRow
@@ -163,7 +163,7 @@ export function AutographHeroCard({ session, now = new Date() }: AutographHeroPr
         {isLive ? <LiveBadge /> : isSoon ? <SoonBadge countdown={startsIn ?? undefined} /> : null}
       </View>
       <View style={styles.heroContent}>
-        <ScreenTitle style={styles.heroArtist}>{artist}</ScreenTitle>
+        <SemanticHeading level={2} style={styles.heroArtist}>{artist}</SemanticHeading>
         <Text style={styles.heroStage}>{location}</Text>
         <PerformanceTimeDateRow
           style={styles.heroTimeWrap}

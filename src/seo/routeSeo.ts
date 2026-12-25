@@ -135,7 +135,7 @@ const STATIC_SEO: Record<string, Omit<SeoMeta, 'path' | 'siteName'> & { path: st
     path: '/playlist',
   },
   FoodCourtMain: {
-    title: `Фудкорт — ${SITE_NAME}`,
+    title: `Еда и напитки — ${SITE_NAME}`,
     description:
       'Все точки питания на фестивале УЛЕТАЙ: вендоры, меню, цены и расположение на карте площадки.',
     path: '/foodcourt',

@@ -16,7 +16,7 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const theme = (await cookies()).get('uletay_admin_theme')?.value === 'light' ? 'light' : 'dark';
+  const theme = (await cookies()).get('uletay_admin_theme')?.value === 'dark' ? 'dark' : 'light';
   return (
     <html lang="ru" data-admin-theme={theme}>
       <body>{children}</body>

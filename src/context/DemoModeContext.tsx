@@ -27,7 +27,7 @@ export function DemoModeProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(TIME_MODE_KEY).then((value) => {
+    AsyncStorage.getItem(TIME_MODE_KEY).catch(() => null).then((value) => {
       setModeState(value === 'demo' ? 'demo' : 'real');
       setReady(true);
     });

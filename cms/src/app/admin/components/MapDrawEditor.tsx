@@ -1,6 +1,33 @@
 'use client';
 
 import { matchesAdminSearch } from '@/lib/admin-navigation';
+import dynamic from 'next/dynamic';
+import {
+  ArrowLeft,
+  Box,
+  Check,
+  CircleCheck,
+  CircleHelp,
+  Copy,
+  ExternalLink,
+  Eye,
+  Image as ImageIcon,
+  Layers,
+  MapPin,
+  MousePointer2,
+  Pentagon,
+  Pencil,
+  Redo2,
+  Route,
+  Save,
+  Search,
+  Settings2,
+  Square,
+  Trash2,
+  Undo2,
+  Waypoints,
+  X,
+} from 'lucide-react';
 
 import { ContentRevision } from './ContentRevision';
 import { AdminMapCanvas, type MapHandle } from './AdminMapCanvas';
@@ -19,9 +46,18 @@ import {
   type Coordinate,
   type MapSelection,
 } from '@/lib/admin-map-model';
-import { polygonLabelLayout, type RouteSegment, buildingHeight } from '../../../../../src/components/map/editor';
+import {
+  polygonLabelLayout,
+  type RouteSegment,
+  buildingHeight,
+} from '../../../../../src/components/map/editor';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { defaultZoneProps, PATH_KIND_LABELS, type DrawTool, ZONE_TYPE_LABELS } from '@/lib/map-draw-styles';
+import {
+  defaultZoneProps,
+  PATH_KIND_LABELS,
+  type DrawTool,
+  ZONE_TYPE_LABELS,
+} from '@/lib/map-draw-styles';
 import {
   closeRing,
   newMapId,
@@ -31,9 +67,16 @@ import {
   translateCoords,
   type RectLayout,
 } from '@/lib/map-geometry';
-import { duplicateMapSelection, hasChildZones, removeMapSelection, setLayerAccessPoint, updateZoneLayer } from '@/lib/map-editing';
+import {
+  duplicateMapSelection,
+  hasChildZones,
+  removeMapSelection,
+  setLayerAccessPoint,
+  updateZoneLayer,
+} from '@/lib/map-editing';
 import { useMapEditorHistory } from '@/lib/use-map-editor-history';
 import { useLatestRef } from '@/hooks/useLatestRef';
+import type { VenueObjects } from '../../../../../src/types/map';
 import type {
   FestivalMapConfig,
   MapAdminOverlay,
@@ -44,6 +87,16 @@ import type {
   MapZoneType,
   MapZonesGeoJson,
 } from '@/types';
+
+const AdminVenuePreview = dynamic(() => import('./AdminVenuePreview'), { ssr: false });
+const VenueObjectEditor = dynamic(() => import('./VenueObjectEditor'), {
+  ssr: false,
+  loading: () => (
+    <div className="admin-map-frame" role="status">
+      <div className="admin-map-loading">Загружаем 3D-редактор…</div>
+    </div>
+  ),
+});
 
 type Props = {
   config: FestivalMapConfig;
@@ -58,6 +111,31 @@ function clamp(n: number, min: number, max: number) {
   return Math.min(max, Math.max(min, n));
 }
 
+const tools = [
+  ['select', 'Выбор', MousePointer2],
+  ['rect', 'Прямоугольник', Square],
+  ['line', 'Линия', Waypoints],
+  ['polygon', 'Полигон', Pentagon],
+  ['poi', 'Точка', MapPin],
+] as const;
+
+const layerIcons = { zone: Pentagon, path: Waypoints, poi: MapPin };
+const layerFilters = [
+  ['all', 'Все'],
+  ['zone', 'Зоны'],
+  ['path', 'Линии'],
+  ['poi', 'Точки'],
+] as const;
+
+function openSection(id: string) {
+  const panel = document.getElementById(id);
+  if (panel instanceof HTMLDetailsElement) {
+    panel.open = true;
+    panel.querySelector('summary')?.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start' });
+  }
+}
+
 export function MapDrawEditor({
   config,
   zones: initialZones,
@@ -68,7 +146,8 @@ export function MapDrawEditor({
 }: Props) {
   const editorRef = useRef<HTMLDivElement>(null);
   const [routes, setRoutes] = useState<RouteSegment[]>();
-  const [preview, setPreview] = useState(false);
+  const [view, setView] = useState<'model' | 'edit' | 'plan' | 'visitor'>('model');
+  const preview = view !== 'edit';
   const [helpers, setHelpers] = useState(false);
   const [showOverlay, setShowOverlay] = useState(false);
   const [focus, setFocus] = useState<{
@@ -82,32 +161,62 @@ export function MapDrawEditor({
   const [newZoneType, setNewZoneType] = useState<MapZoneType>('building');
   const [newPathKind, setNewPathKind] = useState<MapPathProperties['pathKind']>('road');
   const [selection, setSelection] = useState<MapSelection>(null);
+  const [checkingRoute, setCheckingRoute] = useState(false);
+  const [help, setHelp] = useState(false);
   const [draftCoords, setDraftCoords] = useState<[number, number][]>([]);
-  const { zones, paths, pois, setZones, setPaths, setPois, setLayers, undo, redo, canUndo, canRedo } =
+  const { zones, paths, pois, objects, setZones, setPaths, setPois, setLayers, undo, redo, canUndo, canRedo } =
     useMapEditorHistory({
       zones: initialZones,
       paths: initialPaths,
       pois: initialPois,
+      objects: config.venueObjects ?? {},
     });
   const [submitted, setSubmitted] = useState(false);
   const zonesJson = useMemo(() => JSON.stringify(zones), [zones]);
   const pathsJson = useMemo(() => JSON.stringify(paths), [paths]);
   const poisJson = useMemo(() => JSON.stringify(pois), [pois]);
+  const objectsJson = useMemo(() => JSON.stringify(objects), [objects]);
   const initialJson = useMemo(
-    () => [JSON.stringify(initialZones), JSON.stringify(initialPaths), JSON.stringify(initialPois)],
-    [initialZones, initialPaths, initialPois],
+    () => ({
+      zones: JSON.stringify(initialZones),
+      paths: JSON.stringify(initialPaths),
+      pois: JSON.stringify(initialPois),
+      objects: JSON.stringify(config.venueObjects ?? {}),
+    }),
+    [initialZones, initialPaths, initialPois, config.venueObjects],
   );
-  const dirty = zonesJson !== initialJson[0] || pathsJson !== initialJson[1] || poisJson !== initialJson[2];
+  const dirty =
+    zonesJson !== initialJson.zones ||
+    pathsJson !== initialJson.paths ||
+    poisJson !== initialJson.pois ||
+    objectsJson !== initialJson.objects;
   const [zoneImageUploading, setZoneImageUploading] = useState(false);
 
   const markDirty = useCallback(() => setSubmitted(false), []);
+  const changeObjects = useCallback(
+    (next: VenueObjects) => {
+      setLayers((prev) => (prev.objects === next ? prev : { ...prev, objects: next }));
+      markDirty();
+    },
+    [markDirty, setLayers],
+  );
+
+  const chooseTool = useCallback((next: DrawTool) => {
+    setTool(next);
+    setPickingAccess(false);
+    setDraftCoords([]);
+    setNotice('');
+    if (next !== 'select') {
+      setSelection(null);
+      setCheckingRoute(false);
+      setRoutes(undefined);
+    }
+  }, []);
 
   const selectObject = useCallback(
     (kind: NonNullable<MapSelection>['kind'], id: string) => {
       setSelection({ kind, id });
-      setPickingAccess(false);
-      setTool('select');
-      setDraftCoords([]);
+      chooseTool('select');
       const feature = selectionFeature({ kind, id }, zones, paths, pois);
       if (feature) {
         const points =
@@ -128,7 +237,7 @@ export function MapDrawEditor({
         });
       }
     },
-    [zones, paths, pois],
+    [zones, paths, pois, chooseTool],
   );
 
   const activeSelection = selection;
@@ -157,7 +266,7 @@ export function MapDrawEditor({
         z: GeoJSON.Feature<GeoJSON.Polygon, MapZoneProperties>,
       ) => GeoJSON.Feature<GeoJSON.Polygon, MapZoneProperties>,
     ) => {
-      setLayers(prev => updateZoneLayer(prev, id, updater));
+      setLayers((prev) => updateZoneLayer(prev, id, updater));
       markDirty();
     },
     [markDirty, setLayers],
@@ -242,16 +351,20 @@ export function MapDrawEditor({
       setNotice('Внутри зоны есть отдельные места. Сначала перенесите или удалите их.');
       return;
     }
-    setLayers(prev => removeMapSelection(prev, activeSelection));
+    setLayers((prev) => removeMapSelection(prev, activeSelection));
     setSelection(null);
+    setPickingAccess(false);
+    setNotice('');
     markDirty();
   }, [activeSelection, zones, markDirty, setLayers]);
 
   const duplicateSelection = useCallback(() => {
     if (!selection || !selectionFeature(selection, zones, paths, pois)) return;
     const id = newMapId(selection.kind);
-    setLayers(prev => duplicateMapSelection(prev, selection, id));
+    setLayers((prev) => duplicateMapSelection(prev, selection, id));
     setSelection({ kind: selection.kind, id });
+    setPickingAccess(false);
+    setNotice('');
     markDirty();
   }, [selection, zones, paths, pois, setLayers, markDirty]);
 
@@ -362,11 +475,11 @@ export function MapDrawEditor({
   const redoRef = useLatestRef(redo);
 
   useEffect(() => {
+    if (preview) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (
         !editorRef.current?.contains(e.target as Node) ||
-        preview ||
         (e.target as HTMLElement)?.isContentEditable
       )
         return;
@@ -374,57 +487,63 @@ export function MapDrawEditor({
 
       if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
         e.preventDefault();
+        if (draftCoords.length) {
+          setDraftCoords((prev) => prev.slice(0, -1));
+          return;
+        }
         undoRef.current();
         markDirty();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
         e.preventDefault();
+        if (draftCoords.length) return;
         redoRef.current();
         markDirty();
         return;
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
-        deleteSelectionRef.current();
+        if (!checkingRoute) deleteSelectionRef.current();
         return;
       }
       if (e.key === 'Escape') {
-        setPickingAccess(false);
-        if (draftCoords.length > 0) {
-          setDraftCoords([]);
-          setTool('select');
-        } else {
-          setSelection(null);
-        }
+        if (toolRef.current === 'select' && !pickingAccess) setSelection(null);
+        chooseTool('select');
         return;
       }
-      if (e.key === 'Enter' && (toolRef.current === 'line' || toolRef.current === 'polygon')) {
+      if (
+        e.key === 'Enter' &&
+        tag !== 'BUTTON' &&
+        (toolRef.current === 'line' || toolRef.current === 'polygon')
+      ) {
+        e.preventDefault();
         finishDraftRef.current();
         return;
       }
-      const toolKeys: Record<string, DrawTool> = {
-        '1': 'select',
-        '2': 'rect',
-        '3': 'line',
-        '4': 'polygon',
-        '5': 'poi',
-      };
-      if (toolKeys[e.key]) {
-        const next = toolKeys[e.key];
-        setTool(next);
-        setDraftCoords([]);
-        if (next !== 'select') setSelection(null);
-      }
+      if (!draftCoords.length && !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-5]$/.test(e.key))
+        chooseTool(tools[Number(e.key) - 1][0]);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [preview, draftCoords.length, markDirty, deleteSelectionRef, finishDraftRef, redoRef, toolRef, undoRef]);
+  }, [
+    preview,
+    draftCoords.length,
+    markDirty,
+    deleteSelectionRef,
+    finishDraftRef,
+    redoRef,
+    toolRef,
+    undoRef,
+    chooseTool,
+    pickingAccess,
+    checkingRoute,
+  ]);
 
   const setAccessPoint = useCallback(
     (coordinate: Coordinate) => {
       const zoneId = selectedZone?.properties.id ?? selectedPoi?.properties.sourceZoneId;
-      setLayers(prev => setLayerAccessPoint(prev, coordinate, zoneId, selectedPoi?.properties.id));
+      setLayers((prev) => setLayerAccessPoint(prev, coordinate, zoneId, selectedPoi?.properties.id));
       setPickingAccess(false);
       markDirty();
     },
@@ -546,296 +665,170 @@ export function MapDrawEditor({
   }, [zones, paths, pois]);
 
   const [layerQuery, setLayerQuery] = useState('');
-  const visibleLayers = layerItems.filter((item) => matchesAdminSearch(layerQuery, item.label, item.group));
+  const [layerKind, setLayerKind] = useState<(typeof layerFilters)[number][0]>('all');
+  const hasDraft = draftCoords.length > 0;
+  const minPoints = tool === 'polygon' ? 3 : 2;
+  const showProperties =
+    !preview && !checkingRoute && Boolean(selectedZone || selectedPath || selectedPoi);
+  const editSelection = !preview && !checkingRoute;
+  const showInspector = showProperties || checkingRoute;
+  // Skip the hundreds of list rows while editing fields or testing a route.
+  const visibleLayers = view === 'model' || showInspector
+    ? []
+    : layerItems.filter(
+        (item) =>
+          (layerKind === 'all' || layerKind === item.kind) &&
+          matchesAdminSearch(layerQuery, item.label, item.group),
+      );
 
-  return (
-    <div ref={editorRef} className="panel map-draw-editor" tabIndex={-1}>
-      <MapLeaveGuard dirty={dirty && !submitted} />
-      <div className="panel-heading">
-        <div>
-          <h2>Карта фестиваля</h2>
-          <p>Объекты, дороги и входы — на той же карте, что видят гости.</p>
-        </div>
-        <span className="map-engine-badge">MapLibre · как на сайте</span>
-      </div>
+  function toggleRoute(open: boolean) {
+    chooseTool('select');
+    if (open && selectedPath) setSelection(null);
+    setCheckingRoute(open);
+    if (!open) setRoutes(undefined);
+  }
+
+  const toolbar = (
+    <>
       <div className="map-view-toolbar">
-        <div className="map-mode-switch" aria-label="Режим карты">
-          <button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>
-            Редактирование · 2D
-          </button>
+        <div className="map-mode-switch" role="group" aria-label="Режим карты">
           <button
             type="button"
-            aria-pressed={preview}
+            aria-pressed={view === 'model'}
             onClick={() => {
-              setPreview(true);
+              setView('model');
               setPickingAccess(false);
             }}
           >
-            Вид для гостей · 3D
+            <Box size={16} aria-hidden /> 3D-редактор
+          </button>
+          <button type="button" aria-pressed={!preview} onClick={() => setView('edit')}>
+            <Pencil size={15} aria-hidden /> Редактор 2D
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === 'plan'}
+            onClick={() => {
+              setView('plan');
+              setPickingAccess(false);
+            }}
+          >
+            <Layers size={16} aria-hidden /> Схема
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === 'visitor'}
+            onClick={() => {
+              setView('visitor');
+              setPickingAccess(false);
+            }}
+          >
+            <Eye size={16} aria-hidden /> Вид гостей 3D
           </button>
         </div>
-        {!preview && (
-          <label>
-            <input type="checkbox" checked={helpers} onChange={(e) => setHelpers(e.target.checked)} />
-            Служебные линии и закрытые зоны
-          </label>
-        )}
-        {overlay && !preview && (
-          <label>
-            <input type="checkbox" checked={showOverlay} onChange={(e) => setShowOverlay(e.target.checked)} />
-            Схема-образец
-          </label>
-        )}
+        <div className="map-shortcuts">
+          <button type="button" onClick={() => openSection('map-overlay')}>
+            <ImageIcon size={16} aria-hidden /> Подложка
+          </button>
+          <button type="button" onClick={() => openSection('map-settings')}>
+            <Settings2 size={16} aria-hidden /> Настройки
+          </button>
+          <a
+            href={process.env.NODE_ENV === 'development' ? 'https://uletayapp.ru/map' : '/map'}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Карта на сайте <ExternalLink size={14} aria-hidden />
+          </a>
+        </div>
       </div>
       {notice && (
-        <p role="alert" className="notice error">
+        <div role="alert" className="notice error">
           {notice}
-        </p>
-      )}
-      <details className="map-editor-help" hidden={preview}>
-        <summary>Как редактировать карту</summary>
-        <p className="hint">
-          Прямоугольник — здания, линия — дороги/заборы, полигон — зоны. Выделите объект и перетащите жёлтый
-          маркер в центре; синие точки — вершины для изменения формы. Клавиши 1–5 — инструменты, Enter —
-          завершить линию/полигон, Del — удалить, Esc — отмена, Ctrl+Z / Ctrl+Y — отмена/повтор.
-        </p>
-      </details>
-
-      <div className="map-draw-toolbar" hidden={preview}>
-        {(
-          [
-            ['select', 'Выбор (1)'],
-            ['rect', 'Прямоугольник (2)'],
-            ['line', 'Линия (3)'],
-            ['polygon', 'Полигон (4)'],
-            ['poi', 'Точка (5)'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className={tool === id ? 'btn-primary btn-mini' : 'btn-secondary btn-mini'}
-            onClick={() => {
-              setTool(id);
-              setDraftCoords([]);
-              if (id !== 'select') setSelection(null);
-            }}
-          >
-            {label}
+          <button type="button" className="map-icon" aria-label="Закрыть" onClick={() => setNotice('')}>
+            <X size={16} aria-hidden />
           </button>
-        ))}
-
-        {tool === 'rect' || tool === 'polygon' ? (
-          <label className="map-draw-preset">
-            Тип зоны
-            <select value={newZoneType} onChange={(e) => setNewZoneType(e.target.value as MapZoneType)}>
-              {Object.entries(ZONE_TYPE_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-
-        {tool === 'line' ? (
-          <label className="map-draw-preset">
-            Тип линии
-            <select
-              value={newPathKind ?? 'road'}
-              onChange={(e) => setNewPathKind(e.target.value as MapPathProperties['pathKind'])}
-            >
-              {Object.entries(PATH_KIND_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-
-        {(tool === 'line' || tool === 'polygon') && draftCoords.length >= (tool === 'polygon' ? 3 : 2) ? (
-          <button type="button" className="btn-primary btn-mini" onClick={finishDraft}>
-            Завершить {tool === 'line' ? 'линию' : 'полигон'} (Enter)
-          </button>
-        ) : null}
-
-        {(tool === 'line' || tool === 'polygon') && draftCoords.length > 0 ? (
-          <button
-            type="button"
-            className="btn-secondary btn-mini"
-            onClick={() => {
-              setDraftCoords((prev) => prev.slice(0, -1));
-            }}
-          >
-            Отменить точку
-          </button>
-        ) : null}
-
-        <button
-          type="button"
-          className="btn-secondary btn-mini"
-          disabled={!canUndo}
-          onClick={() => {
-            undo();
-            markDirty();
-          }}
-        >
-          ↶ Отмена
-        </button>
-        <button
-          type="button"
-          className="btn-secondary btn-mini"
-          disabled={!canRedo}
-          onClick={() => {
-            redo();
-            markDirty();
-          }}
-        >
-          ↷ Повтор
-        </button>
-
-        {activeSelection ? (
-          <>
-            <button type="button" className="btn-secondary btn-mini" onClick={duplicateSelection}>
-              Дублировать
-            </button>
-            <button type="button" className="link-button danger" onClick={deleteSelection}>
-              Удалить (Del)
-            </button>
-          </>
-        ) : null}
-      </div>
-
-      <div className="map-draw-layout">
-        <div className="map-draw-main">
-          <AdminMapCanvas
-            config={config}
-            zones={zones}
-            paths={paths}
-            pois={pois}
-            overlay={preview || showOverlay ? overlay : undefined}
-            selection={selection}
-            handles={handles}
-            rotationControl={
-              selectedZone
-                ? {
-                    coordinate: featureCenter(selectedZone),
-                    onRotate: (angle) => rotateZoneGroup(selectedZone, angle),
-                  }
-                : selectedPath
-                  ? {
-                      coordinate: featureCenter(selectedPath),
-                      onRotate: (angle) =>
-                        updatePath(selectedPath.properties.id, (path) => {
-                          const center = featureCenter(path);
-                          return {
-                            ...path,
-                            geometry: {
-                              ...path.geometry,
-                              coordinates: path.geometry.coordinates.map((point) =>
-                                transformCoordinate(point, center, angle),
-                              ),
-                            },
-                          };
-                        }),
-                    }
-                  : undefined
-            }
-            draft={draftCoords}
-            drawing={tool !== 'select' || pickingAccess}
-            helpers={helpers}
-            preview={preview}
-            focus={focus}
-            routes={routes}
-            onClick={(coordinate, hit) => {
-              editorRef.current?.focus({ preventScroll: true });
-              if (pickingAccess) {
-                setAccessPoint(coordinate);
-              } else if (tool !== 'select') handleMapClick(coordinate);
-              else setSelection(hit);
-            }}
-          />
-          <p className="map-canvas-hint" role="status">
-            {preview
-              ? 'Предпросмотр опубликованного вида. Для изменения объектов вернитесь в 2D.'
-              : pickingAccess
-                ? 'Нажмите на дорожку у входа в объект. Esc — отмена.'
-                : tool === 'select'
-                  ? 'Выберите объект на карте или в списке. Стрелки ↶ ↷ — поворот на 5°, жёлтая ручка — перемещение, зелёная — вход, синие — вершины.'
-                  : tool === 'rect'
-                    ? 'Нажмите на карту, чтобы разместить здание.'
-                    : tool === 'poi'
-                      ? 'Нажмите на карту, чтобы добавить точку.'
-                      : 'Отметьте точки на карте и нажмите «Завершить». Esc — отмена.'}
-          </p>
         </div>
-
-        <aside className="map-draw-sidebar">
-          <h3>
-            Объекты ({visibleLayers.length} из {layerItems.length})
-          </h3>
-          <label className="map-layer-search">
-            Найти объект
-            <input
-              type="search"
-              value={layerQuery}
-              onChange={(event) => setLayerQuery(event.target.value)}
-              placeholder="Сцена, туалет, парковка…"
-            />
-          </label>
-          <ul className="map-layer-list">
-            {visibleLayers.length === 0 ? (
-              <li className="map-layer-empty">
-                {layerQuery ? 'Объекты не найдены' : 'Нет объектов — нарисуйте на карте'}
-              </li>
-            ) : (
-              visibleLayers.map((item) => {
-                const active = activeSelection?.kind === item.kind && activeSelection.id === item.id;
-                return (
-                  <li key={`${item.kind}-${item.id}`}>
-                    <button
-                      type="button"
-                      className={active ? 'map-layer-item active' : 'map-layer-item'}
-                      onClick={() => selectObject(item.kind, item.id)}
-                    >
-                      <span className="map-layer-kind">{item.group}</span>
-                      <span className="map-layer-name">{item.label}</span>
-                    </button>
-                  </li>
-                );
-              })
-            )}
-          </ul>
-        </aside>
+      )}
+      <div className="map-draw-toolbar" hidden={preview}>
+        <div className="map-tools" role="group" aria-label="Инструменты рисования">
+          {tools.map(([id, label, Icon], index) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={tool === id}
+              title={label + ' (' + (index + 1) + ')'}
+              disabled={hasDraft && tool !== id}
+              onClick={() => {
+                if (tool !== id) chooseTool(id);
+              }}
+            >
+              <Icon size={16} aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
+        <div className="map-history">
+          <button
+            type="button"
+            className="map-icon"
+            title="Отменить (Ctrl+Z)"
+            aria-label="Отменить"
+            disabled={!canUndo && !hasDraft}
+            onClick={() => {
+              if (hasDraft) setDraftCoords((prev) => prev.slice(0, -1));
+              else {
+                undo();
+                markDirty();
+              }
+            }}
+          >
+            <Undo2 size={17} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="map-icon"
+            title="Повторить (Ctrl+Y)"
+            aria-label="Повторить"
+            disabled={!canRedo || hasDraft}
+            onClick={() => {
+              redo();
+              markDirty();
+            }}
+          >
+            <Redo2 size={17} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="map-icon"
+            title="Как редактировать карту"
+            aria-label="Как редактировать карту"
+            aria-expanded={help}
+            aria-controls="map-help"
+            onClick={() => setHelp(!help)}
+          >
+            <CircleHelp size={17} aria-hidden />
+          </button>
+        </div>
       </div>
-
-      {!preview && activeSelection && selectedZone ? (
-        <div className="map-draw-props">
-          <h3>Зона: {selectedZone.properties.name}</h3>
-          <div className="grid">
-            <label>
-              Название
-              <input
-                value={selectedZone.properties.name}
-                onChange={(e) =>
-                  updateZone(selectedZone.properties.id, (f) => ({
-                    ...f,
-                    properties: { ...f.properties, name: e.target.value },
-                  }))
-                }
-              />
-            </label>
-            <label>
-              Тип
+      <div className="map-editor-help" id="map-help" hidden={preview || !help}>
+        <p>
+          Для здания выберите прямоугольник, для дорожки или забора — линию. Полигоном можно обвести
+          любую зону.
+        </p>
+        <p>Жёлтый маркер перемещает объект, синие меняют форму, зелёный задаёт вход для маршрута.</p>
+        <p>
+          <kbd>1–5</kbd> Инструменты <kbd>Enter</kbd> Завершить <kbd>Esc</kbd> Снять выбор <kbd>Del</kbd>{' '}
+          Удалить
+        </p>
+      </div>
+      {!preview && tool !== 'select' && (
+        <div className="map-draw-context">
+          {tool === 'rect' || tool === 'polygon' ? (
+            <label className="map-draw-preset">
+              Тип зоны
               <select
-                value={selectedZone.properties.zoneType}
-                onChange={(e) =>
-                  updateZone(selectedZone.properties.id, (f) => ({
-                    ...f,
-                    properties: { ...f.properties, zoneType: e.target.value as MapZoneType },
-                  }))
-                }
+                value={newZoneType}
+                onChange={(e) => setNewZoneType(e.target.value as MapZoneType)}
               >
                 {Object.entries(ZONE_TYPE_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
@@ -844,282 +837,14 @@ export function MapDrawEditor({
                 ))}
               </select>
             </label>
-            <label>
-              Цвет объекта
-              <input
-                type="color"
-                value={selectedZone.properties.fillColor}
-                onChange={(e) =>
-                  updateZone(selectedZone.properties.id, (f) => ({
-                    ...f,
-                    properties: { ...f.properties, fillColor: e.target.value },
-                  }))
-                }
-              />
-            </label>
-            <label>
-              Непрозрачность
-              <input
-                type="range"
-                min="0.05"
-                max="1"
-                step="0.05"
-                value={selectedZone.properties.fillOpacity}
-                onChange={(e) =>
-                  updateZone(selectedZone.properties.id, (f) => ({
-                    ...f,
-                    properties: { ...f.properties, fillOpacity: Number(e.target.value) },
-                  }))
-                }
-              />
-            </label>
-            <p className="hint">
-              Объём: {buildingHeight(selectedZone.properties)} м. Высота зависит от типа объекта. Подпись
-              автоматически вписывается в его границы, как на сайте.
-            </p>
-            <label className="map-draw-checkbox">
-              <input
-                type="checkbox"
-                checked={selectedZone.properties.accessRestricted === true}
-                onChange={(e) =>
-                  updateZone(selectedZone.properties.id, (f) => ({
-                    ...f,
-                    properties: { ...f.properties, accessRestricted: e.target.checked },
-                  }))
-                }
-              />
-              Закрыто для посетителей
-            </label>
-          </div>
-          <details className="map-zone-image-controls">
-            <summary>Изображение на объекте</summary>
-            <div className="map-zone-image-row">
-              <label className="file-label">
-                PNG / JPEG
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  disabled={zoneImageUploading}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.currentTarget.value = '';
-                    if (file) void uploadZoneFillImage(selectedZone.properties.id, file);
-                  }}
-                />
-              </label>
-              {selectedZone.properties.fillImageUrl ? (
-                <button
-                  type="button"
-                  className="link-button danger"
-                  onClick={() =>
-                    updateZone(selectedZone.properties.id, (f) => ({
-                      ...f,
-                      properties: {
-                        ...f.properties,
-                        fillImageUrl: undefined,
-                        fillImageOpacity: undefined,
-                        fillImageRotation: undefined,
-                      },
-                    }))
-                  }
-                >
-                  Удалить фон
-                </button>
-              ) : null}
-            </div>
-            {selectedZone.properties.fillImageUrl ? (
-              <>
-                <img
-                  src={selectedZone.properties.fillImageUrl}
-                  alt="Превью фона зоны"
-                  className="map-zone-image-preview"
-                />
-                <label>
-                  Прозрачность фона ({Math.round((selectedZone.properties.fillImageOpacity ?? 0.92) * 100)}%)
-                  <input
-                    type="range"
-                    min={0.2}
-                    max={1}
-                    step={0.05}
-                    value={selectedZone.properties.fillImageOpacity ?? 0.92}
-                    onChange={(e) =>
-                      updateZone(selectedZone.properties.id, (f) => ({
-                        ...f,
-                        properties: {
-                          ...f.properties,
-                          fillImageOpacity: Number(e.target.value),
-                        },
-                      }))
-                    }
-                  />
-                </label>
-                <label>
-                  Поворот картинки (°)
-                  <input
-                    type="number"
-                    step="1"
-                    value={Math.round(
-                      selectedZone.properties.fillImageRotation ?? polygonLabelLayout(selectedZone).rotation,
-                    )}
-                    onChange={(e) =>
-                      updateZone(selectedZone.properties.id, (f) => ({
-                        ...f,
-                        properties: {
-                          ...f.properties,
-                          fillImageRotation: clamp(Number(e.target.value), -180, 180),
-                        },
-                      }))
-                    }
-                  />
-                </label>
-              </>
-            ) : (
-              <p className="hint">
-                Изображение размещается поверх объекта. Его поворот и прозрачность можно настроить.
-              </p>
-            )}
-          </details>
-          <div className="map-transform-tools">
-            <span className="hint">Точный сдвиг:</span>
-            {(
-              [
-                [1, 0, '↑ 1 м'],
-                [0, -1, '← 1 м'],
-                [-1, 0, '↓ 1 м'],
-                [0, 1, '→ 1 м'],
-              ] as const
-            ).map(([north, east, label]) => (
-              <button
-                key={label}
-                type="button"
-                className="btn-secondary btn-mini"
-                onClick={() => {
-                  const center = featureCenter(selectedZone),
-                    next = nudgeLatLng(center[1], center[0], north, east);
-                  moveZoneGroup(selectedZone.properties.id, [next.lng - center[0], next.lat - center[1]]);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {layout ? (
-            <div className="overlay-controls">
-              <label>
-                Ширина (м)
-                <input
-                  type="number"
-                  value={Math.round(layout.widthMeters)}
-                  onChange={(e) => {
-                    const widthMeters = clamp(Number(e.target.value), 2, 2500);
-                    const nextLayout = { ...layout, widthMeters };
-                    updateZone(selectedZone.properties.id, (f) => ({
-                      ...f,
-                      properties: { ...f.properties, layout: nextLayout },
-                      geometry: rectToPolygon(nextLayout),
-                    }));
-                  }}
-                />
-              </label>
-              <label>
-                Длина (м)
-                <input
-                  type="number"
-                  value={Math.round(layout.heightMeters)}
-                  onChange={(e) => {
-                    const heightMeters = clamp(Number(e.target.value), 2, 2500);
-                    const nextLayout = { ...layout, heightMeters };
-                    updateZone(selectedZone.properties.id, (f) => ({
-                      ...f,
-                      properties: { ...f.properties, layout: nextLayout },
-                      geometry: rectToPolygon(nextLayout),
-                    }));
-                  }}
-                />
-              </label>
-              <label>
-                Поворот (°)
-                <input
-                  type="number"
-                  step="0.1"
-                  value={layout.rotation}
-                  onChange={(e) => {
-                    const rotation = clamp(Number(e.target.value), -180, 180);
-                    const nextLayout = { ...layout, rotation };
-                    updateZone(selectedZone.properties.id, (f) => ({
-                      ...f,
-                      properties: { ...f.properties, layout: nextLayout },
-                      geometry: rectToPolygon(nextLayout),
-                    }));
-                  }}
-                />
-              </label>
-            </div>
-          ) : (
-            <div className="map-transform-tools">
-              <span className="hint">Поворот и масштаб с сохранением формы:</span>
-              <button
-                type="button"
-                className="btn-secondary btn-mini"
-                onClick={() => rotateZoneGroup(selectedZone, 5, 1)}
-              >
-                ↶ 5°
-              </button>
-              <button
-                type="button"
-                className="btn-secondary btn-mini"
-                onClick={() => rotateZoneGroup(selectedZone, -5, 1)}
-              >
-                ↷ 5°
-              </button>
-              <button
-                type="button"
-                className="btn-secondary btn-mini"
-                onClick={() => rotateZoneGroup(selectedZone, 0, 0.95)}
-              >
-                Уменьшить на 5%
-              </button>
-              <button
-                type="button"
-                className="btn-secondary btn-mini"
-                onClick={() => rotateZoneGroup(selectedZone, 0, 1.05)}
-              >
-                Увеличить на 5%
-              </button>
-            </div>
-          )}
-        </div>
-      ) : null}
+          ) : null}
 
-      {!preview && activeSelection && selectedPath ? (
-        <div className="map-draw-props">
-          <h3>Линия: {selectedPath.properties.name ?? selectedPath.properties.id}</h3>
-          <div className="grid">
-            <label>
-              Название
-              <input
-                value={selectedPath.properties.name ?? ''}
-                onChange={(e) =>
-                  updatePath(selectedPath.properties.id, (f) => ({
-                    ...f,
-                    properties: { ...f.properties, name: e.target.value },
-                  }))
-                }
-              />
-            </label>
-            <label>
-              Тип
+          {tool === 'line' ? (
+            <label className="map-draw-preset">
+              Тип линии
               <select
-                value={selectedPath.properties.pathKind ?? 'road'}
-                onChange={(e) =>
-                  updatePath(selectedPath.properties.id, (f) => ({
-                    ...f,
-                    properties: {
-                      ...f.properties,
-                      pathKind: e.target.value as MapPathProperties['pathKind'],
-                    },
-                  }))
-                }
+                value={newPathKind ?? 'road'}
+                onChange={(e) => setNewPathKind(e.target.value as MapPathProperties['pathKind'])}
               >
                 {Object.entries(PATH_KIND_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
@@ -1128,180 +853,808 @@ export function MapDrawEditor({
                 ))}
               </select>
             </label>
-            <label className="map-draw-checkbox">
-              <input
-                type="checkbox"
-                checked={selectedPath.properties.routingOnly === true}
-                onChange={(e) =>
-                  updatePath(selectedPath.properties.id, (f) => ({
-                    ...f,
-                    properties: { ...f.properties, routingOnly: e.target.checked },
-                  }))
-                }
-              />
-              Только для навигации (не рисовать дорогу)
-            </label>
-            <label className="map-draw-checkbox">
-              <input
-                type="checkbox"
-                checked={selectedPath.properties.closed === true}
-                onChange={(e) =>
-                  updatePath(selectedPath.properties.id, (f) => ({
-                    ...f,
-                    properties: { ...f.properties, closed: e.target.checked },
-                  }))
-                }
-              />
-              Временно закрыта для маршрутов
-            </label>
-          </div>
-        </div>
-      ) : null}
+          ) : null}
 
-      {!preview && selectedPoi && (
-        <div className="map-draw-props">
-          <h3>Точка: {selectedPoi.properties.name}</h3>
-          <div className="grid">
-            <label>
-              Название точки
-              <input
-                value={selectedPoi.properties.name}
-                onChange={(e) => {
-                  setPois((prev) => ({
-                    ...prev,
-                    features: prev.features.map((f) =>
-                      f.properties.id === selectedPoi.properties.id
-                        ? { ...f, properties: { ...f.properties, name: e.target.value } }
-                        : f,
-                    ),
-                  }));
-                  markDirty();
-                }}
-              />
-            </label>
-            <label>
-              Категория точки
-              <select
-                value={selectedPoi.properties.category}
-                onChange={(e) => {
-                  setPois((prev) => ({
-                    ...prev,
-                    features: prev.features.map((f) =>
-                      f.properties.id === selectedPoi.properties.id
-                        ? {
-                            ...f,
-                            properties: {
-                              ...f.properties,
-                              category: e.target.value as typeof f.properties.category,
-                            },
-                          }
-                        : f,
-                    ),
-                  }));
-                  markDirty();
-                }}
-              >
-                {Object.entries(POI_CATEGORIES).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Статус точки
-              <select
-                value={selectedPoi.properties.status ?? 'unknown'}
-                onChange={(e) => {
-                  setPois((prev) => ({
-                    ...prev,
-                    features: prev.features.map((f) =>
-                      f.properties.id === selectedPoi.properties.id
-                        ? {
-                            ...f,
-                            properties: {
-                              ...f.properties,
-                              status: e.target.value as typeof f.properties.status,
-                            },
-                          }
-                        : f,
-                    ),
-                  }));
-                  markDirty();
-                }}
-              >
-                <option value="open">Открыто</option>
-                <option value="closed">Закрыто</option>
-                <option value="unknown">Не указан</option>
-              </select>
-            </label>
-            {(['lng', 'lat'] as const).map((axis, index) => (
-              <label key={axis}>
-                {axis === 'lng' ? 'Долгота точки' : 'Широта точки'}
-                <input
-                  type="number"
-                  step="0.000001"
-                  value={Number(selectedPoi.geometry.coordinates[index].toFixed(6))}
-                  onChange={(e) => {
-                    const value = Number(e.target.value);
-                    if (!Number.isFinite(value) || Math.abs(value) > (axis === 'lng' ? 180 : 85)) return;
-                    setPois((prev) => ({
-                      ...prev,
-                      features: prev.features.map((f) =>
-                        f.properties.id === selectedPoi.properties.id
-                          ? {
-                              ...f,
-                              geometry: {
-                                type: 'Point',
-                                coordinates: f.geometry.coordinates.map((v, i) => (i === index ? value : v)),
-                              },
-                            }
-                          : f,
-                      ),
-                    }));
-                    markDirty();
-                  }}
-                />
-              </label>
-            ))}
-            {selectedPoi.properties.sourceZoneId && (
-              <p className="hint">
-                Связана со зданием:{' '}
+          {(tool === 'line' || tool === 'polygon') && (
+            <>
+              <span className="hint" role="status">
+                Вершин {draftCoords.length}
+                {draftCoords.length < minPoints ? ' из ' + minPoints : ''}
+              </span>
+              {hasDraft && (
                 <button
                   type="button"
-                  className="link-button"
-                  onClick={() => selectObject('zone', selectedPoi.properties.sourceZoneId!)}
+                  className="btn-secondary btn-mini"
+                  onClick={() => setDraftCoords((prev) => prev.slice(0, -1))}
                 >
-                  Открыть объект
+                  Убрать вершину
                 </button>
-                . На карте гостей отображается здание без дублирующей метки.
-              </p>
+              )}
+              <button
+                type="button"
+                className="btn-primary btn-mini"
+                disabled={draftCoords.length < minPoints}
+                onClick={finishDraft}
+                title="Завершить (Enter)"
+              >
+                <Check size={15} aria-hidden /> Завершить
+              </button>
+            </>
+          )}
+          <button type="button" className="btn-secondary btn-mini" onClick={() => chooseTool('select')}>
+            Отменить
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  const workspace =
+    view === 'model' ? (
+      <div className="map-model-workspace">
+        <VenueObjectEditor
+          config={config}
+          zones={zones}
+          paths={paths}
+          pois={pois}
+          objects={objects}
+          onChange={changeObjects}
+          undo={undo}
+          redo={redo}
+          canUndo={canUndo}
+          canRedo={canRedo}
+        />
+      </div>
+    ) : (
+      <div className="map-draw-layout">
+        <div className="map-draw-main">
+          {view === 'visitor' ? (
+            <AdminVenuePreview
+              config={config}
+              objects={objects}
+              zones={zones}
+              paths={paths}
+              pois={pois}
+              selection={selection}
+              routes={routes}
+              onSelect={hasDraft ? undefined : selectObject}
+            />
+          ) : (
+            <AdminMapCanvas
+              config={config}
+              zones={zones}
+              paths={paths}
+              pois={pois}
+              overlay={preview || showOverlay ? overlay : undefined}
+              selection={selection}
+              handles={editSelection ? handles : undefined}
+              rotationControl={
+                !editSelection
+                  ? undefined
+                  : selectedZone
+                    ? {
+                        coordinate: featureCenter(selectedZone),
+                        onRotate: (angle) => rotateZoneGroup(selectedZone, angle),
+                      }
+                    : selectedPath
+                      ? {
+                          coordinate: featureCenter(selectedPath),
+                          onRotate: (angle) =>
+                            updatePath(selectedPath.properties.id, (path) => {
+                              const center = featureCenter(path);
+                              return {
+                                ...path,
+                                geometry: {
+                                  ...path.geometry,
+                                  coordinates: path.geometry.coordinates.map((point) =>
+                                    transformCoordinate(point, center, angle),
+                                  ),
+                                },
+                              };
+                            }),
+                        }
+                      : undefined
+              }
+              draft={draftCoords}
+              drawing={tool !== 'select' || pickingAccess}
+              helpers={helpers}
+              preview={preview}
+              focus={focus}
+              routes={routes}
+              onClick={(coordinate, hit) => {
+                editorRef.current?.focus({ preventScroll: true });
+                setNotice('');
+                if (checkingRoute && hit?.kind === 'path') return;
+                if (pickingAccess) {
+                  setAccessPoint(coordinate);
+                } else if (tool !== 'select') handleMapClick(coordinate);
+                else setSelection(hit);
+              }}
+            />
+          )}
+          <p className="map-canvas-hint" role="status">
+            {checkingRoute && preview
+              ? 'Выберите начало и конец маршрута в списках в разделе «Проверка маршрута».'
+              : checkingRoute
+                ? 'Выберите на карте зону или точку, чтобы проверить путь от входа.'
+                : view === 'visitor'
+                  ? 'Здесь видны все правки. Гости увидят их после сохранения карты.'
+                  : preview
+                    ? 'Схема показывает границы зон, высоту зданий и дорожки. Для просмотра модели выберите «Вид гостей 3D».'
+                    : pickingAccess
+                      ? 'Укажите вход рядом с дорожкой. Нажмите Esc, чтобы отменить.'
+                      : tool === 'select'
+                        ? showProperties
+                          ? 'Перетащите жёлтый маркер, чтобы переместить объект.'
+                          : 'Выберите объект на карте или в списке, чтобы изменить его.'
+                        : tool === 'rect'
+                          ? 'Нажмите на карту, чтобы поставить прямоугольник. Размер можно изменить в свойствах.'
+                          : tool === 'poi'
+                            ? 'Нажмите на карту, чтобы добавить точку.'
+                            : 'Отметьте вершины на карте и нажмите «Завершить».'}
+          </p>
+          {!preview && (
+            <div className="map-layer-options">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={helpers}
+                  onChange={(e) => setHelpers(e.target.checked)}
+                />
+                Служебные линии и закрытые зоны
+              </label>
+              {overlay && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={showOverlay}
+                    onChange={(e) => setShowOverlay(e.target.checked)}
+                  />
+                  Схема территории
+                </label>
+              )}
+            </div>
+          )}
+        </div>
+
+        <aside className="map-draw-sidebar" aria-label="Объекты и маршруты">
+          <div className="map-sidebar-header">
+            {showInspector ? (
+              <button
+                type="button"
+                className="map-back"
+                onClick={() => {
+                  if (checkingRoute) toggleRoute(false);
+                  else {
+                    setSelection(null);
+                    setPickingAccess(false);
+                    setNotice('');
+                  }
+                }}
+              >
+                <ArrowLeft size={16} aria-hidden />
+                {checkingRoute && !preview && (selectedZone || selectedPoi)
+                  ? 'К объекту'
+                  : 'Все объекты'}
+              </button>
+            ) : (
+              <h3>
+                Объекты
+                <span>
+                  {visibleLayers.length === layerItems.length
+                    ? layerItems.length
+                    : visibleLayers.length + ' из ' + layerItems.length}
+                </span>
+              </h3>
+            )}
+            {!checkingRoute && (
+              <button
+                type="button"
+                className="map-check-route"
+                title="Проверить маршрут"
+                aria-label="Проверить маршрут"
+                disabled={hasDraft}
+                onClick={() => toggleRoute(true)}
+              >
+                <Route size={15} aria-hidden /> Маршрут
+              </button>
             )}
           </div>
-        </div>
-      )}
-      {!preview && (selectedZone || selectedPoi) && (
-        <div className="map-access-controls">
-          <button
-            type="button"
-            className="btn-secondary"
-            aria-pressed={pickingAccess}
-            onClick={() => setPickingAccess((v) => !v)}
-          >
-            {pickingAccess ? 'Отменить выбор входа' : 'Указать вход на карте'}
-          </button>
-          <span className="hint">
-            Вход используется для маршрута и может находиться у дорожки отдельно от центра здания.
-          </span>
-        </div>
-      )}
-      <MapOperationsEditor
-        zones={zones}
-        paths={paths}
-        pois={pois}
-        selection={selection}
-        onRoute={setRoutes}
-      />
+          <div className="map-object-list" hidden={showInspector}>
+            <label className="map-layer-search">
+              <Search size={15} aria-hidden />
+              <input
+                type="search"
+                value={layerQuery}
+                onChange={(event) => setLayerQuery(event.target.value)}
+                aria-label="Найти объект"
+                placeholder="Название или тип"
+              />
+            </label>
+            <div className="map-layer-filters" role="group" aria-label="Тип объектов">
+              {layerFilters.map(([kind, label]) => (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-pressed={kind === layerKind}
+                  onClick={() => setLayerKind(kind)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <ul className="map-layer-list">
+              {visibleLayers.length === 0 ? (
+                <li className="map-layer-empty">
+                  {layerItems.length ? 'Ничего не найдено' : 'Добавьте первый объект на карте.'}
+                  {Boolean(layerQuery || layerKind !== 'all') && (
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => {
+                        setLayerQuery('');
+                        setLayerKind('all');
+                      }}
+                    >
+                      Сбросить фильтры
+                    </button>
+                  )}
+                </li>
+              ) : (
+                visibleLayers.map((item) => {
+                  const active = activeSelection?.kind === item.kind && activeSelection.id === item.id;
+                  const Icon = layerIcons[item.kind];
+                  return (
+                    <li key={item.kind + '-' + item.id}>
+                      <button
+                        type="button"
+                        className={active ? 'map-layer-item active' : 'map-layer-item'}
+                        aria-pressed={active}
+                        disabled={hasDraft}
+                        onClick={() => selectObject(item.kind, item.id)}
+                      >
+                        <span className={'map-object-icon is-' + item.kind}>
+                          <Icon size={15} aria-hidden />
+                        </span>
+                        <span className="map-layer-name" title={item.label}>
+                          {item.label || 'Без названия'}
+                        </span>
+                        <span className="map-layer-kind">{item.group}</span>
+                      </button>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          </div>
+          {checkingRoute && (
+            <MapOperationsEditor
+              zones={zones}
+              paths={paths}
+              pois={pois}
+              selection={selection}
+              onSelect={selectObject}
+              onRoute={setRoutes}
+            />
+          )}
+          {showProperties && (
+            <div className="map-inspector" key={selection?.id}>
+              {selectedZone ? (
+                <div className="map-draw-props">
+                  <h3>{selectedZone.properties.name || 'Новая зона'}</h3>
+                  <div className="grid">
+                    <label>
+                      Название
+                      <input
+                        value={selectedZone.properties.name}
+                        onChange={(e) =>
+                          updateZone(selectedZone.properties.id, (f) => ({
+                            ...f,
+                            properties: { ...f.properties, name: e.target.value },
+                          }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      Тип
+                      <select
+                        value={selectedZone.properties.zoneType}
+                        onChange={(e) =>
+                          updateZone(selectedZone.properties.id, (f) => ({
+                            ...f,
+                            properties: { ...f.properties, zoneType: e.target.value as MapZoneType },
+                          }))
+                        }
+                      >
+                        {Object.entries(ZONE_TYPE_LABELS).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Цвет объекта
+                      <input
+                        type="color"
+                        value={selectedZone.properties.fillColor}
+                        onChange={(e) =>
+                          updateZone(selectedZone.properties.id, (f) => ({
+                            ...f,
+                            properties: { ...f.properties, fillColor: e.target.value },
+                          }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      Непрозрачность · {Math.round((selectedZone.properties.fillOpacity ?? 1) * 100)}%
+                      <input
+                        type="range"
+                        min="0.05"
+                        max="1"
+                        step="0.05"
+                        value={selectedZone.properties.fillOpacity ?? 1}
+                        onChange={(e) =>
+                          updateZone(selectedZone.properties.id, (f) => ({
+                            ...f,
+                            properties: { ...f.properties, fillOpacity: Number(e.target.value) },
+                          }))
+                        }
+                      />
+                    </label>
+                    <p className="hint">
+                      Высота в 3D зависит от типа объекта и сейчас составляет{' '}
+                      {buildingHeight(selectedZone.properties)} м.
+                    </p>
+                    <label className="map-draw-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={selectedZone.properties.accessRestricted === true}
+                        onChange={(e) =>
+                          updateZone(selectedZone.properties.id, (f) => ({
+                            ...f,
+                            properties: { ...f.properties, accessRestricted: e.target.checked },
+                          }))
+                        }
+                      />
+                      Закрыто для посетителей
+                    </label>
+                  </div>
+                  <details className="map-zone-image-controls">
+                    <summary>Изображение на объекте</summary>
+                    <div className="map-zone-image-row">
+                      <label className="file-label">
+                        PNG, JPEG или WebP
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          disabled={zoneImageUploading}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.currentTarget.value = '';
+                            if (file) void uploadZoneFillImage(selectedZone.properties.id, file);
+                          }}
+                        />
+                      </label>
+                      {selectedZone.properties.fillImageUrl ? (
+                        <button
+                          type="button"
+                          className="link-button danger"
+                          onClick={() =>
+                            updateZone(selectedZone.properties.id, (f) => ({
+                              ...f,
+                              properties: {
+                                ...f.properties,
+                                fillImageUrl: undefined,
+                                fillImageOpacity: undefined,
+                                fillImageRotation: undefined,
+                              },
+                            }))
+                          }
+                        >
+                          Удалить фон
+                        </button>
+                      ) : null}
+                    </div>
+                    {selectedZone.properties.fillImageUrl ? (
+                      <>
+                        <img
+                          src={selectedZone.properties.fillImageUrl}
+                          alt="Превью фона зоны"
+                          className="map-zone-image-preview"
+                        />
+                        <label>
+                          Непрозрачность фона ·{' '}
+                          {Math.round((selectedZone.properties.fillImageOpacity ?? 0.92) * 100)}%
+                          <input
+                            type="range"
+                            min={0.2}
+                            max={1}
+                            step={0.05}
+                            value={selectedZone.properties.fillImageOpacity ?? 0.92}
+                            onChange={(e) =>
+                              updateZone(selectedZone.properties.id, (f) => ({
+                                ...f,
+                                properties: {
+                                  ...f.properties,
+                                  fillImageOpacity: Number(e.target.value),
+                                },
+                              }))
+                            }
+                          />
+                        </label>
+                        <label>
+                          Поворот картинки (°)
+                          <input
+                            type="number"
+                            step="1"
+                            value={Math.round(
+                              selectedZone.properties.fillImageRotation ??
+                                polygonLabelLayout(selectedZone).rotation,
+                            )}
+                            onChange={(e) =>
+                              updateZone(selectedZone.properties.id, (f) => ({
+                                ...f,
+                                properties: {
+                                  ...f.properties,
+                                  fillImageRotation: clamp(Number(e.target.value), -180, 180),
+                                },
+                              }))
+                            }
+                          />
+                        </label>
+                      </>
+                    ) : (
+                      <p className="hint">
+                        Изображение размещается поверх объекта. Его поворот и прозрачность можно
+                        настроить.
+                      </p>
+                    )}
+                  </details>
+                  <div className="map-transform-tools">
+                    <span className="hint">Сдвиг на метр</span>
+                    {(
+                      [
+                        [1, 0, '↑ 1 м'],
+                        [0, -1, '← 1 м'],
+                        [-1, 0, '↓ 1 м'],
+                        [0, 1, '→ 1 м'],
+                      ] as const
+                    ).map(([north, east, label]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        className="btn-secondary btn-mini"
+                        onClick={() => {
+                          const center = featureCenter(selectedZone),
+                            next = nudgeLatLng(center[1], center[0], north, east);
+                          moveZoneGroup(selectedZone.properties.id, [
+                            next.lng - center[0],
+                            next.lat - center[1],
+                          ]);
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {layout ? (
+                    <div className="overlay-controls">
+                      <label>
+                        Ширина (м)
+                        <input
+                          type="number"
+                          value={Math.round(layout.widthMeters)}
+                          onChange={(e) => {
+                            const widthMeters = clamp(Number(e.target.value), 2, 2500);
+                            const nextLayout = { ...layout, widthMeters };
+                            updateZone(selectedZone.properties.id, (f) => ({
+                              ...f,
+                              properties: { ...f.properties, layout: nextLayout },
+                              geometry: rectToPolygon(nextLayout),
+                            }));
+                          }}
+                        />
+                      </label>
+                      <label>
+                        Длина (м)
+                        <input
+                          type="number"
+                          value={Math.round(layout.heightMeters)}
+                          onChange={(e) => {
+                            const heightMeters = clamp(Number(e.target.value), 2, 2500);
+                            const nextLayout = { ...layout, heightMeters };
+                            updateZone(selectedZone.properties.id, (f) => ({
+                              ...f,
+                              properties: { ...f.properties, layout: nextLayout },
+                              geometry: rectToPolygon(nextLayout),
+                            }));
+                          }}
+                        />
+                      </label>
+                      <label>
+                        Поворот (°)
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={layout.rotation}
+                          onChange={(e) => {
+                            const rotation = clamp(Number(e.target.value), -180, 180);
+                            const nextLayout = { ...layout, rotation };
+                            updateZone(selectedZone.properties.id, (f) => ({
+                              ...f,
+                              properties: { ...f.properties, layout: nextLayout },
+                              geometry: rectToPolygon(nextLayout),
+                            }));
+                          }}
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <div className="map-transform-tools">
+                      <span className="hint">Поворот и масштаб</span>
+                      <button
+                        type="button"
+                        className="btn-secondary btn-mini"
+                        onClick={() => rotateZoneGroup(selectedZone, 5, 1)}
+                      >
+                        ↶ 5°
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary btn-mini"
+                        onClick={() => rotateZoneGroup(selectedZone, -5, 1)}
+                      >
+                        ↷ 5°
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary btn-mini"
+                        onClick={() => rotateZoneGroup(selectedZone, 0, 0.95)}
+                      >
+                        Уменьшить на 5%
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary btn-mini"
+                        onClick={() => rotateZoneGroup(selectedZone, 0, 1.05)}
+                      >
+                        Увеличить на 5%
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
+              {selectedPath ? (
+                <div className="map-draw-props">
+                  <h3>{selectedPath.properties.name || 'Линия'}</h3>
+                  <div className="grid">
+                    <label>
+                      Название
+                      <input
+                        value={selectedPath.properties.name ?? ''}
+                        onChange={(e) =>
+                          updatePath(selectedPath.properties.id, (f) => ({
+                            ...f,
+                            properties: { ...f.properties, name: e.target.value },
+                          }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      Тип
+                      <select
+                        value={selectedPath.properties.pathKind ?? 'road'}
+                        onChange={(e) =>
+                          updatePath(selectedPath.properties.id, (f) => ({
+                            ...f,
+                            properties: {
+                              ...f.properties,
+                              pathKind: e.target.value as MapPathProperties['pathKind'],
+                            },
+                          }))
+                        }
+                      >
+                        {Object.entries(PATH_KIND_LABELS).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="map-draw-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={selectedPath.properties.routingOnly === true}
+                        onChange={(e) =>
+                          updatePath(selectedPath.properties.id, (f) => ({
+                            ...f,
+                            properties: { ...f.properties, routingOnly: e.target.checked },
+                          }))
+                        }
+                      />
+                      Только для навигации (не рисовать дорогу)
+                    </label>
+                    <label className="map-draw-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={selectedPath.properties.closed === true}
+                        onChange={(e) =>
+                          updatePath(selectedPath.properties.id, (f) => ({
+                            ...f,
+                            properties: { ...f.properties, closed: e.target.checked },
+                          }))
+                        }
+                      />
+                      Временно закрыта для маршрутов
+                    </label>
+                  </div>
+                </div>
+              ) : null}
+
+              {selectedPoi && (
+                <div className="map-draw-props">
+                  <h3>{selectedPoi.properties.name || 'Новая точка'}</h3>
+                  <div className="grid">
+                    <label>
+                      Название точки
+                      <input
+                        value={selectedPoi.properties.name}
+                        onChange={(e) => {
+                          setPois((prev) => ({
+                            ...prev,
+                            features: prev.features.map((f) =>
+                              f.properties.id === selectedPoi.properties.id
+                                ? { ...f, properties: { ...f.properties, name: e.target.value } }
+                                : f,
+                            ),
+                          }));
+                          markDirty();
+                        }}
+                      />
+                    </label>
+                    <label>
+                      Категория точки
+                      <select
+                        value={selectedPoi.properties.category}
+                        onChange={(e) => {
+                          setPois((prev) => ({
+                            ...prev,
+                            features: prev.features.map((f) =>
+                              f.properties.id === selectedPoi.properties.id
+                                ? {
+                                    ...f,
+                                    properties: {
+                                      ...f.properties,
+                                      category: e.target.value as typeof f.properties.category,
+                                    },
+                                  }
+                                : f,
+                            ),
+                          }));
+                          markDirty();
+                        }}
+                      >
+                        {Object.entries(POI_CATEGORIES).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Статус точки
+                      <select
+                        value={selectedPoi.properties.status ?? 'unknown'}
+                        onChange={(e) => {
+                          setPois((prev) => ({
+                            ...prev,
+                            features: prev.features.map((f) =>
+                              f.properties.id === selectedPoi.properties.id
+                                ? {
+                                    ...f,
+                                    properties: {
+                                      ...f.properties,
+                                      status: e.target.value as typeof f.properties.status,
+                                    },
+                                  }
+                                : f,
+                            ),
+                          }));
+                          markDirty();
+                        }}
+                      >
+                        <option value="open">Открыто</option>
+                        <option value="closed">Закрыто</option>
+                        <option value="unknown">Не указан</option>
+                      </select>
+                    </label>
+                    {(['lng', 'lat'] as const).map((axis, index) => (
+                      <label key={axis}>
+                        {axis === 'lng' ? 'Долгота точки' : 'Широта точки'}
+                        <input
+                          type="number"
+                          step="0.000001"
+                          value={Number(selectedPoi.geometry.coordinates[index].toFixed(6))}
+                          onChange={(e) => {
+                            const value = Number(e.target.value);
+                            if (!Number.isFinite(value) || Math.abs(value) > (axis === 'lng' ? 180 : 85))
+                              return;
+                            setPois((prev) => ({
+                              ...prev,
+                              features: prev.features.map((f) =>
+                                f.properties.id === selectedPoi.properties.id
+                                  ? {
+                                      ...f,
+                                      geometry: {
+                                        type: 'Point',
+                                        coordinates: f.geometry.coordinates.map((v, i) =>
+                                          i === index ? value : v,
+                                        ),
+                                      },
+                                    }
+                                  : f,
+                              ),
+                            }));
+                            markDirty();
+                          }}
+                        />
+                      </label>
+                    ))}
+                    {selectedPoi.properties.sourceZoneId && (
+                      <p className="hint">
+                        Эта точка связана со зданием.{' '}
+                        <button
+                          type="button"
+                          className="link-button"
+                          onClick={() => selectObject('zone', selectedPoi.properties.sourceZoneId!)}
+                        >
+                          Открыть здание
+                        </button>
+                        . На карте гостей отображается здание без дублирующей метки.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+              {(selectedZone || selectedPoi) && (
+                <div className="map-access-controls">
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    aria-pressed={pickingAccess}
+                    onClick={() => setPickingAccess((v) => !v)}
+                  >
+                    {pickingAccess ? 'Отменить выбор входа' : 'Указать вход на карте'}
+                  </button>
+                  <span className="hint">Маршрут для гостей закончится у этого входа.</span>
+                </div>
+              )}
+              <div className="map-object-actions">
+                <button type="button" className="btn-secondary btn-mini" onClick={duplicateSelection}>
+                  <Copy size={15} aria-hidden /> Дублировать
+                </button>
+                <button
+                  type="button"
+                  className="link-button danger"
+                  title="Удалить (Del)"
+                  onClick={deleteSelection}
+                >
+                  <Trash2 size={15} aria-hidden /> Удалить
+                </button>
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+    );
+
+  return (
+    <div ref={editorRef} className="panel map-draw-editor" tabIndex={-1}>
+      <MapLeaveGuard dirty={(dirty || hasDraft) && !submitted} />
+      {toolbar}
+      {workspace}
       <form
         action={async (formData) => {
           setSubmitted(true);
@@ -1316,17 +1669,48 @@ export function MapDrawEditor({
         <input type="hidden" name="mapZones" value={zonesJson} />
         <input type="hidden" name="mapPaths" value={pathsJson} />
         <input type="hidden" name="mapPois" value={poisJson} />
-        {dirty ? (
-          <SubmitButton>Сохранить карту</SubmitButton>
+        <input type="hidden" name="venueObjects" value={objectsJson} />
+        <div className="map-totals">
+          {view === 'model' ? (
+            <span>
+              <Box size={15} aria-hidden /> 3D-объекты с правками <b>{Object.keys(objects).length}</b>
+            </span>
+          ) : (
+            <>
+              <span>
+                <Pentagon size={15} aria-hidden /> Зоны <b>{zones.features.length}</b>
+              </span>
+              <span>
+                <Waypoints size={15} aria-hidden /> Линии <b>{paths.features.length}</b>
+              </span>
+              <span>
+                <MapPin size={15} aria-hidden /> Точки <b>{pois.features.length}</b>
+              </span>
+            </>
+          )}
+        </div>
+        <span className="map-save-state" role="status">
+          {zoneImageUploading ? (
+            'Загружаем изображение…'
+          ) : hasDraft ? (
+            'Завершите фигуру в редакторе 2D'
+          ) : dirty ? (
+            'Есть изменения'
+          ) : (
+            <>
+              <CircleCheck size={15} aria-hidden /> Нет изменений
+            </>
+          )}
+        </span>
+        {dirty && !hasDraft && !zoneImageUploading ? (
+          <SubmitButton>
+            <Save size={16} aria-hidden /> Сохранить карту
+          </SubmitButton>
         ) : (
           <button type="button" className="btn-primary" disabled>
-            Нет изменений
+            <Save size={16} aria-hidden /> Сохранить карту
           </button>
         )}
-        <span className="hint" role="status">
-          {dirty ? 'Есть несохранённые изменения · ' : ''}Зон: {zones.features.length} · Линий:{' '}
-          {paths.features.length} · Точек: {pois.features.length}
-        </span>
         <ContentRevision />
       </form>
     </div>

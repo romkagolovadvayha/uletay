@@ -1,10 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { cubicBezier, useReducedMotion } from 'react-native-reanimated';
-import { colors } from '../theme/colors';
+import { useReducedMotion } from 'react-native-reanimated';
+import { dateTab } from '../theme/pillTab';
 import { appFont } from '../theme/typography';
+import { pillStyles } from '../theme/pillStyles';
 import { MotionPressable } from './MotionPressable';
-
 
 export type FilterTab<T extends string = string> = {
   id: T;
@@ -25,54 +25,83 @@ export type FilterTabsProps<T extends string = string> = {
   surface?: boolean;
 };
 
-export function FilterTabs<T extends string>({ items, value, onChange, label, layout = 'row', role = 'tablist', inset = 0, surface = false }: FilterTabsProps<T>) {
+export function FilterTabs<T extends string>({
+  items, value, onChange, label, layout = 'row', role = 'tablist', inset = 0, surface = false,
+}: FilterTabsProps<T>) {
   const scroll = useRef<ScrollView>(null);
   const positions = useRef(new Map<T, { x: number; width: number }>());
   const [width, setWidth] = useState(0);
   const reduceMotion = useReducedMotion();
-  useEffect(() => {
+  const revealSelected = useCallback(() => {
     const selected = positions.current.get(value);
-    if (layout === 'row' && selected && width) {
-      scroll.current?.scrollTo({ x: Math.max(0, selected.x - (width - selected.width) / 2), animated: !reduceMotion });
-    }
-  }, [value, width, layout, reduceMotion]);
-  const choices = <View accessibilityRole={role} accessibilityLabel={label} style={[styles.track, layout === 'dates' && styles.dateTrack]}>
-    {items.map(item => {
-      const active = item.id === value;
-      return <View key={item.id} onLayout={event => positions.current.set(item.id, event.nativeEvent.layout)} style={layout === 'dates' ? styles.dateSlot : undefined}>
-        <MotionPressable accessibilityRole={role === 'radiogroup' ? 'radio' : 'tab'}
-          accessibilityLabel={item.accessibilityLabel ?? item.label}
-          accessibilityState={role === 'radiogroup' ? { checked: active } : { selected: active }}
-          onPress={() => onChange(item.id)}>
-          <Animated.View style={[styles.choice, surface && styles.surface, layout === 'dates' && styles.dateChoice,
-            { backgroundColor: active ? (layout === 'dates' ? colors.liveSurface : 'rgba(68,68,74,0.94)') : surface ? 'rgba(36,36,40,0.94)' : colors.surfaceMuted,
-              borderColor: active ? (layout === 'dates' ? colors.live : 'rgba(255,255,255,0.2)') : colors.border,
-              transitionProperty: ['backgroundColor', 'borderColor'], transitionDuration: reduceMotion ? 0 : 140,
-              transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1) }]}>
-            <Text style={[styles.label, layout === 'dates' && styles.dateLabel, active && styles.active]}>{item.label}</Text>
-            {item.caption ? <Text style={[styles.caption, active && styles.active]}>{item.caption}</Text> : null}
-            {item.detail ? <Text style={[styles.caption, active && styles.active]}>{item.detail}</Text> : null}
-          </Animated.View>
-        </MotionPressable>
-      </View>;
-    })}
-  </View>;
-  return layout === 'dates' ? <View style={{ paddingHorizontal: inset }}>{choices}</View>
-    : <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-      onLayout={event => setWidth(event.nativeEvent.layout.width)} style={styles.scroll}
-      contentContainerStyle={[styles.scrollContent, { paddingHorizontal: inset + 3 }]}>{choices}</ScrollView>;
+    if (!selected || !width) return;
+    scroll.current?.scrollTo({
+      x: Math.max(0, selected.x - (width - selected.width) / 2),
+      animated: !reduceMotion,
+    });
+  }, [value, width, reduceMotion]);
+
+  useEffect(revealSelected, [revealSelected]);
+
+  const dates = layout === 'dates';
+  const track = (
+    <View accessibilityRole={role} accessibilityLabel={label}
+      style={[pillStyles.row, styles.track, dates && styles.dates, { paddingHorizontal: inset }]}>
+      {items.map(item => {
+        const active = value === item.id;
+        const text = [item.label, item.caption, item.detail].filter(Boolean).join(' ');
+        const labelStyle = [pillStyles.label, active && pillStyles.selectedLabel];
+        return (
+          <MotionPressable key={item.id} accessibilityRole={role === 'radiogroup' ? 'radio' : 'tab'}
+            accessibilityState={role === 'radiogroup' ? { checked: active } : { selected: active }}
+            accessibilityLabel={item.accessibilityLabel ?? text}
+            hitSlop={{ top: 4, bottom: 4 }}
+            onLayout={dates ? undefined : event => {
+              positions.current.set(item.id, event.nativeEvent.layout);
+              if (active) revealSelected();
+            }}
+            onPress={() => onChange(item.id)}
+            style={[pillStyles.tab, dates && styles.date, surface && !active && styles.mapSurface, active && pillStyles.selected]}>
+            {dates ? (
+              <>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[labelStyle, styles.day]}>{item.label}</Text>
+                {item.caption && <Text numberOfLines={1} adjustsFontSizeToFit style={labelStyle}>{item.caption}</Text>}
+                {item.detail && (
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={[labelStyle, styles.weekday, !active && styles.muted]}>
+                    {item.detail}
+                  </Text>
+                )}
+              </>
+            ) : <Text numberOfLines={1} style={labelStyle}>{text}</Text>}
+          </MotionPressable>
+        );
+      })}
+    </View>
+  );
+
+  if (dates) return track;
+  return (
+    <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled" style={styles.scroll}
+      onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+      {track}
+    </ScrollView>
+  );
 }
+
 const styles = StyleSheet.create({
   scroll: { flexGrow: 0, flexShrink: 0 },
-  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 3 },
-  track: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
-  dateTrack: { width: '100%', gap: 6, paddingVertical: 3 },
-  dateSlot: { flex: 1, minWidth: 0 },
-  choice: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1, borderRadius: 999, justifyContent: 'center', alignItems: 'center', gap: 1 },
-  surface: { backgroundColor: 'rgba(36,36,40,0.94)' },
-  dateChoice: { minHeight: 76, paddingHorizontal: 2, paddingVertical: 9, borderRadius: 18, borderCurve: 'continuous' },
-  label: { ...appFont('medium'), fontSize: 15, lineHeight: 20, color: colors.textSecondary, includeFontPadding: false },
-  dateLabel: { ...appFont('bold'), fontSize: 22, lineHeight: 26, fontVariant: ['tabular-nums'] },
-  caption: { ...appFont('medium'), fontSize: 12, lineHeight: 16, color: colors.textSecondary, includeFontPadding: false },
-  active: { color: colors.text },
+  track: { paddingVertical: 4 },
+  dates: { width: '100%', maxWidth: dateTab.maxRowWidth, gap: dateTab.gap },
+  date: {
+    flex: 1, minWidth: 0, minHeight: dateTab.minHeight, borderRadius: dateTab.radius,
+    paddingHorizontal: 2, paddingVertical: dateTab.paddingY,
+  },
+  day: {
+    ...appFont('bold'), fontVariant: ['tabular-nums'],
+    fontSize: dateTab.daySize, lineHeight: dateTab.dayLineHeight,
+  },
+  weekday: { letterSpacing: 0.4 },
+  muted: { opacity: 0.72 },
+  mapSurface: { backgroundColor: 'rgba(28,18,26,.74)' },
 });

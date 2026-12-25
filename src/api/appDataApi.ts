@@ -7,6 +7,7 @@ import { validateAppData } from '../../shared/app-data-validation';
 
 // Keep this key stable: a new app/festival edition must not erase the last usable snapshot.
 export const APP_DATA_CACHE_KEY = '@uletay_api_cache_v5';
+export const APP_DATA_VERIFIED_KEY = APP_DATA_CACHE_KEY + '_verified';
 /** Payload is ~1MB+; cold mobile links often need well over 8s. */
 const FETCH_TIMEOUT_MS = 25_000;
 const FETCH_RETRY_DELAYS_MS = [0, 1_200] as const;
@@ -16,12 +17,20 @@ let persistedData: AppData | null = null;
 let inFlight: Promise<CachedAppData | null> | null = null;
 
 /** Shared by synchronous web hydration and AsyncStorage on native. No expiry offline. */
-export function parseCachedAppData(raw: string | null): CachedAppData | null {
+export function parseCachedAppData(raw: string | null, verification?: string | null): CachedAppData | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
     if (!Number.isFinite(parsed?.fetchedAt) || !validateAppData(parsed?.data)) return null;
-    return { data: normalizeAppData(parsed.data), fetchedAt: parsed.fetchedAt };
+    // Ignore stale metadata if the catalog has since changed. Invalid metadata
+    // must never make the main offline copy unreadable.
+    let fetchedAt = parsed.fetchedAt;
+    if (verification && parsed.data.revision) {
+      const [revision, checked] = verification.split(':');
+      const time = Number(checked);
+      if (revision === parsed.data.revision && Number.isFinite(time) && time > fetchedAt && time <= Date.now()) fetchedAt = time;
+    }
+    return { data: normalizeAppData(parsed.data), fetchedAt };
   } catch {
     return null;
   }
@@ -58,7 +67,11 @@ export type AppDataRefreshResult =
 
 async function readStorageCache(): Promise<CachedAppData | null> {
   try {
-    return parseCachedAppData(await AsyncStorage.getItem(APP_DATA_CACHE_KEY));
+    const [raw, checked] = await Promise.all([
+      AsyncStorage.getItem(APP_DATA_CACHE_KEY),
+      AsyncStorage.getItem(APP_DATA_VERIFIED_KEY).catch(() => null),
+    ]);
+    return parseCachedAppData(raw, checked);
   } catch {
     return null;
   }
@@ -67,6 +80,23 @@ async function readStorageCache(): Promise<CachedAppData | null> {
 async function writeStorageCache(cache: CachedAppData): Promise<void> {
   await AsyncStorage.setItem(APP_DATA_CACHE_KEY, JSON.stringify(cache));
   persistedData = cache.data;
+}
+
+// A successful poll can be memory-only (private browsing, storage quota). Confirm
+// the actual saved snapshot before offering it as available after a restart.
+export async function saveFestivalSnapshot(snapshot: CachedAppData): Promise<boolean> {
+  if (snapshot !== memoryCache || !snapshot.fetchedAt) return false;
+  try {
+    // A 304 also verifies the current data. Persist its timestamp on explicit demand.
+    const matches = (saved: CachedAppData | null) =>
+      saved?.fetchedAt === snapshot.fetchedAt && saved.data.revision === snapshot.data.revision;
+    if (matches(await readStorageCache())) return true;
+    if (snapshot !== memoryCache) return false;
+    await writeStorageCache(snapshot);
+    return matches(await readStorageCache());
+  } catch {
+    return false;
+  }
 }
 
 function needsRefresh(cache: CachedAppData | null, force: boolean): boolean {
@@ -152,6 +182,10 @@ export async function fetchAndCacheAppData(): Promise<CachedAppData | null> {
     try {
       // Also retry a previously failed write after a 304 / unchanged response.
       if (persistedData !== data) await writeStorageCache(cache);
+      else if (data.revision) {
+        // Persist a successful 304 across restarts without rewriting a 1 MB catalog.
+        await AsyncStorage.setItem(APP_DATA_VERIFIED_KEY, data.revision + ':' + cache.fetchedAt);
+      }
     } catch {
       // Quota / private mode on mobile Safari: keep the in-memory snapshot for this session.
     }

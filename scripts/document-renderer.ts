@@ -369,6 +369,10 @@ function renderRouteHtml(template: string, route: GeneratedRoute, data: AppData)
   if (route.path === '/') {
     html = html.replace('</head>', '<link rel="preload" as="image" href="/hero-video-poster.webp" fetchpriority="high">\n</head>');
   }
+  if (route.path === '/map') {
+    // Download alongside the application and catalog on direct visits.
+    html = html.replace('</head>', '<link rel="preload" href="/venue-scene.html" as="fetch" crossorigin="anonymous">\n</head>');
+  }
   if (data.revision) html = setMeta(html, 'name', 'uletay-revision', data.revision);
   html = setTitle(html, route.meta.title);
   html = setMeta(html, 'name', 'description', truncate(plainText(route.meta.description), 160));

@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
     maxWidth: '46%',
   },
   nextTime: {
-    ...performanceTimeWeightStyle('extraBold'),
+    ...performanceTimeWeightStyle('bold'),
   },
   nextDate: {},
   nextMain: {

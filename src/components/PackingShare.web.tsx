@@ -15,7 +15,7 @@ export function PackingShare({ open, onClose, text, remaining, onRemainingChange
     if (!canShare) { void copy(); return; }
     void navigator.share({ title: 'Собраться на Улетай', text }).catch(error => { if (error.name !== 'AbortError') void copy(); });
   } }]}>
-    <div className="fest-packing-share-options" role="group" aria-label="Что отправить">{[[false, 'Весь список'], [true, 'Осталось']].map(([value, label]) => <button key={String(value)} type="button" className="fest-pill" aria-pressed={remaining === value} data-active={remaining === value} onClick={() => { setStatus(''); onRemainingChange(value as boolean); }}>{label}</button>)}</div>
+    <div className="fest-packing-share-options" role="group" aria-label="Что отправить">{[[false, 'Весь список'], [true, 'Осталось']].map(([value, label]) => <button key={String(value)} type="button" className="fest-section-tab" aria-pressed={remaining === value} data-active={remaining === value} onClick={() => { setStatus(''); onRemainingChange(value as boolean); }}>{label}</button>)}</div>
     <textarea className="fest-packing-share-text" aria-label="Список для отправки" ref={field} readOnly value={text} />
     {status ? <p className="fest-muted" role="status">{status}</p> : null}
   </LiquidDialog>;

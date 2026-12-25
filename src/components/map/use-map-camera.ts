@@ -13,8 +13,8 @@ export function useMapCamera(onMapReady: FestivalMapViewProps['onMapReady']) {
     };
     return { showFestival: () => run(camera => camera.showFestival?.()),
       zoomBy: delta => run(camera => camera.zoomBy?.(delta)),
-      flyTo: (lat, lng, zoom) => run(camera => camera.flyTo(lat, lng, zoom)),
-      fitRoute: coordinates => run(camera => camera.fitRoute(coordinates)) };
+      flyTo: (lat, lng, zoom, sheetHeight) => run(camera => camera.flyTo(lat, lng, zoom, sheetHeight)),
+      fitRoute: (coordinates, sheetHeight) => run(camera => camera.fitRoute(coordinates, sheetHeight)) };
   }, []);
   useEffect(() => { onMapReady?.(api); }, [onMapReady, api]);
   return useMemo(() => (camera: FestivalMapApi | null) => {

@@ -21,7 +21,9 @@ const cacheKey = '@uletay_api_cache_v5';
 const oldRevision = 'a'.repeat(64);
 const newRevision = 'b'.repeat(64);
 const oldData = { ...seed, revision: oldRevision };
-const nextData = { ...seed, festival: { ...seed.festival, name: 'Изменено в админке' }, revision: newRevision };
+const venueObjects = { 42: { dx: -3, dz: 10, angle: 45, scale: 1.25, lift: 0 } };
+const nextData = { ...seed, festival: { ...seed.festival, name: 'Изменено в админке' },
+  festivalMap: { ...seed.festivalMap, venueObjects }, revision: newRevision };
 const serializedData = (data) => JSON.parse(JSON.stringify(data));
 
 function client(initialData = oldData, savedValues) {
@@ -76,7 +78,12 @@ const unchanged = await c.api.refreshAppDataInBackground();
 assert.equal(unchanged.status, 'fresh');
 assert.equal(c.requests.at(-1).init.headers['If-None-Match'], `"${newRevision}"`);
 assert.equal(unchanged.cached.data, changed.cached.data, 'Unchanged content retains its object identity');
-assert.equal(c.writes.length, 1, '304 must not rewrite the entire catalog to storage');
+assert.equal(c.writes.filter(key => key === cacheKey).length, 1, '304 must not rewrite the entire catalog to storage');
+const coldChecked = client(null, c.values);
+coldChecked.advance(30_000);
+assert.equal((await coldChecked.api.readCachedAppData()).fetchedAt, unchanged.cached.fetchedAt, '304 persists the last success across restarts');
+assert.deepEqual(serializedData((await coldChecked.api.readCachedAppData()).data.festivalMap.venueObjects),
+  venueObjects, 'The last published 3D layout survives an offline restart');
 
 c.respond(async () => Response.json(oldData, { headers: { 'X-Uletay-Offline': '1' } }));
 const fallback = await c.api.refreshAppDataInBackground(true);
@@ -134,10 +141,31 @@ storageFailure.failWrites(true);
 storageFailure.respond(async () => Response.json(nextData));
 assert.equal((await storageFailure.api.refreshAppDataInBackground(true)).cached.data.revision, newRevision);
 assert.equal(storageFailure.values.has(cacheKey), false);
+assert.equal(await storageFailure.api.saveFestivalSnapshot(await storageFailure.api.readCachedAppData()), false,
+  'A quota failure must never result in a success message');
 storageFailure.failWrites(false);
 storageFailure.respond(async () => new Response(null, { status: 304 }));
 await storageFailure.api.refreshAppDataInBackground(true);
 assert.equal(JSON.parse(storageFailure.values.get(cacheKey)).data.revision, newRevision, 'An unchanged response retries a previously failed disk write');
 assert.equal((await client(null, storageFailure.values).api.readCachedAppData()).data.revision, newRevision);
 
+const download = client();
+download.advance(60_000);
+download.respond(async () => new Response(null, { status: 304 }));
+const verified = await download.api.refreshAppDataInBackground(true);
+assert.equal(await download.api.saveFestivalSnapshot(verified.cached), true);
+const checkedDownload = client(null, download.values);
+checkedDownload.advance(60_000);
+assert.equal((await checkedDownload.api.readCachedAppData()).fetchedAt, verified.cached.fetchedAt,
+  'A manual download of unchanged content persists the successful verification time');
+download.advance(60_000);
+download.respond(async () => Response.json(nextData));
+const latest = await download.api.refreshAppDataInBackground(true);
+assert.equal(await download.api.saveFestivalSnapshot(verified.cached), false, 'Never overwrite newer content');
+assert.equal(await download.api.saveFestivalSnapshot(latest.cached), true);
+download.respond(async () => new Response(null, { status: 422 }));
+assert.equal((await download.api.refreshAppDataInBackground(true)).status, 'failed');
+assert.equal(JSON.parse(download.values.get(cacheKey)).data.revision, newRevision);
+assert.equal(download.values.get('favorites'), 'keep-me');
+console.log('PASS: verified manual downloads, quota errors and failed retries.');
 console.log('App data cache: cold offline starts, all catalog sections, reconnect, malformed data, persistence retries, 304 and concurrent refresh passed.');

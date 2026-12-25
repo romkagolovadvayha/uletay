@@ -1,135 +1,29 @@
 import { ios, webStyle } from '../theme/ios';
 import { Ionicons } from '@expo/vector-icons';
-import React, { createElement, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import React from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useNotificationSettings } from '../context/NotificationSettingsContext';
 import { colors } from '../theme/colors';
-import { motion } from '../theme/motion';
 import { radius } from '../theme/radius';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
-import { NOTIFICATION_SUBSCRIPTION_NOTICE, startWebNotificationPermissionRequest, NotificationPermissionStatus } from '../utils/favoriteNotifications';
 import { MotionPressable } from './MotionPressable';
-
-function getDisabledSubtitle(permission: NotificationPermissionStatus): string {
-  if (permission === 'unsupported') {
-    return Platform.OS==='web'?'Нужен HTTPS или браузер с поддержкой уведомлений':'Уведомления недоступны на этом устройстве';
-  }
-  if (permission === 'denied') {
-    return Platform.OS==='web'?'Разрешите уведомления в настройках устройства или браузера':'Разрешите уведомления в настройках устройства';
-  }
-  if (permission === 'in-app-only') {
-    return 'В Safari на iPhone системные push недоступны во вкладке. Напомним внутри приложения, пока сайт открыт. Для push: «Поделиться» → «На экран Домой».';
-  }
-  return 'Ответы в общем чате и напоминания за 10 минут до выступления или автограф-сессии';
-}
-
-function getEnabledSubtitle(): string {
-  if (Platform.OS === 'web') {
-    return 'Новости, ответы в общем чате и напоминания будут приходить, даже когда сайт закрыт. На iPhone требуется версия с экрана «Домой».';
-  }
-  return 'Новости, ответы в общем чате, напоминания за 10 минут и карточка избранного события с таймером на экране блокировки';
-}
-
-type EnableButtonProps = {
-  busy: boolean;
-  disabled: boolean;
-  onEnable: (webPermissionPromise?: Promise<NotificationPermission> | null) => void;
-};
-
-function EnableButton({ busy, disabled, onEnable }: EnableButtonProps) {
-  const [webPressed, setWebPressed] = useState(false);
-  const reduceMotion = useReducedMotion();
-
-  if (Platform.OS === 'web') {
-    return createElement(
-      'button',
-      {
-        type: 'button',
-        'data-uletay-control': 'default',
-        disabled: disabled || busy,
-        onPointerDown: () => setWebPressed(true),
-        onPointerUp: () => setWebPressed(false),
-        onPointerLeave: () => setWebPressed(false),
-        onPointerCancel: () => setWebPressed(false),
-        onClick: (event: MouseEvent) => {
-          setWebPressed(false);
-          event.preventDefault();
-          if (disabled || busy) {
-            return;
-          }
-          const webPermissionPromise = startWebNotificationPermissionRequest();
-          onEnable(webPermissionPromise);
-        },
-        style: {
-          position: 'relative',
-          backgroundColor: colors.primary,
-          borderRadius: radius.pill,
-          paddingTop: 12,
-          paddingBottom: 12,
-          paddingLeft: 16,
-          paddingRight: 16,
-          minHeight: 50,
-          width: '100%',
-          border: 'none',
-          cursor: disabled || busy ? 'not-allowed' : 'pointer',
-          opacity: disabled || busy ? 0.45 : 1,
-          fontFamily: typography.button.fontFamily,
-          fontSize: 17,
-          fontWeight: '600',
-          color: colors.primaryText,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          transform: webPressed && !reduceMotion && !disabled && !busy ? 'scale(0.97)' : 'scale(1)',
-          transition: reduceMotion
-            ? 'none'
-            : motion.pressTransitionCss,
-        },
-      },
-      busy
-        ? createElement(ActivityIndicator, {
-            size: 'small',
-            color: colors.primaryText,
-            accessibilityLabel: 'Включаем уведомления',
-          })
-        : 'Включить уведомления',
-    );
-  }
-
-  return (
-    <MotionPressable
-      accessibilityRole="button"
-      disabled={disabled || busy}
-      onPress={() => onEnable(undefined)}
-      style={[
-        styles.enableButton,
-        (disabled || busy) && styles.enableButtonDisabled,
-      ]}
-    >
-      {busy ? (
-        <ActivityIndicator
-          size="small"
-          color={colors.primaryText}
-          accessibilityLabel="Включаем уведомления"
-        />
-      ) : (
-        <Text style={styles.enableLabel}>Включить уведомления</Text>
-      )}
-    </MotionPressable>
-  );
-}
 
 export function FavoriteNotificationsCard() {
   const { enabled, permission, ready, busy, feedback, enableNotifications, disableNotifications } =
     useNotificationSettings();
 
-  const enableDisabled = busy || permission === 'denied' || permission === 'unsupported';
+  const enableDisabled = permission === 'denied' || permission === 'unsupported';
 
   if (!ready) {
     return null;
   }
+
+  const description = permission === 'denied'
+    ? 'Разреши уведомления в настройках устройства.'
+    : permission === 'unsupported'
+      ? 'На этом устройстве уведомления недоступны.'
+      : 'Присылаем новости и напоминаем о событиях за 10 минут до начала.';
 
   if (enabled) {
     return (
@@ -138,7 +32,7 @@ export function FavoriteNotificationsCard() {
           <Ionicons name="notifications" size={22} color={colors.primary} />
           <View style={styles.textWrap}>
             <Text style={styles.title}>Push-уведомления включены</Text>
-            <Text style={styles.subtitle}>{getEnabledSubtitle()}</Text>
+            <Text style={styles.subtitle}>Напомним о событиях за 10 минут до начала.</Text>
           </View>
         </View>
         <MotionPressable
@@ -166,32 +60,25 @@ export function FavoriteNotificationsCard() {
       <View style={styles.row}>
         <Ionicons name="notifications-outline" size={22} color={colors.textSecondary} />
         <View style={styles.textWrap}>
-        <Text style={styles.title}>Push-уведомления</Text>
-          <Text style={styles.subtitle}>{getDisabledSubtitle(permission)}</Text>
+          <Text style={styles.title}>Уведомления о событиях</Text>
+          {!feedback && <Text style={styles.subtitle}>{description}</Text>}
         </View>
       </View>
-      <Text style={styles.subtitle}>
-        {NOTIFICATION_SUBSCRIPTION_NOTICE}
-      </Text>
-      <EnableButton
-        busy={busy}
-        disabled={enableDisabled}
-        onEnable={(webPermissionPromise) => void enableNotifications(webPermissionPromise)}
-      />
+      {!enableDisabled && <MotionPressable
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={() => void enableNotifications()}
+        style={[styles.enableButton, busy && styles.enableButtonDisabled]}>
+        {busy ? <ActivityIndicator size="small" color={colors.primaryText} accessibilityLabel="Включаем уведомления"/>
+          : <Text style={styles.enableLabel}>Включить уведомления</Text>}
+      </MotionPressable>}
       {feedback ? <Text style={styles.feedback}>{feedback}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-    gap: spacing.md,
-    ...ios.card,
-  },
+  card: { gap: spacing.md },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',

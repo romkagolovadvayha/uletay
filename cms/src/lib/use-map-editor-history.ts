@@ -2,17 +2,20 @@
 
 import { useCallback, useRef, useState } from 'react';
 import type { MapPathsGeoJson, MapPoisGeoJson, MapZonesGeoJson } from '@/types';
+import type { VenueObjects } from '../../../src/types/map';
 
 export type MapLayersState = {
   zones: MapZonesGeoJson;
   paths: MapPathsGeoJson;
   pois: MapPoisGeoJson;
+  objects: VenueObjects;
 };
 
 const EMPTY_ZONES: MapZonesGeoJson = { type: 'FeatureCollection', features: [] };
 const EMPTY_PATHS: MapPathsGeoJson = { type: 'FeatureCollection', features: [] };
 
 const EMPTY_POIS: MapPoisGeoJson = { type: 'FeatureCollection', features: [] };
+const EMPTY_OBJECTS: VenueObjects = {};
 
 // Immutable snapshots share unchanged features instead of cloning hundreds of polygons per keystroke.
 const MAX_HISTORY = 40;
@@ -28,6 +31,7 @@ function isFeatureCollection(value: unknown): value is MapZonesGeoJson | MapPath
 
 export function normalizeMapLayersState(state: Partial<MapLayersState> | null | undefined): MapLayersState {
   return {
+    objects: state?.objects ?? EMPTY_OBJECTS,
     pois: isFeatureCollection(state?.pois) ? (state.pois as MapPoisGeoJson) : EMPTY_POIS,
     zones: isFeatureCollection(state?.zones) ? (state.zones as MapZonesGeoJson) : EMPTY_ZONES,
     paths: isFeatureCollection(state?.paths) ? (state.paths as MapPathsGeoJson) : EMPTY_PATHS,
@@ -40,9 +44,7 @@ export function useMapEditorHistory(initial: MapLayersState) {
   const futureRef = useRef<MapLayersState[]>([]);
   const currentRef = useRef<MapLayersState>(normalizedInitial);
 
-  const [zones, setZones] = useState(normalizedInitial.zones);
-  const [pois, setPois] = useState(normalizedInitial.pois ?? EMPTY_POIS);
-  const [paths, setPaths] = useState(normalizedInitial.paths);
+  const [layers, setCurrent] = useState(normalizedInitial);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
 
@@ -55,9 +57,7 @@ export function useMapEditorHistory(initial: MapLayersState) {
     (next: MapLayersState) => {
       const normalized = normalizeMapLayersState(next);
       currentRef.current = normalized;
-      setZones(normalized.zones);
-      setPaths(normalized.paths);
-      setPois(normalized.pois ?? EMPTY_POIS);
+      setCurrent(normalized);
       syncFlags();
     },
     [syncFlags],
@@ -123,9 +123,7 @@ export function useMapEditorHistory(initial: MapLayersState) {
     [setLayers],
   );
   return {
-    zones,
-    paths,
-    pois,
+    ...layers,
     setZones: updateZones,
     setPaths: updatePaths,
     setPois: updatePois,

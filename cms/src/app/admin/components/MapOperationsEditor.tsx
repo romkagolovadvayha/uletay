@@ -1,8 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Route } from 'lucide-react';
 import {
-  buildGraph, findInternalPathAsync, visitorPathFeatures, zoneTargetPoint, formatDistance, formatDuration,
+  buildGraph,
+  findInternalPathAsync,
+  visitorPathFeatures,
+  zoneTargetPoint,
+  formatDistance,
+  formatDuration,
   type RouteSegment,
 } from '../../../../../src/components/map/editor';
 import { selectionFeature, type MapSelection } from '@/lib/admin-map-model';
@@ -13,12 +19,14 @@ export function MapOperationsEditor({
   paths,
   pois,
   selection,
+  onSelect,
   onRoute,
 }: {
   zones: MapZonesGeoJson;
   paths: MapPathsGeoJson;
   pois: MapPoisGeoJson;
   selection: MapSelection;
+  onSelect: (kind: 'zone' | 'poi', id: string) => void;
   onRoute: (route: RouteSegment[] | undefined) => void;
 }) {
   const entrances = pois.features.filter(
@@ -48,8 +56,12 @@ export function MapOperationsEditor({
     return { components, paths: visitor.features.length };
   }, [zones, paths]);
   const selected = selectionFeature(selection, zones, paths, pois);
+  const destination =
+    selection && selection.kind !== 'path' && selected ? selection.kind + ':' + selection.id : '';
   const restricted =
-    selected && (('accessRestricted' in selected.properties && selected.properties.accessRestricted) || ('status' in selected.properties && selected.properties.status === 'closed'));
+    selected &&
+    (('accessRestricted' in selected.properties && selected.properties.accessRestricted) ||
+      ('status' in selected.properties && selected.properties.status === 'closed'));
 
   useEffect(() => {
     // Invalidate the async route result when the user edits its graph or destination.
@@ -93,35 +105,29 @@ export function MapOperationsEditor({
       );
       onRoute(route ? [{ ...route, kind: 'internal' }] : undefined);
     } catch {
-      if (run === generation.current) setResult('Не удалось проверить маршрут. Проверьте геометрию дорожек.');
+      if (run === generation.current)
+        setResult('Не удалось проверить маршрут. Проверьте геометрию дорожек.');
     } finally {
       if (run === generation.current) setBusy(false);
     }
   }
 
   return (
-    <details id="map-navigation" className="advanced-panel map-route-check">
-      <summary>
-        Проверка навигации · {validation.components}{' '}
-        {validation.components === 1 ? 'связная сеть' : 'отдельных сетей'}
-      </summary>
-      <p className="hint">
-        {validation.paths} участков для посетителей. Учитываются пересечения дорожек, закрытые участки и
-        заборы — по алгоритму приложения.
-      </p>
-      {validation.components > 1 && (
-        <p className="map-validation-error">
-          Есть отдельные сети дорожек. Проверьте маршрут к нужному объекту: число сетей само по себе не
-          определяет его доступность.
-        </p>
-      )}
+    <section id="map-navigation" className="map-route-check">
+      <h3>Проверка маршрута</h3>
       <div className="map-route-controls">
         <label>
-          Начальная точка
+          Откуда
           <select
-            value={entrances.some(p => p.properties.id === entranceId) ? entranceId : entrances[0]?.properties.id || ''}
+            disabled={!entrances.length}
+            value={
+              entrances.some((p) => p.properties.id === entranceId)
+                ? entranceId
+                : entrances[0]?.properties.id || ''
+            }
             onChange={(e) => setEntranceId(e.target.value)}
           >
+            {!entrances.length && <option value="">Нет открытых входов</option>}
             {entrances.map((p) => (
               <option key={p.properties.id} value={p.properties.id}>
                 {p.properties.name}
@@ -129,15 +135,43 @@ export function MapOperationsEditor({
             ))}
           </select>
         </label>
+        <label>
+          Куда
+          <select
+            value={destination}
+            onChange={(e) => {
+              const value = e.target.value;
+              onSelect(value.startsWith('zone:') ? 'zone' : 'poi', value.slice(value.indexOf(':') + 1));
+            }}
+          >
+            <option value="" disabled>
+              Выберите объект
+            </option>
+            <optgroup label="Точки">
+              {pois.features.map(({ properties: p }) => (
+                <option key={p.id} value={'poi:' + p.id}>
+                  {p.name || 'Точка'}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Зоны">
+              {zones.features.map(({ properties: p }) => (
+                <option key={p.id} value={'zone:' + p.id}>
+                  {p.name || 'Зона'}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </label>
         <button
           type="button"
-          className="btn-secondary"
+          className="btn-primary"
           disabled={
             busy || !entrances.length || !selected || selection?.kind === 'path' || Boolean(restricted)
           }
           onClick={() => void checkRoute()}
         >
-          {busy ? 'Проверяем…' : 'Проверить маршрут к выбранному объекту'}
+          <Route size={16} aria-hidden /> {busy ? 'Проверяем…' : 'Проверить маршрут'}
         </button>
       </div>
       <p className="hint">
@@ -145,15 +179,24 @@ export function MapOperationsEditor({
           ? 'Объект закрыт для посетителей.'
           : !entrances.length
             ? 'Добавьте открытую точку категории «Вход / КПП».'
-            : !selected || selection?.kind === 'path'
-              ? 'Выберите здание или точку на карте.'
-              : `Назначение: ${selected.properties.name}`}
+            : 'Маршрут учитывает закрытые участки, ограждения и пересечения дорожек.'}
       </p>
       {result && (
         <p role="status" className="map-route-result">
           {result}
         </p>
       )}
-    </details>
+      <div className="map-network">
+        <span>
+          Участки для гостей <b>{validation.paths}</b>
+        </span>
+        <span>
+          Сети дорожек <b>{validation.components}</b>
+        </span>
+      </div>
+      {validation.components > 1 && (
+        <p className="hint">Часть дорожек не соединена. Проверьте путь до нужного объекта.</p>
+      )}
+    </section>
   );
 }

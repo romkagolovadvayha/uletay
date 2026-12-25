@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getAppData } from '@/lib/app-data';
+import { getAppData, validateVenueObjects } from '@/lib/app-data';
 import { saveUploadedMapScheme } from '@/lib/upload';
 import type { MapPathsGeoJson, MapPoisGeoJson, MapZonesGeoJson } from '@/types';
 import { defaultOverlayFromBounds } from '@/lib/map-overlay-georef';
@@ -37,11 +37,11 @@ export async function saveMapConfig(formData: FormData) {
       : existing?.territoryBounds;
 
   data.festivalMap = {
+    ...existing,
     enabled: formData.get('enabled') === '1',
     defaultZoom: Number(formData.get('defaultZoom') ?? existing?.defaultZoom ?? 14),
     center,
     ...(territoryBounds ? { territoryBounds } : {}),
-    ...(existing?.adminOverlay ? { adminOverlay: existing.adminOverlay } : {}),
   };
 
   await saveAdminSnapshot(data, formData);
@@ -82,10 +82,10 @@ export async function uploadMapScheme(formData: FormData) {
       );
 
   data.festivalMap = {
+    ...existingMap,
     enabled: existingMap?.enabled ?? true,
     defaultZoom: existingMap?.defaultZoom ?? 14,
     center,
-    territoryBounds: existingMap?.territoryBounds,
     adminOverlay,
   };
 
@@ -118,10 +118,10 @@ export async function saveMapOverlayGeoref(formData: FormData) {
   }
 
   data.festivalMap = {
+    ...data.festivalMap,
     enabled: data.festivalMap?.enabled ?? true,
     defaultZoom: data.festivalMap?.defaultZoom ?? 14,
     center: data.festivalMap?.center ?? { lat: centerLat, lng: centerLng },
-    territoryBounds: data.festivalMap?.territoryBounds,
     adminOverlay: {
       imageUrl: existing.imageUrl,
       center: { lat: centerLat, lng: centerLng },
@@ -153,6 +153,21 @@ export async function saveMapLayers(formData: FormData) {
   data.mapPaths = parseGeoJson<MapPathsGeoJson>(formData.get('mapPaths'), 'дорожки');
 
   if (formData.has('mapPois')) data.mapPois = parseGeoJson<MapPoisGeoJson>(formData.get('mapPois'), 'точки карты');
+
+  // Older clients submit only the geographic layers. Only an explicit empty
+  // set resets all of the model edits, in the same revision as the layers.
+  if (formData.has('venueObjects')) {
+    const objects = parseGeoJson<unknown>(formData.get('venueObjects'), 'объекты 3D');
+    if (!validateVenueObjects(objects)) {
+      redirect('/admin?tab=map&error=' + encodeURIComponent('Проверьте параметры 3D-объектов.'));
+    }
+    if (Object.keys(objects).length) {
+      data.festivalMap ??= { center: { lat: 56.606975, lng: 53.622461 }, defaultZoom: 14, enabled: true };
+      data.festivalMap.venueObjects = objects;
+    } else if (data.festivalMap) {
+      delete data.festivalMap.venueObjects;
+    }
+  }
 
   await saveAdminSnapshot(data, formData);
   redirect('/admin?tab=map&ok=1');

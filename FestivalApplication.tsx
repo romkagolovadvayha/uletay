@@ -5,7 +5,6 @@ import React, { useEffect } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppDownloadBanner } from './src/components/AppDownloadBanner';
 import { ArtistWishesPreloader } from './src/components/ArtistWishesPreloader';
 import { PackingListPreloader } from './src/components/PackingListPreloader';
 import {
@@ -70,7 +69,6 @@ function AppContent() {
     <IconsReadyProvider ready={iconsReady}>
       <View style={styles.appContent}>
         <View style={[styles.navigation, demoModeActive && styles.navigationWithDemoBanner]}>
-          <AppDownloadBanner />
           <NavigationContainer
             ref={navigationRef}
             theme={navigationTheme}

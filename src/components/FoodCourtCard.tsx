@@ -4,7 +4,8 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
-import { FoodCourtVendor } from '../types';
+import { getFoodCourtPriceLabel } from '../utils/foodCourtHelpers';
+import { FoodCourtVendor, type FoodCourtMenuItem } from '../types';
 import { getRemoteImageSource, getRemoteListImageSource } from '../utils/imageSource';
 import { colors } from '../theme/colors';
 import { radius } from '../theme/radius';
@@ -18,6 +19,7 @@ type Props = {
   vendor: FoodCourtVendor;
   onPress?: () => void;
   large?: boolean;
+  dish?: FoodCourtMenuItem;
 };
 
 function getCategoryIcon(category: FoodCourtVendor['category']): keyof typeof Ionicons.glyphMap {
@@ -74,7 +76,7 @@ function FoodCourtThumbnail({ vendor, large }: { vendor: FoodCourtVendor; large?
   );
 }
 
-export function FoodCourtCard({ vendor, onPress, large }: Props) {
+export function FoodCourtCard({ vendor, onPress, large, dish }: Props) {
   const rating = useFoodRating(vendor.id);
   if (large) {
     return (
@@ -96,8 +98,9 @@ export function FoodCourtCard({ vendor, onPress, large }: Props) {
           {webLabel(vendor.name)}
         </Text>
         <Text style={styles.description} numberOfLines={2}>
-          {vendor.description}
+          {dish?.name || vendor.description}
         </Text>
+        {dish?.price || getFoodCourtPriceLabel(vendor) ? <Text style={[f.body,{fontSize:12,lineHeight:17,color:colors.primary}]}>{dish?.price || getFoodCourtPriceLabel(vendor)}</Text> : null}
       </View>
       <FoodRatingBadge rating={rating} />
     </MotionPressable>

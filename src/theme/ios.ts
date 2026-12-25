@@ -1,5 +1,6 @@
 import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 import { colors } from './colors';
+import { headerButton } from './headerButton';
 import { radius } from './radius';
 
 /** Shared refinements; omit browser-only effects from native styles. */
@@ -17,6 +18,10 @@ export function webLabel(label: string, _nativeLabel = label.toUpperCase()): str
 }
 
 export const ios = {
+  glassControl: {
+    backgroundColor: headerButton.background, minHeight: headerButton.size, borderRadius: headerButton.size / 2,
+    borderWidth: 0, ...webStyle({ backdropFilter: 'blur(22px) saturate(135%)', WebkitBackdropFilter: 'blur(22px) saturate(135%)' } as ViewStyle),
+  },
   glass: webStyle({
     backgroundColor: colors.surfaceGlass,
     borderWidth: 1,

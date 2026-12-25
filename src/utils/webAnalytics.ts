@@ -5,7 +5,7 @@ type AnalyticsWindow = Window & {
 };
 
 type Events = {
-  app_store_click: { store: 'Google Play' | 'App Store' | 'RuStore'; placement: 'banner' | 'home' };
+  app_store_click: { store: 'Google Play' | 'App Store' | 'RuStore'; placement: 'banner' | 'home' | 'settings' };
   ticket_outbound: { placement: 'rules' };
   artist_open: { artist_id: string; year?: number };
   vote_success: { year: number };

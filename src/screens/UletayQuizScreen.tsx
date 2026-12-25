@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useIsFocused } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { Asset } from 'expo-asset';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -11,16 +11,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { festivalNavigation } from '../../shared/navigation-bar';
 import { DeferredIonicons } from '../components/DeferredIonicons';
+import { LiquidDialog } from '../components/LiquidDialog';
 import { MotionPressable } from '../components/MotionPressable';
 import { QuizFrame, QuizFrameArt, type QuizFrameTone } from '../components/QuizFrame';
 import { QuizIllustration } from '../components/QuizIllustration';
 import { QuizMagicBurst } from '../components/QuizMagicBurst';
 import { quizArtwork } from '../data/quizArtwork';
 import { useIsTablet } from '../hooks/useIsTablet';
-import type { MoreStackParamList } from '../navigation/types';
 import { quizColors as c, quizStyles as s } from '../theme/quiz';
-import { createQuizGame, currentQuizQuestion, EMPTY_QUIZ_STATS, finishQuizStats, isQuizAnswerCorrect, parseQuizStats, QUIZ_AUTO_ADVANCE_MS, QUIZ_POINTS, QUIZ_STORAGE_KEY, quizReducer, type Lifeline, type QuizAction, type QuizGame, type QuizStats } from '../utils/uletayQuiz';
+import { createQuizProgressStore } from '../storage/quizProgress';
+import { createQuizGame, currentQuizQuestion, EMPTY_QUIZ_STATS, finishQuizStats, isQuizAnswerCorrect, QUIZ_AUTO_ADVANCE_MS, QUIZ_LENGTH, QUIZ_POINTS, quizReducer, type Lifeline, type QuizAction, type QuizGame, type QuizStats } from '../utils/uletayQuiz';
 
+const progress = createQuizProgressStore(AsyncStorage);
 const letters = ['A', 'B', 'C', 'D'];
 const Icon = ({ name, size = 18, color = c.gold }: { name: React.ComponentProps<typeof DeferredIonicons>['name']; size?: number; color?: string }) => <DeferredIonicons name={name} size={size} color={color} />;
 
@@ -30,7 +32,7 @@ function StartButton({ label, onPress }: { label: string; onPress: () => void })
   </MotionPressable>;
 }
 
-export function UletayQuizScreen({ navigation }: NativeStackScreenProps<MoreStackParamList, 'UletayQuiz'>) {
+export function UletayQuizScreen() {
   const window = useWindowDimensions();
   const [bounds, setBounds] = useState<{ width: number; height: number } | null>(null);
   const width = bounds?.width ?? window.width;
@@ -47,7 +49,11 @@ export function UletayQuizScreen({ navigation }: NativeStackScreenProps<MoreStac
   const focused = useIsFocused();
   const reduced = useReducedMotion();
   const [game, setGame] = useState<QuizGame | null>(null);
-  const [stats, setStats] = useState<QuizStats>(EMPTY_QUIZ_STATS);
+  const [savedRound, setSavedRound] = useState<QuizGame | null>(null);
+  const [ready, setReady] = useState(false);
+  const [temporary, setTemporary] = useState(false);
+  const [restart, setRestart] = useState(false);
+  const stats = useRef<QuizStats>(EMPTY_QUIZ_STATS);
   const recorded = useRef(false);
   const questionHeading = useRef<Text>(null);
   const finished = !!game && ['won', 'lost', 'banked'].includes(game.status);
@@ -60,20 +66,28 @@ export function UletayQuizScreen({ navigation }: NativeStackScreenProps<MoreStac
 
   useEffect(() => {
     let mounted = true;
-    void AsyncStorage.getItem(QUIZ_STORAGE_KEY).then(raw => { if (mounted) setStats(parseQuizStats(raw)); }).catch(() => {});
+    void progress.load().then(saved => {
+      if (!mounted) return;
+      stats.current = saved.stats;
+      setSavedRound(saved.round);
+      setTemporary(saved.temporary);
+      setReady(true);
+    });
     return () => { mounted = false; };
   }, []);
 
   const act = useCallback((action: QuizAction) => setGame(previous => previous ? quizReducer(previous, action) : previous), []);
   const answer = useCallback((index: number) => act({ type: 'answer', index }), [act]);
-  const start = () => {
+  const play = (next: QuizGame) => {
     recorded.current = false;
-    const next = createQuizGame(stats.discovered);
+    setRestart(false);
+    setSavedRound(null);
     setGame(next);
     // Warm every illustration in this set; image loading never interrupts a reveal.
     const uris = next.deck.map(slot => Asset.fromModule(quizArtwork[Number(slot.id.slice(-2))]).uri);
     void Image.prefetch(uris).catch(() => {});
   };
+  const start = () => play(createQuizGame(stats.current.discovered));
 
   useEffect(() => {
     if (!game || game.status !== 'checking' || !focused) return;
@@ -93,12 +107,15 @@ export function UletayQuizScreen({ navigation }: NativeStackScreenProps<MoreStac
   }, [correct, focused, revealed]);
 
   useEffect(() => {
-    if (!game || !finished || recorded.current) return;
+    if (!game || recorded.current) return;
+    if (!finished) {
+      void progress.save(stats.current, game);
+      return;
+    }
     recorded.current = true;
-    const next = finishQuizStats(stats, game);
-    setStats(next);
-    void AsyncStorage.setItem(QUIZ_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
-  }, [finished, game, stats]);
+    stats.current = finishQuizStats(stats.current, game);
+    void progress.save(stats.current, null);
+  }, [finished, game]);
 
   useEffect(() => {
     if (!focused || Platform.OS !== 'web' || !game || finished) return;
@@ -118,7 +135,6 @@ export function UletayQuizScreen({ navigation }: NativeStackScreenProps<MoreStac
     element?.focus?.({ preventScroll: true });
   }, [roundKey, focused]);
 
-  const leave = () => navigation.getParent()?.navigate('HomeTab');
   const hint = (name: Lifeline) => act({ type: 'lifeline', name });
   const status = revealed ? correct ? game?.index === 11 ? '12 из 12. Ты победил!' : 'Верно!' : `Верный ответ: ${question?.answers[0]}` : null;
 
@@ -135,18 +151,24 @@ export function UletayQuizScreen({ navigation }: NativeStackScreenProps<MoreStac
       <Path d="M0 330L500 100 1000 330M0 680L500 900 1000 680" stroke={c.gold} strokeOpacity=".035" strokeWidth="1" fill="none" />
       {Array.from({ length: 24 }, (_, i) => <Circle key={i} cx={((i * 173) % 970) + 15} cy={((i * 293) % 970) + 15} r={i % 3 ? 1 : 1.8} fill={c.gold} opacity={i % 2 ? 0.14 : 0.07} />)}
     </Svg>
-    <View style={[s.shell, Platform.OS === 'web' && s.shellColumn, small && s.shellSmall, { paddingTop: Math.max(insets.top, small ? 4 : 8), paddingBottom: menuSpace + Math.max(insets.bottom, small ? 6 : 12) }]}>
-      <View style={[s.header, small && s.headerSmall]}>
-        <MotionPressable accessibilityRole="button" accessibilityLabel="Закрыть игру" onPress={leave} style={s.close}><Icon name="close-outline" size={23} color={c.muted} /></MotionPressable>
-        {game ? <Text style={s.brand}>Знаток Улетай</Text> : <View style={s.headerSpacer} />}
-        <Text style={s.round}>{game && !finished ? `${game.index + 1} / 12` : ''}</Text>
-      </View>
+    <View style={[s.shell, Platform.OS === 'web' && s.shellColumn, small && s.shellSmall, { paddingTop: insets.top, paddingBottom: menuSpace + Math.max(insets.bottom, small ? 6 : 12) }]}>
+      <ScreenHeader inset compact={small} title={game ? 'Знаток Улетай' : ''} back>
+        {game && !finished ? <Text style={s.round}>{game.index + 1} / 12</Text> : null}
+      </ScreenHeader>
 
       {!game ? <View style={s.welcome}>
         <View style={s.welcomeGroup}>
           <Text accessibilityRole="header" style={[s.welcomeTitle, small && s.welcomeTitleSmall]}>Знаток{ '\n' }<Text style={s.welcomeAccent}>Улетай</Text></Text>
-          <Text style={s.welcomeText}>Квиз о музыке, группах и истории фестиваля. Ответь на 12 вопросов и стань знатоком Улетай.</Text>
-          <StartButton label="Начать" onPress={start} />
+          <Text style={s.welcomeText}>{savedRound
+            ? 'Твои ответы и подсказки сохранены.'
+            : 'Квиз о музыке, группах и истории фестиваля. Ответь на 12 вопросов и стань знатоком Улетай.'}</Text>
+          {temporary && <Text style={s.welcomeText}>Прогресс доступен до закрытия приложения.</Text>}
+          {ready && (savedRound ? <View style={s.resumeActions}>
+            <StartButton label={`Продолжить · ${savedRound.index + 1} из ${QUIZ_LENGTH}`} onPress={() => play(savedRound)} />
+            <MotionPressable accessibilityRole="button" onPress={() => setRestart(true)} style={s.restart}>
+              <Text style={s.restartText}>Начать заново</Text>
+            </MotionPressable>
+          </View> : <StartButton label="Начать" onPress={start} />)}
         </View>
       </View> : finished ? <View style={[s.intro, split && s.introSplit]}>
         <View style={[s.artArea, { width: '100%', maxWidth: split ? 420 : 350 }]}><QuizIllustration key="result" art={game.status === 'won' ? 51 : currentQuizQuestion(game).art} revealed caption={game.status === 'won' ? 'Трофей знатока' : currentQuizQuestion(game).reveal} active={focused} celebrate={game.status === 'won'} /></View>
@@ -186,5 +208,11 @@ export function UletayQuizScreen({ navigation }: NativeStackScreenProps<MoreStac
         </View>
       </>}
     </View>
+    <LiquidDialog open={restart} onClose={() => setRestart(false)} title="Начать заново?"
+      description="Текущий раунд и ответы будут удалены. Рекорды сохранятся."
+      actions={[
+        { label: 'Начать заново', onPress: start, tone: 'destructive' },
+        { label: 'Отмена', onPress: () => setRestart(false) },
+      ]} />
   </View>;
 }

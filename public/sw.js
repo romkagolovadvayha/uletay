@@ -6,6 +6,9 @@ const DATA_CACHE = 'uletay-data-v8';
 const MEDIA_CACHE = 'uletay-media-v1';
 // Filled with this build's scripts, fonts and local UI assets during web export.
 const PRECACHE_ASSETS = [];
+const VENUE_SCENE = '/venue-scene.html';
+const VENUE_INTEGRITY = '';
+const VENUE_REQUEST = { credentials: 'omit', redirect: 'error', cache: 'no-cache', integrity: VENUE_INTEGRITY };
 const APP_SHELL = ['/', ...PRECACHE_ASSETS];
 const IS_LOOPBACK = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(self.location.hostname);
 
@@ -15,8 +18,12 @@ self.addEventListener('install', (event) => {
     return;
   }
 
+  // A failed or mismatched scene must abort the whole install, leaving the
+  // previous worker and map usable even during a partially completed deploy.
+  const files = APP_SHELL.map(path => path === VENUE_SCENE
+    ? new Request(new URL(path, self.location.origin), VENUE_REQUEST) : path);
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()),
+    caches.open(SHELL_CACHE).then((cache) => cache.addAll(files)).then(() => self.skipWaiting()),
   );
 });
 
@@ -48,6 +55,16 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'CHECK_OFFLINE_SHELL' && event.ports?.[0]) {
+    // Only the controlling worker knows its own manifest. The newest cache
+    // may belong to an update that hasn't finished installing yet.
+    const port = event.ports[0];
+    event.waitUntil(caches.open(SHELL_CACHE).then(cache => cache.keys()).then(requests => {
+      const saved = new Set(requests.map(request => request.url));
+      port.postMessage(PRECACHE_ASSETS.includes(VENUE_SCENE) &&
+        APP_SHELL.every(path => saved.has(new URL(path, self.location.origin).href)));
+    }).catch(() => port.postMessage(false)));
+  }
   if (event.data?.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
@@ -86,12 +103,16 @@ async function networkFirst(request, cacheName, isApiData = false) {
 async function staleWhileRevalidate(request, cacheName, event) {
   const cache = await caches.open(cacheName).catch(() => null);
   const cached = await cache?.match(request).catch(() => undefined);
-  if (cacheName === SHELL_CACHE && /^\/(?:_expo|assets)\/.*[.-][0-9a-f]{16,}\.(?:js|css|ttf|woff2|webp|png)$/i.test(new URL(request.url).pathname)) {
+  const path = new URL(request.url).pathname;
+  // The map is versioned with this shell. Fetch it only on a cache miss;
+  // revalidating in the background could overwrite it with another release.
+  if (cached && path === VENUE_SCENE) return cached;
+  if (cacheName === SHELL_CACHE && /^\/(?:_expo|assets)\/.*[.-][0-9a-f]{16,}\.(?:js|css|ttf|woff2|webp|png)$/i.test(path)) {
     // Hashed URLs are immutable and shared by unique content across releases.
     const immutable = cached ?? await caches.match(request).catch(() => undefined);
     if (immutable) return immutable;
   }
-  const networkPromise = fetch(request)
+  const networkPromise = fetch(request, path === VENUE_SCENE ? VENUE_REQUEST : undefined)
     .then(async (response) => {
       if (response.status === 200 && cache) {
         await cache.put(request, response.clone()).catch(() => {});
@@ -141,6 +162,12 @@ self.addEventListener('fetch', (event) => {
 
   if (url.pathname === '/api/data') {
     event.respondWith(networkFirst(request, DATA_CACHE, true));
+    return;
+  }
+
+  if (url.pathname === VENUE_SCENE) {
+    // A renderer document is an asset. Never return the SPA shell inside its iframe.
+    event.respondWith(staleWhileRevalidate(request, SHELL_CACHE, event));
     return;
   }
 

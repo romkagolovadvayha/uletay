@@ -63,6 +63,7 @@ async function routableEntrances(
 
 export async function buildCombinedRouteToTarget(options: {
   userLocation: LatLng | null;
+  landmark?: EntranceTarget;
   target: LatLng;
   targetName: string;
   mapConfig?: FestivalMapConfig;
@@ -79,7 +80,8 @@ export async function buildCombinedRouteToTarget(options: {
     options.userLocation &&
     isInsideTerritory(options.userLocation, options.mapConfig);
 
-  if (options.userLocation && !inside) {
+  const walkingStart = options.landmark?.point ?? options.userLocation;
+  if (!options.landmark && options.userLocation && !inside) {
     const candidates = await routableEntrances(
       entranceTargets(options.mapPois),
       target,
@@ -105,8 +107,8 @@ export async function buildCombinedRouteToTarget(options: {
       distanceMeters: entrance.internal.distanceMeters,
       durationSeconds: entrance.internal.durationSeconds,
     });
-  } else if (options.userLocation) {
-    const internal = await findInternalPathAsync(options.mapPaths, options.userLocation, target, options.mapZones);
+  } else if (walkingStart) {
+    const internal = await findInternalPathAsync(options.mapPaths, walkingStart, target, options.mapZones);
     if (!internal) return null;
     segments.push({
       kind: 'internal',
@@ -141,13 +143,15 @@ export async function buildCombinedRouteToTarget(options: {
   const internalSeg = segments.find((s) => s.kind === 'internal');
 
   let summary = '';
-  if (externalSeg && internalSeg) {
+  if (options.landmark) {
+    summary = options.landmark.name + ' → ' + options.targetName;
+  } else if (externalSeg && internalSeg) {
     summary = `${formatDistance(externalSeg.distanceMeters)} на машине до въезда (${formatDuration(externalSeg.durationSeconds)}), затем ${formatDistance(internalSeg.distanceMeters)} пешком до объекта «${options.targetName}» (${formatDuration(internalSeg.durationSeconds)})`;
   } else if (externalSeg) {
     summary = `На машине → ${options.targetName}`;
   } else if (internalSeg) {
     summary = internalOriginName
-      ? `От входа «${internalOriginName}» → ${options.targetName}`
+      ? `${internalOriginName} → ${options.targetName}`
       : `Пешком → ${options.targetName}`;
   }
 

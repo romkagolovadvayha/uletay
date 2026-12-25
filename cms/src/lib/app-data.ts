@@ -7,8 +7,9 @@ import { getPool } from './db';
 import { resolveAllHeadlinerLastFm } from './headliner-lastfm-resolve';
 import { syncAppHeadliners } from './headliners';
 import { toClientHeadliner } from './client-headliner';
+import { resolveVisitorMap } from './visitor-map';
 
-export { validateAppData } from '../../../shared/app-data-validation';
+export { validateAppData, validateVenueObjects } from '../../../shared/app-data-validation';
 
 const EMPTY_ZONES: MapZonesGeoJson = { type: 'FeatureCollection', features: [] };
 const EMPTY_PATHS: MapPathsGeoJson = { type: 'FeatureCollection', features: [] };
@@ -113,7 +114,7 @@ async function readAppDataCache(previous: AppDataCache | null): Promise<AppDataC
     throw new Error('Invalid app content JSON');
   }
 
-  const normalized = normalizeStoredAppData(content);
+  const normalized = normalizeStoredAppData(resolveVisitorMap(content));
   if (!validateAppData(normalized)) throw new Error('Некорректные данные фестиваля в базе');
   const raw = { ...normalized, revision: String(row.revision) };
   const client = prepareClientAppData(structuredClone(raw));
@@ -182,6 +183,11 @@ export async function saveClientAppData(content: AppData): Promise<void> {
     throw new AppDataConflictError();
   }
   const draft = { ...content, revision: cache.raw.revision };
+  // A legacy editor may know only the geographic fields. Clearing the 3D
+  // layout requires an explicit empty object, just like the map form.
+  if (draft.festivalMap && draft.festivalMap.venueObjects === undefined && cache.raw.festivalMap?.venueObjects) {
+    draft.festivalMap = { ...draft.festivalMap, venueObjects: cache.raw.festivalMap.venueObjects };
+  }
   // A GET → PUT round trip must not promote generated notes to editorial content,
   // or overwrite private profile metadata with the public projection.
   if (JSON.stringify(draft.rules) === JSON.stringify(cache.client.rules)) draft.rules = cache.raw.rules;

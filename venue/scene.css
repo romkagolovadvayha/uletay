@@ -1,0 +1,27 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{position:relative;width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;background:#171b20;color:white}
+canvas,#labels{position:absolute;inset:0;width:100%;height:100%;outline:none;touch-action:none}
+canvas{cursor:grab}canvas:active{cursor:grabbing}
+#paths,#labels{pointer-events:none}
+button{appearance:none;font:700 11px/1.16 Festival,Arial,sans-serif;color:#fff;cursor:pointer;padding:0;border:0;white-space:nowrap;touch-action:none}
+button:focus-visible{outline:3px solid #ffdb00}
+[hidden]{display:none!important}
+#north{position:absolute;right:14px;width:38px;height:38px;background:rgba(23,15,23,.87);border-radius:50%;box-shadow:0 3px 12px #0f091533}
+#north svg{width:26px;height:26px;vertical-align:middle}
+.mark{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:5px;justify-content:center;
+  border-radius:11px;min-height:27px;padding:6px 9px;color:#fff;background:#1d1421eb;
+  box-shadow:0 2px 7px #0a040735,0 1px 2px #0b070a39;letter-spacing:-.12px;max-width:195px}
+.mark::before{content:'';position:absolute;inset:-5px -3px}
+.mark::after{content:'';position:absolute;bottom:-4px;left:calc(50% - 4px);width:8px;height:8px;background:inherit;transform:rotate(45deg);border-radius:0 0 2px}
+.mark .title{text-overflow:ellipsis;overflow:hidden;display:block}
+.mark.saved{background:#3160c4}
+.mark.active{background:#ffda00;color:#180e15;z-index:2;box-shadow:0 0 0 2px #20121d,0 3px 12px #07051066}
+.mark.num{border-radius:6px;padding:0 3px;min-height:21px;background:#1d1624db;font-size:11px}
+.mark.num.active{background:#ffda00;color:#150b15;font-size:13px;min-height:25px}
+.mark.num::after{display:none}
+.mark.num.dense{padding:0;min-height:18px;border-radius:4px}
+.mark.num.block{background:#ffda00;color:#241521;font-weight:800}
+.mark.num.block::before{inset:-1px -4px}
+.target{position:absolute;top:0;left:0;width:24px;height:24px;background:transparent;border-radius:50%;pointer-events:none}
+.target:focus-visible{background:#ffda0070;outline:3px solid #fff}
+.target:focus-visible::after{content:attr(aria-label);position:absolute;top:26px;left:50%;transform:translateX(-50%);padding:6px 9px;background:#211720;border-radius:10px}

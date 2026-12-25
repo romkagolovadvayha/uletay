@@ -6,9 +6,8 @@ import { PrimaryButton } from '../PrimaryButton';
 import { ExternalLink } from '../ExternalLink';
 import { colors } from '../../theme/colors';
 import { mapColors } from '../../theme/map';
-import { radius } from '../../theme/radius';
 import { spacing } from '../../theme/spacing';
-import { typography } from '../../theme/typography';
+import { appFont, typography } from '../../theme/typography';
 import type { LatLng, MapZoneProperties, UserLocationState } from '../../types/map';
 import { formatDistance, haversineMeters, buildYandexRouteUrl } from '../../utils/map/geo';
 import { getPoiIconName, getZoneIconName, POI_CATEGORY_LABELS, ZONE_TYPE_LABELS } from '../../utils/map/layerStyles';
@@ -62,28 +61,39 @@ export function MapZoneCard({
 
   if (zone.properties.accessRestricted) {
     return <View style={styles.card}>
-      <Text style={styles.title}>{name}</Text>
-      <Text style={styles.subtitle}>Служебная зона за сценой. Проход для посетителей закрыт.</Text>
+      <Text style={styles.subtitle}>
+        {zoneType === 'fence' && zone.properties.id.startsWith('stage-backstage-')
+          ? 'Служебная зона за сценой. Проход для посетителей закрыт.'
+          : 'Доступ ограничен. Уточните условия прохода у организаторов фестиваля.'}
+      </Text>
     </View>;
   }
+
+  const title = name.trim().toLocaleLowerCase('ru');
+  const categoryText = zone.properties.bookingGroup
+    ? 'Места ' + zone.properties.bookingGroup
+    : zoneType === 'stage_area' || typeLabel?.trim().toLocaleLowerCase('ru') === title ? null : typeLabel;
+  const note = zone.properties.parentZoneId && (description?.includes('по схеме выбора билетов') || description?.includes('Данные о занятости не указаны'))
+    ? 'Занятость мест на карте не отображается.'
+    : description?.trim().toLocaleLowerCase('ru') === title ? null
+    : description?.startsWith(name + '. ') ? description.slice(name.length + 2)
+    : description;
+  const details = categoryText || note ? (
+    <View style={styles.details}>
+      <View style={styles.iconBox}>
+        <Ionicons name={icon} size={22} color={colors.primary} />
+      </View>
+      <View style={styles.detailText}>
+        {categoryText ? <Text style={styles.categoryText}>{categoryText}</Text> : null}
+        {note ? <Text style={styles.subtitle}>{note}</Text> : null}
+      </View>
+    </View>
+  ) : null;
 
   if (outsideTerritory) {
     return (
       <View style={styles.card}>
-        <View style={styles.categoryBadge}>
-          <Text style={styles.categoryText}>{typeLabel}</Text>
-        </View>
-
-        <View style={styles.header}>
-          <View style={styles.iconBox}>
-            <Ionicons name={icon} size={22} color={colors.primary} />
-          </View>
-          <View style={styles.headerText}>
-            <Text style={styles.title}>{name}</Text>
-            {description ? <Text style={styles.subtitle}>{description}</Text> : null}
-          </View>
-        </View>
-
+        {details}
         <Text style={styles.territoryNote}>
           Вы вне площадки — маршрут построим до въезда по дорогам, затем по тропинкам фестиваля.
           {' '}Для этого ваши координаты передаются на сервер приложения и сервису маршрутизации (Яндекс или OSRM).
@@ -118,20 +128,7 @@ export function MapZoneCard({
 
   return (
     <View style={styles.card}>
-      <View style={styles.categoryBadge}>
-        <Text style={styles.categoryText}>{typeLabel}</Text>
-      </View>
-
-      <View style={styles.header}>
-        <View style={styles.iconBox}>
-          <Ionicons name={icon} size={22} color={colors.primary} />
-        </View>
-        <View style={styles.headerText}>
-          <Text style={styles.title}>{name}</Text>
-          {description ? <Text style={styles.subtitle}>{description}</Text> : null}
-        </View>
-      </View>
-
+      {details}
       {distanceM != null ? (
         <View style={styles.statsRow}>
           <View style={styles.statBox}>
@@ -151,7 +148,7 @@ export function MapZoneCard({
         loading={routing}
         style={styles.primary}
       />
-      <Text style={styles.routeHint}>По дорогам и дорожкам площадки</Text>
+      <Text style={styles.routeHint}>{userLocation ? 'Пешком по дорожкам площадки' : 'Пешком от входа на фестиваль'}</Text>
       {routeError ? <Text style={styles.routeError}>{routeError}</Text> : null}
     </View>
   );
@@ -159,38 +156,29 @@ export function MapZoneCard({
 
 const styles = StyleSheet.create({
   card: {
-    gap: spacing.md,
+    gap: spacing.sm,
   },
-  header: {
+  details: {
+    paddingVertical: 4,
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: spacing.md,
   },
   iconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceElevated,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...webStyle({ width: 44, height: 44, borderRadius: 22, borderWidth: 0, backgroundColor: 'rgba(255,255,255,.065)' }),
+    backgroundColor: 'rgba(255,255,255,.065)',
   },
-  headerText: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  title: {
-    ...typography.sectionTitle,
-    color: colors.text,
-    ...webStyle({ fontSize: 20, lineHeight: 26, fontWeight: '600', letterSpacing: -0.3, textTransform: 'none' }),
-  },
+  detailText: { flex: 1, gap: spacing.xs },
   subtitle: {
     ...typography.body,
     color: colors.textSecondary,
-
     ...ios.secondary,
+    fontSize: 14,
+    lineHeight: 19,
   },
   statsRow: {
     flexDirection: 'row',
@@ -198,19 +186,15 @@ const styles = StyleSheet.create({
   },
   statBox: {
     flex: 1,
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radius.md,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: 20,
+    padding: 14,
     gap: spacing.xs,
-    ...webStyle({ borderWidth: 0, borderRadius: 20, backgroundColor: 'rgba(255,255,255,.055)', padding: 14 }),
+    backgroundColor: 'rgba(255,255,255,.055)',
   },
   statValue: {
     ...typography.body,
     color: colors.text,
-    fontWeight: '600',
+    ...appFont('semiBold'),
   },
   statLabel: {
     ...typography.caption,
@@ -220,21 +204,10 @@ const styles = StyleSheet.create({
     width: '100%',
     ...webStyle({ minHeight: 46, paddingVertical: 12 }),
   },
-  categoryBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...webStyle({ backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0, paddingHorizontal: 0, paddingRight: 52, paddingTop: 8, paddingBottom: 8 }),
-  },
   categoryText: {
     ...typography.caption,
     color: colors.primary,
-    fontWeight: '600',
-    ...webStyle({ color: colors.textSecondary, fontSize: 13, lineHeight: 18, fontWeight: '400', textTransform: 'none' }),
+    ...webStyle({ color: colors.textSecondary, fontSize: 13, lineHeight: 18, textTransform: 'none' }),
   },
   routeHint: {
     ...typography.caption,

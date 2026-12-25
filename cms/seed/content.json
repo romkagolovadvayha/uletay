@@ -9994,10 +9994,7 @@
           "strokeWidth": 1,
           "showLabel": true,
           "description": "Палаточная гостиница у восточной границы. Вход со стороны торговых рядов.",
-          "accessPoint": {
-            "lng": 53.62498153826,
-            "lat": 56.60725643123
-          },
+          "accessRestricted": true,
           "schematicGeometry": {
             "type": "Polygon",
             "coordinates": [
@@ -10028,8 +10025,7 @@
           "schematicAccessPoint": {
             "lat": 56.608566628918375,
             "lng": 53.62673728254852
-          },
-          "accessPointGenerated": true
+          }
         },
         "geometry": {
           "type": "Polygon",

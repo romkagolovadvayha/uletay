@@ -170,13 +170,19 @@ function generateDemoAutographs(
 }
 
 function mergeDemoHeadliners(
+  year: number,
   existing: Headliner[],
   schedule: SchedulePerformance[],
   autographs: AutographSession[],
 ): Headliner[] {
   const byId = new Map(existing.map((item) => [item.id, item]));
   const ensure = (id: string, name: string, imageUrl?: string) => {
-    if (byId.has(id)) {
+    const existingProfile = byId.get(id);
+    if (existingProfile) {
+      // Demo artists may be drawn from earlier seasons. Keep the published profile immutable.
+      if (!existingProfile.years.includes(year)) {
+        byId.set(id, { ...existingProfile, years: [year, ...existingProfile.years] });
+      }
       return;
     }
     byId.set(id, {
@@ -185,7 +191,7 @@ function mergeDemoHeadliners(
       description: 'Демо-карточка артиста для предварительного просмотра фестиваля.',
       imageTint: '#FFC107',
       imageUrl,
-      years: [],
+      years: [year],
     });
   };
 
@@ -235,7 +241,7 @@ export function buildDemoAppData(data: AppData, realNow = new Date()): AppData {
 
   const schedule = generateDemoSchedule(dates, data.stages, data.headliners, seedKey);
   const autographs = generateDemoAutographs(dates, schedule, data.headliners, seedKey);
-  const headliners = mergeDemoHeadliners(data.headliners, schedule, autographs);
+  const headliners = mergeDemoHeadliners(window.year, data.headliners, schedule, autographs);
 
   return {
     ...data,

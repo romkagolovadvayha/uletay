@@ -1,5 +1,6 @@
 import { isArtistGenre } from './music-genres';
 import type { AppData } from '../src/types';
+import type { VenueObjects } from '../src/types/map';
 import { isVkMusicUrl } from './vk-headliners';
 import { isArtistMusicStats } from './artist-music-stats';
 
@@ -34,6 +35,25 @@ const lastfm = (value: unknown) => record(value) && fields(value, ['name', 'upda
   optional(value.onTour, (v) => typeof v === 'boolean') && list(value.tags, named) && list(value.similarArtists, named) &&
   list(value.topTracks, (track) => record(track) && text(track.name) && nonnegative(track.rank) &&
     optional(track.artistName, text) && ['listeners', 'playcount', 'durationSec'].every((key) => optional(track[key], nonnegative)));
+
+const transformKeys = new Set(['dx', 'dz', 'angle', 'scale', 'lift', 'hidden']);
+
+/** Both incoming API snapshots and admin form data use the same transform limits. */
+export function validateVenueObjects(value: unknown): value is VenueObjects {
+  if (!record(value)) return false;
+  const keys = Object.keys(value);
+  if (keys.length > 30000) return false;
+  return keys.every((key) => {
+    if (!/^[1-9]\d{0,4}$/.test(key)) return false;
+    const t = value[key];
+    return record(t) && Object.keys(t).every((field) => transformKeys.has(field)) &&
+      number(t.dx) && Math.abs(t.dx) <= 3000 && number(t.dz) && Math.abs(t.dz) <= 3000 &&
+      number(t.angle) && Math.abs(t.angle) <= 360 &&
+      number(t.scale) && t.scale >= 0.1 && t.scale <= 8 &&
+      number(t.lift) && t.lift >= -10 && t.lift <= 100 &&
+      optional(t.hidden, (hidden) => typeof hidden === 'boolean');
+  });
+}
 
 export function validateMapCollection(value: unknown, geometry: 'Polygon' | 'LineString' | 'Point'): boolean {
   if (!record(value) || value.type !== 'FeatureCollection' || !Array.isArray(value.features)) return false;
@@ -94,6 +114,7 @@ export function validateAppData(value: unknown): value is AppData {
     optional(block.title, text) && optional(block.paragraphs, texts) && optional(block.items, texts) && optional(block.important, (v) => typeof v === 'boolean') &&
     optional(block.link, (link) => record(link) && fields(link, ['label', 'url'])))) || !unique(value.rules)) return false;
   if (!optional(value.festivalMap, (map) => record(map) && latLng(map.center) && number(map.defaultZoom) && map.defaultZoom >= 0 && map.defaultZoom <= 24 && typeof map.enabled === 'boolean' &&
+    optional(map.venueObjects, validateVenueObjects) &&
     optional(map.territoryBounds, (b) => record(b) && latLng(b.sw) && latLng(b.ne)) &&
     optional(map.siteOutline, (g) => record(g) && g.type === 'MultiPolygon' && list(g.coordinates, (p) => list(p, ring) && p.length > 0) && g.coordinates.length > 0) &&
     optional(map.adminOverlay, (o) => record(o) && text(o.imageUrl) && latLng(o.center) && number(o.widthMeters) && o.widthMeters > 0 && optional(o.aspectRatio, (v) => number(v) && v > 0) && optional(o.opacity, (v) => number(v) && v >= 0 && v <= 1) && optional(o.rotation, number)))) return false;

@@ -1,259 +1,169 @@
-import { ios, webLabel } from '../theme/ios';
 import { Ionicons } from '@expo/vector-icons';
-import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import React, { useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AutographSessionRow } from '../components/AutographSessionRow';
-import { DateTabBar } from '../components/DateTabBar';
-import { ScheduleStageGrid } from '../components/ScheduleStageGrid';
-import { ScreenTitle } from '../components/ScreenTitle';
-import {NativeArtistCard} from '../components/festival-native/native-artist-card';
-import {NativePills} from '../components/festival-native/native-controls';
-import { useAppData } from '../context/DataContext';
-import { useFavorites } from '../hooks/useFavorites';
-import { useFestivalSelectedDate } from '../hooks/useFestivalSelectedDate';
-import { useNow } from '../hooks/useNow';
-import { RootTabParamList } from '../navigation/types';
-import { colors } from '../theme/colors';
-import { screenHeaderStyle } from '../theme/layout';
-import { spacing } from '../theme/spacing';
-import { typography } from '../theme/typography';
-import { getAutographHighlight } from '../utils/autographHelpers';
-import { favoriteKey } from '../utils/favoriteKeys';
+import React, { useState } from 'react';
+import { FlatList, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FavoriteBurst } from '../components/FavoriteBurst';
+import { FoodCourtThumbnail } from '../components/FoodCourtCard';
+import { MotionPressable } from '../components/MotionPressable';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { NativeArtistCard } from '../components/festival-native/native-artist-card';
 import {
-  filterByFestivalDay,
-  formatSoonCountdown,
-  getFestivalDates,
-  parseDateTime,
-  sortByStartTime,
-} from '../utils/scheduleHelpers';
+  NativeButton,
+  NativeIconButton,
+} from '../components/festival-native/native-controls';
+import { useIsTablet } from '../hooks/useIsTablet';
+import { colors } from '../theme/colors';
+import { festivalNative as f, NATIVE_NAV_HEIGHT } from '../theme/native-festival';
+import { pillStyles } from '../theme/pillStyles';
+import { appFont } from '../theme/typography';
+import { useFavoriteSections, type FavoritesScreenProps } from './MyScheduleSections';
 
-type Props = {
-  navigation: BottomTabNavigationProp<RootTabParamList, 'FavoritesTab'>;
-};
-
-type FavoritesSection = 'artists' | 'schedule' | 'autographs';
-
-const SECTION_TABS = [
-  { id: 'artists' as const, label: 'Артисты' },
-  { id: 'schedule' as const, label: 'Расписание' },
-  { id: 'autographs' as const, label: 'Автографы' },
-];
-
-export function MyScheduleScreen({ navigation }: Props) {
-  const { data } = useAppData();
-  const {width}=useWindowDimensions();
-  const now = useNow(1000);
-  const { favorites, isFavorite, toggleFavorite, isAutographFavorite, toggleAutographFavorite, toggleArtistFavorite } = useFavorites();
-  const [activeSection, setActiveSection] = useState<FavoritesSection>('artists');
-  const favoriteArtists = useMemo(
-    () => data.headliners.filter(artist => favorites.includes(favoriteKey('artist', artist.id))),
-    [data.headliners, favorites],
-  );
-
-  const festivalDates = useMemo(
-    () => getFestivalDates(data.festival.startDate, data.festival.endDate),
-    [data.festival.endDate, data.festival.startDate],
-  );
-  const [selectedDate, setSelectedDate] = useFestivalSelectedDate(
-    data.festival.startDate,
-    data.festival.endDate,
-    now,
-  );
-
-  const favoritePerformances = useMemo(
-    () =>
-      sortByStartTime(
-        data.schedule.filter((item) => favorites.includes(favoriteKey('performance', item.id))),
-      ),
-    [data.schedule, favorites],
-  );
-
-  const favoriteAutographs = useMemo(
-    () =>
-      sortByStartTime(
-        data.autographs.filter((item) => favorites.includes(favoriteKey('autograph', item.id))),
-      ),
-    [data.autographs, favorites],
-  );
-
-  const dayPerformances = useMemo(
-    () => filterByFestivalDay(favoritePerformances, selectedDate),
-    [favoritePerformances, selectedDate],
-  );
-
-  const dayAutographs = useMemo(
-    () => filterByFestivalDay(favoriteAutographs, selectedDate),
-    [favoriteAutographs, selectedDate],
-  );
-
-  const autographHighlights = useMemo(
-    () =>
-      dayAutographs.reduce<Record<string, ReturnType<typeof getAutographHighlight>>>((acc, session) => {
-        acc[session.id] = getAutographHighlight(session, dayAutographs, now);
-        return acc;
-      }, {}),
-    [dayAutographs, now],
-  );
-
-  const hasAnyFavorites = favoriteArtists.length > 0 || favoritePerformances.length > 0 || favoriteAutographs.length > 0;
-  const hasSectionFavorites =
-    activeSection === 'schedule' ? favoritePerformances.length > 0 : favoriteAutographs.length > 0;
-
-  const navigateToLive = (performanceId: string) => {
-    navigation.navigate('ScheduleTab', {
-      screen: 'LiveDetail',
-      params: { performanceId },
-    });
-  };
-
-  const navigateToAutograph = (sessionId: string) => {
-    navigation.navigate('Autographs', {
-      screen: 'AutographDetail',
-      params: { sessionId },
-    });
-  };
+export function MyScheduleScreen({ navigation }: FavoritesScreenProps) {
+  const { favorites, plan, artists, food, tabs, current, select } =
+    useFavoriteSections(navigation);
+  const { width } = useWindowDimensions();
+  const [available, setAvailable] = useState(width);
+  const insets = useSafeAreaInsets();
+  const tablet = useIsTablet();
+  const paddingBottom = (tablet ? 0 : NATIVE_NAV_HEIGHT) + insets.bottom + 24;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <ScreenTitle style={styles.title}>{webLabel('Избранное')}</ScreenTitle>
-      </View>
-
-      <View style={styles.sectionTabsWrap}>
-        <NativePills items={SECTION_TABS} selected={activeSection} onSelect={id=>setActiveSection(id as FavoritesSection)} label="Избранное"/>
-      </View>
-
-      {activeSection !== 'artists' ? <View style={styles.tabsWrap}>
-        <DateTabBar dates={festivalDates} selectedDate={selectedDate} onSelect={setSelectedDate} variant="red" />
-      </View> : null}
-
-      {activeSection === 'artists' ? (
-        <FlatList
-          data={favoriteArtists}
-          numColumns={2}
-          columnWrapperStyle={{gap:12,marginBottom:12}}
-          removeClippedSubviews={false}
-          keyExtractor={artist => artist.id}
-          contentContainerStyle={favoriteArtists.length ? {paddingHorizontal:14,paddingBottom:100} : styles.empty}
-          renderItem={({item}) => <NativeArtistCard artist={item} width={(width-40)/2} saved onSave={()=>toggleArtistFavorite(item.id)} onOpen={()=>navigation.navigate('HeadlinersTab',{screen:'HeadlinerDetail',params:{headlinerId:item.id}})}/>}
-          ListEmptyComponent={<><Ionicons name="heart-outline" size={32} color={colors.textMuted}/><Text style={styles.emptyTitle}>Пока нет артистов</Text><Text style={styles.emptyText}>Нажми на сердечко на главной, чтобы сохранить артиста.</Text></>}
+    <SafeAreaView
+      style={f.screen}
+      edges={['top']}
+      onLayout={(event) => setAvailable(event.nativeEvent.layout.width)}
+    >
+      <ScreenHeader title="Моё избранное" back>
+        <NativeIconButton
+          name="notifications-outline"
+          label="Настроить напоминания"
+          onPress={() => navigation.navigate('MoreTab', { screen: 'Settings' })}
         />
-      ) : !hasAnyFavorites ? (
-        <View style={styles.empty}>
-          <Ionicons name="heart-outline" size={32} color={colors.textMuted} />
-          <Text style={styles.emptyTitle}>{webLabel('Пока пусто')}</Text>
-          <Text style={styles.emptyText}>
-            Нажми на сердечко рядом с выступлением или автограф-сессией, чтобы добавить сюда
-          </Text>
-        </View>
-      ) : !hasSectionFavorites ? (
-        <View style={styles.empty}>
-          <Ionicons name="heart-outline" size={28} color={colors.textMuted} />
-          <Text style={styles.emptyTitle}>
-            {activeSection === 'schedule' ? 'НЕТ ВЫСТУПЛЕНИЙ' : 'НЕТ АВТОГРАФ-СЕССИЙ'}
-          </Text>
-          <Text style={styles.emptyText}>
-            {activeSection === 'schedule'
-              ? 'Добавь выступления из расписания в избранное'
-              : 'Добавь автограф-сессии в избранное'}
-          </Text>
-        </View>
-      ) : activeSection === 'schedule' ? (
-        dayPerformances.length > 0 ? (
-          <ScheduleStageGrid
-            bottomInset={80}
-            performances={dayPerformances}
-            stages={data.stages}
-            selectedDate={selectedDate}
-            now={now}
-            isFavorite={isFavorite}
-            onToggleFavorite={toggleFavorite}
-            onPressPerformance={navigateToLive}
-          />
-        ) : (
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>Нет избранных выступлений в этот день</Text>
+      </ScreenHeader>
+      {favorites.isReady && (
+        <MotionPressable accessibilityRole="link" onPress={plan.open} style={[f.glass, styles.plan]}>
+          <Ionicons name="calendar-outline" color={colors.primary} size={24} />
+          <View style={styles.foodText}>
+            <Text style={styles.planTitle}>{plan.title}</Text>
+            <Text style={styles.planSubtitle}>{plan.subtitle}</Text>
           </View>
-        )
-      ) : dayAutographs.length > 0 ? (
-        <ScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
-          {dayAutographs.map((session) => {
-            const highlight = autographHighlights[session.id];
-            const isUpcoming = highlight === 'next';
-
-            return (
-              <AutographSessionRow
-                key={session.id}
-                session={session}
-                isLive={highlight === 'live'}
-                isUpcoming={isUpcoming}
-                soonCountdown={
-                  isUpcoming
-                    ? formatSoonCountdown(parseDateTime(session.date, session.startTime), now)
-                    : undefined
-                }
-                isFavorite={isAutographFavorite(session.id)}
-                onToggleFavorite={() => toggleAutographFavorite(session.id)}
-                onPress={() => navigateToAutograph(session.id)}
-              />
-            );
-          })}
-        </ScrollView>
-      ) : (
+          <Ionicons name="chevron-forward" color={colors.textSecondary} size={20} />
+        </MotionPressable>
+      )}
+      <View
+        style={[pillStyles.row, styles.tabs]}
+        accessibilityRole="tablist"
+        accessibilityLabel="Разделы избранного"
+      >
+        {tabs.map((tab) => {
+          const active = tab.id === current.id;
+          return (
+            <MotionPressable
+              key={tab.id}
+              accessibilityRole="tab"
+              accessibilityLabel={tab.label + ', ' + tab.count}
+              accessibilityState={{ selected: active }}
+              onPress={() => select(tab.id)}
+              style={[pillStyles.tab, active && pillStyles.selected]}
+            >
+              <Text numberOfLines={1} style={[pillStyles.label, active && pillStyles.selectedLabel]}>
+                {tab.label} · {tab.count}
+              </Text>
+            </MotionPressable>
+          );
+        })}
+      </View>
+      {!favorites.isReady ? (
         <View style={styles.empty}>
-          <Text style={styles.emptyText}>Нет избранных автограф-сессий в этот день</Text>
+          <Text style={f.muted}>Загружаем избранное…</Text>
         </View>
+      ) : !current.count ? (
+        <ScrollView contentContainerStyle={[styles.empty, { paddingBottom }]}>
+          <Ionicons name="heart-outline" size={34} color={colors.primary} />
+          <Text style={styles.emptyTitle}>{current.empty}</Text>
+          <Text style={[f.body, styles.hint]}>{current.hint}</Text>
+          <NativeButton primary labelStyle={styles.emptyAction} label={current.action} onPress={current.open} />
+        </ScrollView>
+      ) : current.id === 'food' ? (
+        <FlatList
+          key="food"
+          data={food}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={[f.content, styles.foodList, { paddingBottom }]}
+          renderItem={({ item }) => (
+            <View style={[f.glass, styles.foodRow]}>
+              <MotionPressable
+                accessibilityRole="button"
+                accessibilityLabel={'Открыть меню ' + item.name}
+                onPress={() =>
+                  navigation.navigate('MoreTab', {
+                    screen: 'FoodCourtDetail',
+                    params: { vendorId: item.id },
+                  })
+                }
+                style={styles.foodLink}
+              >
+                <FoodCourtThumbnail vendor={item} />
+                <View style={styles.foodText}>
+                  <Text style={styles.foodName}>
+                    {item.name}
+                  </Text>
+                  <Text style={styles.foodSubtitle} numberOfLines={2}>
+                    {[item.location, item.hours].filter(Boolean).join(' · ') || item.description}
+                  </Text>
+                </View>
+              </MotionPressable>
+              <FavoriteBurst
+                label={item.name}
+                isFavorite
+                onToggleFavorite={() => favorites.toggleFoodFavorite(item.id)}
+              />
+            </View>
+          )}
+        />
+      ) : (
+        <FlatList
+          key="artists"
+          data={artists}
+          numColumns={2}
+          columnWrapperStyle={styles.artistRow}
+          removeClippedSubviews={false}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={[f.content, { paddingBottom }]}
+          renderItem={({ item }) => (
+            <NativeArtistCard
+              artist={item}
+              width={(available - 40) / 2}
+              saved
+              onSave={() => favorites.toggleArtistFavorite(item.id)}
+              onOpen={() =>
+                navigation.navigate('HeadlinersTab', {
+                  screen: 'HeadlinerDetail',
+                  params: { headlinerId: item.id },
+                })
+              }
+            />
+          )}
+        />
       )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.pageBackground,
-  },
-  header: screenHeaderStyle,
-  title: {
-    ...typography.screenTitle,
-    color: colors.text,
-    fontSize: 34,
-  },
-  sectionTabsWrap: {
-    paddingHorizontal: spacing.screen,
-  },
-  tabsWrap: {
-    paddingHorizontal: spacing.screen,
-    paddingBottom: spacing.md,
-  },
-  listContent: {
-    paddingHorizontal: spacing.screen,
-    paddingBottom: spacing.xxl,
-  },
-  artistRow: {flexDirection:'row',alignItems:'center',gap:spacing.xs},
-  artistCard: {flex:1},
-  empty: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.screen,
-    paddingBottom: spacing.xxxl,
-    gap: spacing.sm,
-  },
-  emptyTitle: {
-    ...typography.sectionTitle,
-    color: colors.text,
-    marginTop: spacing.sm,
-  },
-  emptyText: {
-    ...typography.body,
-    color: colors.textSecondary,
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 18,
-    maxWidth: 280,
-    ...ios.secondary,
-  },
+  tabs: { flexWrap: 'wrap', paddingHorizontal: 14, paddingBottom: 14 },
+  plan: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 14, marginBottom: 14, padding: 14 },
+  artistRow: { gap: 12, marginBottom: 12 },
+  foodList: { gap: 10 },
+  foodRow: { flexDirection: 'row', alignItems: 'center', paddingRight: 6 },
+  foodLink: { flex: 1, flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12 },
+  foodText: { flex: 1, minWidth: 0, gap: 5 },
+  planTitle: { ...f.body, ...appFont('bold'), fontSize: 16, lineHeight: 25 },
+  planSubtitle: { ...f.muted, fontSize: 13, lineHeight: 20 },
+  foodName: { ...f.sectionTitle, fontSize: 27, lineHeight: 28, letterSpacing: -.675 },
+  foodSubtitle: { ...f.muted, lineHeight: 19 },
+  empty: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 20, gap: 14 },
+  emptyTitle: { ...f.sectionTitle, textAlign: 'center', fontSize: 36, lineHeight: 37, letterSpacing: -.9 },
+  emptyAction: { fontSize: 16, lineHeight: 24 },
+  hint: { fontSize: 16, lineHeight: 25, color: colors.textSecondary, textAlign: 'center', maxWidth: 280 },
 });

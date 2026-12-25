@@ -1,35 +1,31 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AutographSessionRow } from '../components/AutographSessionRow';
-import { ScreenTitle } from '../components/ScreenTitle';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AutographSessionRows } from '../components/AutographSessionRow';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { DateTabBar } from '../components/DateTabBar';
-import { StageLegend } from '../components/StageLegend';
 import { useAppData } from '../context/DataContext';
 import { useFavorites } from '../hooks/useFavorites';
 import { useFestivalSelectedDate } from '../hooks/useFestivalSelectedDate';
+import { useIsTablet } from '../hooks/useIsTablet';
 import { useNow } from '../hooks/useNow';
 import { AutographStackParamList } from '../navigation/types';
 import { colors } from '../theme/colors';
-import { screenHeaderStyle } from '../theme/layout';
+import { NATIVE_NAV_HEIGHT } from '../theme/native-festival';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
-import { getAutographHighlight, type AutographHighlight } from '../utils/autographHelpers';
 import { isDateWithinFestival } from '../seo/seoRouteUtils';
-import {
-  filterByFestivalDay,
-  formatSoonCountdown,
-  getFestivalDates,
-  parseDateTime,
-  sortByStartTime,
-} from '../utils/scheduleHelpers';
+import { filterByFestivalDay, getFestivalDates, sortByStartTime } from '../utils/scheduleHelpers';
 
 type Props = NativeStackScreenProps<AutographStackParamList, 'AutographsMain'>;
 
 export function AutographsScreen({ navigation }: Props) {
-  const { data } = useAppData();
-  const now = useNow(1000);
+  const { data, dataSource } = useAppData();
+  const now = useNow(15000);
+  const tablet = useIsTablet();
+  const { bottom } = useSafeAreaInsets();
+  const paddingBottom = spacing.xxl + bottom + (Platform.OS === 'web' || tablet ? 0 : NATIVE_NAV_HEIGHT);
   const { isAutographFavorite, toggleAutographFavorite } = useFavorites();
   const festivalDates = useMemo(
     () => getFestivalDates(data.festival.startDate, data.festival.endDate),
@@ -39,6 +35,8 @@ export function AutographsScreen({ navigation }: Props) {
     data.festival.startDate,
     data.festival.endDate,
     now,
+    undefined,
+    dataSource === 'demo',
   );
 
   const daySessions = useMemo(
@@ -49,50 +47,28 @@ export function AutographsScreen({ navigation }: Props) {
     isDateWithinFestival(item.date, data.festival),
   );
 
-  const sessionHighlights = useMemo(
-    () =>
-      daySessions.reduce<Record<string, AutographHighlight>>((acc, session) => {
-        acc[session.id] = getAutographHighlight(session, daySessions, now);
-        return acc;
-      }, {}),
-    [daySessions, now],
-  );
-
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <ScreenTitle style={styles.title}>АВТОГРАФ-СЕССИИ</ScreenTitle>
-      </View>
+      <ScreenHeader title="Автографы" back />
 
       <View style={styles.tabsWrap}>
         <DateTabBar dates={festivalDates} selectedDate={selectedDate} onSelect={setSelectedDate} variant="red" />
       </View>
 
-      <StageLegend />
-
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom }]}
+        showsVerticalScrollIndicator={false}
+      >
         {daySessions.length > 0 ? (
-          daySessions.map((session) => {
-            const highlight = sessionHighlights[session.id];
-            const isUpcoming = highlight === 'next';
-
-            return (
-              <AutographSessionRow
-                key={session.id}
-                session={session}
-                isLive={highlight === 'live'}
-                isUpcoming={isUpcoming}
-                soonCountdown={
-                  isUpcoming
-                    ? formatSoonCountdown(parseDateTime(session.date, session.startTime), now)
-                    : undefined
-                }
-                isFavorite={isAutographFavorite(session.id)}
-                onToggleFavorite={() => toggleAutographFavorite(session.id)}
-                onPress={() => navigation.navigate('AutographDetail', { sessionId: session.id })}
-              />
-            );
-          })
+          <AutographSessionRows
+            sessions={daySessions}
+            headliners={data.headliners}
+            now={now}
+            selectedDate={selectedDate}
+            isFavorite={isAutographFavorite}
+            onToggleFavorite={toggleAutographFavorite}
+            onPress={(sessionId) => navigation.navigate('AutographDetail', { sessionId })}
+          />
         ) : (
           <View style={styles.empty}>
             <Text style={styles.emptyText}>
@@ -112,19 +88,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.pageBackground,
   },
-  header: screenHeaderStyle,
-  title: {
-    ...typography.screenTitle,
-    color: colors.text,
-    fontSize: 22,
-  },
   tabsWrap: {
     paddingHorizontal: spacing.screen,
     paddingBottom: spacing.xl / 2,
   },
   content: {
+    gap: spacing.sm,
     paddingHorizontal: spacing.screen,
-    paddingBottom: spacing.xxl,
   },
   empty: {
     paddingVertical: spacing.xxxl,

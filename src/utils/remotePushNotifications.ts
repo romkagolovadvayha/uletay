@@ -129,6 +129,8 @@ async function getOrCreateWebPushSubscription(): Promise<PushSubscription> {
 }
 
 async function registerWebPush(favoriteKeys?: string[]): Promise<void> {
+  // A previously opted-in visitor may have reset permissions in the browser.
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   const subscription = await getOrCreateWebPushSubscription();
   await postJson('POST', {
     platform: 'web',

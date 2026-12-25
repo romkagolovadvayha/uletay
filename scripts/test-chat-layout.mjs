@@ -6,10 +6,11 @@ import { build } from 'esbuild';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const stubs = {
   '../hooks/useChatMessages': `const messages = Array.from({length:16},(_,id)=>({id:id+1,userId:1,name:'Гость',createdAt:'2026-12-20T12:24:00Z',text:'Строка\\n'.repeat(5)})); export const useChatMessages=()=>({messages,focused:true});`,
+  '@react-native-async-storage/async-storage': 'export default {getItem: async()=>null, setItem: async()=>{}};',
   '../api/chatStore': 'export const chatStore={};',
   '../api/apiFetch': 'export const apiFetch=()=>{throw Error("Unexpected API call")};',
   '../config/api': 'export const API_BASE_URL="/api";',
-  '../context/CommunityAuthContext.web': `const refresh=async()=>{}; export const useWebCommunityAuth=()=>({session:window.member?{user:{id:123}}:null,refresh});`,
+  '../context/CommunityAuthContext.web': `const refresh=async()=>{}; export const useWebCommunityAuth=()=>({session:window.member?{user:{id:123,name:'Алексей',avatar:null}}:null,refresh});`,
   '../components/DeferredIonicons': 'export const DeferredIonicons=()=>null;',
   '../components/LiquidDialog': 'export const LiquidDialog=({open,children})=>open?children:null;',
   '../hooks/useIsTablet': 'export const useIsTablet=()=>false;',
@@ -22,7 +23,7 @@ const stubs = {
     export const GestureDetector=({children,gesture})=>{window.chatPan=gesture;return children;};
     export const Gesture={Pan:()=>Object.fromEntries(['enabled','hitSlop','maxPointers','activeOffsetX','failOffsetY','onUpdate','onEnd','onFinalize']
       .map(key=>[key,function(value){this[key+'Value']=value;return this}]))};`,
-  '@react-navigation/native': "export const useRoute=()=>window.route; export { CommonActions } from '@react-navigation/routers';",
+  '@react-navigation/native': "export const useRoute=()=>window.route; export { CommonActions, StackActions } from '@react-navigation/routers';",
   './navigationRef': `
     export const navigationRef={
       isReady:()=>true,
@@ -49,6 +50,7 @@ const { outputFiles } = await build({
     </>);
   `},
   plugins: [{name:'chat-fixtures',setup(api){
+    api.onResolve({filter:/\/ScreenHeader$/},()=>({path:process.cwd()+'/src/components/ScreenHeader.web.tsx'}));
     api.onResolve({filter:/.*/},args=>Object.hasOwn(stubs,args.path)?{path:args.path,namespace:'fixture'}:null);
     api.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:stubs[args.path],resolveDir:process.cwd()}));
   }}],
@@ -66,8 +68,13 @@ try {
     await page.addScriptTag({content:outputFiles[0].text});
     await page.waitForFunction(()=>!!window.openChatAction);
     assert(!await page.getByText('bottom tab').count());
-    const back=page.getByRole('button',{name:'Назад',exact:true});
-    await back.click();
+    const header=page.locator('.screen-header');
+    const closeChat=header.getByRole('button',{name:'Закрыть чат',exact:true});
+    await closeChat.waitFor();
+    assert.equal(await header.getByRole('button').count(),1);
+    const profile=page.getByRole('button',{name:'Мой профиль',exact:true});
+    assert.equal(await profile.count(),member?1:0);
+    await closeChat.click();
     assert.equal(await page.evaluate(()=>window.destination.name),'HomeTab');
     await page.evaluate(()=>{
       const routes=[{key:'artists',name:'HeadlinersTab',state:{index:1,routes:[{name:'HeadlinersMain'},{name:'HeadlinerDetail',params:{headlinerId:'hl-lumen'}}]}},{key:'chat',name:'ChatTab'}];
@@ -75,7 +82,7 @@ try {
       if (payload.index!==1 || payload.history.at(-1).key!=='chat') throw new Error('Missing chat history');
       window.previous=payload.routes.find(r=>r.key===payload.history.at(-2).key);
     });
-    await back.click();
+    await closeChat.click();
     assert.deepEqual(await page.evaluate(()=>window.destination.state.routes[1]),{name:'HeadlinerDetail',params:{headlinerId:'hl-lumen'}});
     await page.evaluate(()=>{
       const pan=window.chatPan;
@@ -97,7 +104,7 @@ try {
       const rect=await input.boundingBox();
       assert.equal(rect.height,height);
       assert.equal(rect.y+rect.height,bottom);
-      assert.equal(await page.locator('form button').evaluate(b=>b.getBoundingClientRect().bottom),bottom);
+      assert.equal(await page.locator('form button[type=submit]').evaluate(b=>b.getBoundingClientRect().bottom),bottom);
     };
     await layout(844,46);
     await input.click();
@@ -121,6 +128,8 @@ try {
       await layout(844,46);
       await page.setViewportSize({width:320,height:420});
       await layout(420,46);
+      await profile.click();
+      await page.getByRole('link',{name:'Удалить профиль и данные'}).waitFor();
     }
     await page.close();
   }

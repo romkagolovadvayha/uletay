@@ -4,7 +4,7 @@ import { colors } from '../../theme/colors';
 import { mapColors } from '../../theme/map';
 import { radius } from '../../theme/radius';
 import { spacing } from '../../theme/spacing';
-import { typography } from '../../theme/typography';
+import { appFont, typography } from '../../theme/typography';
 import type { LocationStatus } from '../../hooks/useUserLocation';
 import { MotionPressable } from '../MotionPressable';
 
@@ -111,6 +111,6 @@ const styles = StyleSheet.create({
   btnText: {
     ...typography.caption,
     color: colors.primary,
-    fontWeight: '600',
+    ...appFont('semiBold'),
   },
 });

@@ -6,78 +6,114 @@ export const adminSections = [
     key: 'overview',
     label: 'Обзор',
     icon: 'grid',
-    group: 'Рабочее пространство',
-    description: 'Всё важное о содержимом приложения — в одном месте.',
+    group: 'Фестиваль',
+    description: 'Сводка по программе, площадке и задачам команды.',
   },
   {
     key: 'schedule',
     label: 'Расписание',
     icon: 'calendar',
-    group: 'Программа',
-    description: 'Выступления, даты и время выхода на сцену.',
+    group: 'Фестиваль',
+    description: 'Время выступлений, распределение по сценам и пересечения в программе.',
   },
   {
     key: 'headliners',
     label: 'Артисты',
     icon: 'star',
-    group: 'Программа',
-    description: 'Фотографии, описания и годы участия.',
+    group: 'Фестиваль',
+    description: 'Состав по годам, фотографии и профили артистов.',
   },
   {
     key: 'autographs',
     label: 'Автограф-сессии',
     icon: 'autographs',
-    group: 'Программа',
-    description: 'Встречи с артистами и места проведения.',
+    group: 'Фестиваль',
+    description: 'Встречи с артистами, время и место проведения.',
   },
   {
     key: 'stages',
     label: 'Сцены',
     icon: 'stages',
-    group: 'Программа',
-    description: 'Названия и цвета сцен в приложении.',
+    group: 'Фестиваль',
+    description: 'Подписи и цвета сцен в программе и на карте.',
   },
   {
     key: 'map',
     label: 'Карта территории',
     icon: 'map',
     group: 'Площадка',
-    description: 'Объекты, маршруты и схема фестиваля.',
+    description: 'Объекты, зоны и пешеходные маршруты.',
   },
   {
     key: 'foodcourt',
     label: 'Фудкорт',
     icon: 'food',
     group: 'Площадка',
-    description: 'Точки питания, меню, цены и часы работы.',
+    description: 'Точки питания, меню, цены и время работы.',
+  },
+  {
+    key: 'rules',
+    label: 'Правила',
+    icon: 'rules',
+    group: 'Площадка',
+    description: 'Правила посещения и возрастные ограничения для гостей.',
   },
   {
     key: 'push',
     label: 'Уведомления',
     icon: 'bell',
+    group: 'Аудитория',
+    description: 'Рассылки в приложение и браузеры, аудитория и результаты отправки.',
+  },
+  {
+    key: 'chat',
+    label: 'Чат фестиваля',
+    icon: 'chat',
+    group: 'Аудитория',
+    description: 'Жалобы и сообщения участников чата.',
+  },
+  {
+    key: 'app-feedback',
+    label: 'Отзывы о приложении',
+    icon: 'feedback',
+    group: 'Аудитория',
+    description: 'Оценки и личные сообщения пользователей для команды.',
+  },
+  {
+    key: 'food-reviews',
+    label: 'Отзывы о фудкорте',
+    icon: 'review',
+    group: 'Аудитория',
+    description: 'Жалобы, оценки и отзывы гостей о точках питания.',
+  },
+  {
+    key: 'app-updates',
+    label: 'Версии приложения',
+    icon: 'upload',
     group: 'Управление',
-    description: 'Сообщения подписчикам и история отправок.',
+    description: 'Опубликованные версии и рекомендации по обновлению для каждого магазина.',
+  },
+  {
+    key: 'access',
+    label: 'Доступы',
+    icon: 'users',
+    group: 'Управление',
+    description: 'Участники команды, их роли и вход через VK ID.',
   },
   {
     key: 'festival',
-    label: 'Настройки фестиваля',
+    label: 'Настройки',
     icon: 'festival',
     group: 'Управление',
-    description: 'Название, даты, место проведения и оформление.',
-  },
-  {
-    key: 'app-feedback', label: 'Отзывы о приложении', icon: 'star', group: 'Управление',
-    description: 'Личные отзывы о том, насколько удобно пользоваться приложением. Их видит только команда.',
-  },
-  {
-    key: 'app-updates', label: 'Обновления приложения', icon: 'upload', group: 'Управление',
-    description: 'Версии приложения и напоминания об обновлении в каждом магазине.',
-  },
-  {
-    key: 'access', label: 'Доступы', icon: 'users', group: 'Управление',
-    description: 'Команда, вход через VK и управление доступом к админке.',
+    description: 'Даты, место, условия посещения и оформление главной страницы.',
   },
 ] as const;
+
+export type SectionKey = (typeof adminSections)[number]['key'];
+export function sectionHref(key: SectionKey) {
+  if (key === 'chat' || key === 'food-reviews' || key === 'rules') return '/admin/' + key;
+  return adminHref(key);
+}
 
 export type AdminSearchItem = { title: string; detail: string; href: string; keywords?: string };
 export function adminHref(tab: AdminTab, params: Record<string, string | undefined> = {}) {
@@ -97,7 +133,7 @@ export function adminSaveRedirect(tab: AdminTab, returnTo: string) {
       url.pathname === '/admin' &&
       url.searchParams.get('tab') === tab
     ) {
-      for (const key of ['q', 'year', 'stage', 'date', 'category']) {
+      for (const key of ['q', 'year', 'stage', 'date', 'category', 'page', 'status']) {
         const value = url.searchParams.get(key);
         if (value) params[key] = value.slice(0, 200);
       }
@@ -113,18 +149,20 @@ export function matchesAdminSearch(query: string, ...values: (string | undefined
     .split(/\s+/)
     .every((word) => text.includes(word));
 }
-export function canOpenAdminTab(tab: AdminTab, role: AdminUser['role']) {
+export function canOpenAdminTab(tab: SectionKey, role: AdminUser['role']) {
   return role === 'owner' || (tab !== 'access' && tab !== 'app-updates');
 }
 
 export function buildAdminSearch(data: AppData, role: AdminUser['role'] = 'admin'): AdminSearchItem[] {
   return [
-    ...adminSections.filter((section) => canOpenAdminTab(section.key, role)).map((section) => ({
-      title: section.label,
-      detail: 'Раздел',
-      href: adminHref(section.key),
-      keywords: section.description,
-    })),
+    ...adminSections
+      .filter((section) => canOpenAdminTab(section.key, role))
+      .map((section) => ({
+        title: section.label,
+        detail: 'Раздел',
+        href: sectionHref(section.key),
+        keywords: section.description,
+      })),
     ...data.headliners.map((item) => ({
       title: item.name,
       detail: 'Артист',

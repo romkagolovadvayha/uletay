@@ -1,4 +1,6 @@
 import { ContentRevision } from './ContentRevision';
+import { Braces, ChevronDown, Settings2 } from 'lucide-react';
+import { SubmitButton } from './EditorForm';
 import { LazyMapPanel } from './LazyMapPanel';
 import {
   removeMapSchemeAction,
@@ -10,7 +12,13 @@ import {
 } from '../actions';
 import { MapDrawEditor } from './MapDrawEditor';
 import { MapOverlayEditor } from './MapOverlayEditor';
-import type { AppData, FestivalMapConfig, MapPathsGeoJson, MapPoisGeoJson, MapZonesGeoJson } from '@/types';
+import type {
+  AppData,
+  FestivalMapConfig,
+  MapPathsGeoJson,
+  MapPoisGeoJson,
+  MapZonesGeoJson,
+} from '@/types';
 
 type Props = {
   data: AppData;
@@ -35,15 +43,7 @@ export function MapEditor({ data }: Props) {
   const bounds = config.territoryBounds;
 
   return (
-    <>
-      <nav className="map-section-tabs" aria-label="Разделы редактора карты">
-        <a href="#map-objects">Редактор карты</a>
-        <a href="#map-navigation">Проверка маршрутов</a>
-        <a href="#map-settings">Настройки</a>
-        <a href="/map" target="_blank" rel="noreferrer">
-          Открыть карту ↗
-        </a>
-      </nav>
+    <div className="map-workspace">
       <section id="map-objects" className="map-editor-section">
         <MapDrawEditor
           config={config}
@@ -54,7 +54,7 @@ export function MapEditor({ data }: Props) {
           saveAction={saveMapLayersAction}
         />
       </section>
-      <LazyMapPanel>
+      <LazyMapPanel hasOverlay={Boolean(config.adminOverlay?.imageUrl)}>
         <MapOverlayEditor
           config={config}
           zones={zones}
@@ -66,13 +66,17 @@ export function MapEditor({ data }: Props) {
         />
       </LazyMapPanel>
       <details id="map-settings" className="advanced-panel map-editor-section">
-        <summary>Настройки отображения карты</summary>
-        <form action={saveMapConfigAction} className="panel">
+        <summary>
+          <Settings2 size={18} aria-hidden />
+          Настройки карты
+          <span>{config.enabled ? 'Включена' : 'Выключена'}</span>
+          <ChevronDown size={16} aria-hidden />
+        </summary>
+        <form action={saveMapConfigAction} className="map-settings-form">
           <ContentRevision />
-          <h2>Настройки карты</h2>
           <div className="grid">
             <label>
-              Включена
+              Показывать карту гостям
               <select name="enabled" defaultValue={config.enabled ? '1' : '0'}>
                 <option value="1">Да</option>
                 <option value="0">Нет</option>
@@ -80,44 +84,57 @@ export function MapEditor({ data }: Props) {
             </label>
             <label>
               Масштаб при открытии
-              <input name="defaultZoom" type="number" defaultValue={config.defaultZoom} min={1} max={20} />
+              <input
+                name="defaultZoom"
+                type="number"
+                defaultValue={config.defaultZoom}
+                min={1}
+                max={20}
+              />
             </label>
             <label>
-              Центр — широта
+              Широта центра
               <input name="centerLat" type="number" step="0.000001" defaultValue={config.center.lat} />
             </label>
             <label>
-              Центр — долгота
+              Долгота центра
               <input name="centerLng" type="number" step="0.000001" defaultValue={config.center.lng} />
             </label>
+          </div>
+          <h3>Границы территории</h3>
+          <div className="grid">
             <label>
-              Юго-запад — широта
+              Широта юго-западного угла
               <input name="swLat" type="number" step="0.000001" defaultValue={bounds?.sw.lat ?? ''} />
             </label>
             <label>
-              Юго-запад — долгота
+              Долгота юго-западного угла
               <input name="swLng" type="number" step="0.000001" defaultValue={bounds?.sw.lng ?? ''} />
             </label>
             <label>
-              Северо-восток — широта
+              Широта северо-восточного угла
               <input name="neLat" type="number" step="0.000001" defaultValue={bounds?.ne.lat ?? ''} />
             </label>
             <label>
-              Северо-восток — долгота
+              Долгота северо-восточного угла
               <input name="neLng" type="number" step="0.000001" defaultValue={bounds?.ne.lng ?? ''} />
             </label>
           </div>
-          <button type="submit" className="btn-primary">
-            Сохранить настройки
-          </button>
+          <SubmitButton>Сохранить настройки</SubmitButton>
         </form>
       </details>
-      <details className="advanced-panel">
-        <summary>GeoJSON (расширенный режим)</summary>
-        <form action={saveMapGeoJsonAction} className="panel-inner">
+      <details id="map-geojson" className="advanced-panel map-editor-section">
+        <summary>
+          <Braces size={18} aria-hidden />
+          Данные GeoJSON
+          <span>Расширенный режим</span>
+          <ChevronDown size={16} aria-hidden />
+        </summary>
+        <form action={saveMapGeoJsonAction} className="map-settings-form">
           <ContentRevision />
           <p className="hint">
-            Ручное редактирование FeatureCollection. Координаты: [lng, lat]. Предпочтительно — редактор выше.
+            Здесь хранятся сохранённые слои карты. Указывайте долготу перед широтой. При сохранении вы
+            замените все три слоя.
           </p>
           <label className="full">
             Зоны (Polygon)
@@ -131,11 +148,9 @@ export function MapEditor({ data }: Props) {
             Точки (Point)
             <textarea name="mapPois" rows={8} defaultValue={JSON.stringify(pois, null, 2)} />
           </label>
-          <button type="submit" className="btn-secondary">
-            Сохранить GeoJSON
-          </button>
+          <SubmitButton className="btn-secondary">Сохранить GeoJSON</SubmitButton>
         </form>
       </details>
-    </>
+    </div>
   );
 }

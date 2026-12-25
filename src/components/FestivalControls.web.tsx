@@ -19,5 +19,5 @@ export function FestivalCarousel({items,value,onChange,label,href}:{href?:(id:st
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
     const buttons=Array.from(container.current?.querySelectorAll<HTMLElement>('button,a')||[]);const index=buttons.indexOf(document.activeElement as HTMLElement);if(index<0)return;
     e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?items.length-1:Math.max(0,Math.min(items.length-1,index+(e.key==='ArrowRight'?1:-1)));onChange(items[next].id);buttons[next]?.focus({preventScroll:true});
-  }}>{items.map(item=>href?<RouteLink key={item.id} href={href(item.id)} className="fest-pill fest-year" aria-current={item.id===value?'page':undefined} navigate={()=>onChange(item.id)}>{item.label}</RouteLink>:<button className="fest-pill fest-year" type="button" key={item.id} aria-pressed={item.id===value} onClick={()=>onChange(item.id)}>{item.label}</button>)}</div>;
+  }}>{items.map(item=>href?<RouteLink key={item.id} href={href(item.id)} className="fest-section-tab" aria-current={item.id===value?'page':undefined} navigate={()=>onChange(item.id)}>{item.label}</RouteLink>:<button className="fest-section-tab" type="button" key={item.id} aria-pressed={item.id===value} onClick={()=>onChange(item.id)}>{item.label}</button>)}</div>;
 }

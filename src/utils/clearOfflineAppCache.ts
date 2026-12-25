@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { APP_DATA_CACHE_KEY, invalidateAppDataCache } from '../api/appDataApi';
+import { APP_DATA_CACHE_KEY, APP_DATA_VERIFIED_KEY, invalidateAppDataCache } from '../api/appDataApi';
 
 const LEGACY_APP_DATA_KEY = '@uletay_app_data_v1';
 const SW_RELOAD_FLAG = 'uletay_sw_reloaded';
@@ -15,11 +15,12 @@ export async function clearOfflineAppCache(options?: { reload?: boolean }): Prom
 
   invalidateAppDataCache();
 
-  await AsyncStorage.multiRemove([APP_DATA_CACHE_KEY, LEGACY_APP_DATA_KEY]);
+  await AsyncStorage.multiRemove([APP_DATA_CACHE_KEY, APP_DATA_VERIFIED_KEY, LEGACY_APP_DATA_KEY]);
 
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     try {
       window.localStorage?.removeItem(APP_DATA_CACHE_KEY);
+      window.localStorage?.removeItem(APP_DATA_VERIFIED_KEY);
       window.localStorage?.removeItem(LEGACY_APP_DATA_KEY);
       window.sessionStorage?.removeItem(SW_RELOAD_FLAG);
     } catch {

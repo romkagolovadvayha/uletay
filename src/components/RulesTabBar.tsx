@@ -1,14 +1,13 @@
-import { ios, webStyle, webLabel } from '../theme/ios';
+import { webLabel } from '../theme/ios';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useId, useMemo, useState } from 'react';
 import { LayoutChangeEvent, Platform, StyleSheet, Text, View } from 'react-native';
 import { LiquidSelect } from './LiquidDialog';
 import { MotionPressable } from './MotionPressable';
 import { colors } from '../theme/colors';
-import { radius } from '../theme/radius';
-import { shadows } from '../theme/shadows';
+import { pillTab } from '../theme/pillTab';
+import { pillStyles } from '../theme/pillStyles';
 import { spacing } from '../theme/spacing';
-import { appFont, typography } from '../theme/typography';
 
 type Tab = {
   id: string;
@@ -34,7 +33,7 @@ export function RulesTabBar({ tabs, selectedId, onSelect }: Props) {
     );
     const allTabsWidth =
       estimatedWidths.reduce((total, width) => total + width, 0) +
-      Math.max(0, tabs.length - 1) * spacing.sm;
+      Math.max(0, tabs.length - 1) * pillTab.gap;
 
     if (allTabsWidth <= availableWidth) return tabs.length;
 
@@ -43,7 +42,7 @@ export function RulesTabBar({ tabs, selectedId, onSelect }: Props) {
     let count = 0;
 
     for (const tabWidth of estimatedWidths) {
-      const requiredWidth = spacing.sm + tabWidth;
+      const requiredWidth = pillTab.gap + tabWidth;
       if (occupiedWidth + requiredWidth > availableWidth) break;
       occupiedWidth += requiredWidth;
       count += 1;
@@ -104,7 +103,7 @@ export function RulesTabBar({ tabs, selectedId, onSelect }: Props) {
             <Ionicons
               name={moreOpen ? 'chevron-up' : 'chevron-down'}
               size={14}
-              color={colors.text}
+              color={selectedInOverflow ? colors.primaryText : colors.text}
             />
           </MotionPressable>
         ) : null}
@@ -122,86 +121,10 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     zIndex: 20,
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  pill: {
-    flexShrink: 1,
-    minHeight: 44,
-    borderRadius: radius.pill,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.pillInactive,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...ios.chip,
-  },
-  pillActive: {
-    backgroundColor: colors.text,
-    borderColor: colors.text,
-    ...webStyle({ backgroundColor: 'rgba(68,68,74,.94)', borderColor: 'rgba(255,255,255,.2)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,.07),0 2px 5px rgba(0,0,0,.15)' }),
-  },
-  moreButton: {
-    flexDirection: 'row',
-    flexShrink: 0,
-    gap: spacing.xs,
-  },
-  label: {
-    ...typography.caption,
-    color: colors.text,
-    fontSize: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
-    ...ios.chipLabel,
-  },
-  labelActive: {
-    color: colors.primaryText,
-    ...appFont('bold'),
-    ...webStyle({ color: colors.text }),
-  },
-  menu: {
-    position: 'absolute',
-    top: 50,
-    right: 0,
-    minWidth: 220,
-    maxWidth: '100%',
-    padding: spacing.xs,
-    gap: 2,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surfaceElevated,
-    transformOrigin: 'top right',
-    zIndex: 30,
-    boxShadow: shadows.floatingMenu,
-    ...ios.glass,
-  },
-  menuItem: {
-    minHeight: 46,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    ...webStyle({ minHeight: 48 }),
-  },
-  menuItemActive: {
-    backgroundColor: colors.text,
-  },
-  menuLabel: {
-    ...typography.body,
-    color: colors.text,
-    fontSize: 14,
-    ...ios.secondary,
-  },
-  menuLabelActive: {
-    color: colors.primaryText,
-    ...appFont('bold'),
-  },
+  row: { ...pillStyles.row, alignItems: 'center' },
+  pill: { ...pillStyles.tab, flexShrink: 1 },
+  pillActive: pillStyles.selected,
+  moreButton: { flexDirection: 'row', flexShrink: 0, gap: spacing.xs },
+  label: pillStyles.label,
+  labelActive: pillStyles.selectedLabel,
 });

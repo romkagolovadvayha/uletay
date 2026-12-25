@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: process.env.NODE_ENV === 'development' ? path.join(__dirname, '..') : __dirname,
   outputFileTracingIncludes: {
     '/admin': ['./data/**/*'],
+    // The visitor map reads the original coordinates from this file at runtime.
+    '/api/data': ['./seed/content.json'],
   },
   serverExternalPackages: ['sharp'],
   experimental: {

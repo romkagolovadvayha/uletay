@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import React, { useMemo } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { ExternalLink } from './ExternalLink';
+import { festivalNative as f } from '../theme/native-festival';
 import { colors } from '../theme/colors';
 import { radius } from '../theme/radius';
 import { spacing } from '../theme/spacing';
@@ -19,9 +20,10 @@ type Props = {
   track?: string;
   variant?: 'icon' | 'listen';
   size?: number;
+  inHeader?: boolean;
 };
 
-export function YandexMusicLink({ artist, track, variant = 'icon', size = 32 }: Props) {
+export function YandexMusicLink({ artist, track, variant = 'icon', size = 32, inHeader = false }: Props) {
   const url = useMemo(
     () =>
       track
@@ -63,8 +65,8 @@ export function YandexMusicLink({ artist, track, variant = 'icon', size = 32 }: 
     );
   }
 
-  const targetSize = Math.max(44, size);
-  const targetMargin = (size - targetSize) / 2;
+  const targetSize = inHeader ? f.headerIcon.width : Math.max(44, size);
+  const targetMargin = inHeader ? 0 : (size - targetSize) / 2;
 
   return (
     <ExternalLink
@@ -81,7 +83,7 @@ export function YandexMusicLink({ artist, track, variant = 'icon', size = 32 }: 
         pressed && styles.pressed,
       ]}
     >
-      <View style={[styles.iconButton, { width: targetSize, height: targetSize, borderRadius: targetSize / 2 }]}>
+      <View style={inHeader ? f.headerIcon : [styles.iconButton, { width: targetSize, height: targetSize, borderRadius: targetSize / 2 }]}>
         <Image
           source={YANDEX_MUSIC_LOGO}
           style={{ width: Math.min(24, size), height: Math.min(24, size), borderRadius: 12 }}

@@ -178,6 +178,8 @@ const server = createServer((request, response) => {
   file.pipe(response);
 });
 
-server.listen({ port, host: '::', ipv6Only: false }, () => {
-  console.log(`Local preview: http://localhost:${server.address().port}/${productionCsp ? ' (production CSP enabled)' : ''}`);
+// A preview connected to a local CMS must not expose that API to the LAN.
+const host = apiOrigin ? '127.0.0.1' : '::';
+server.listen({ port, host, ipv6Only: false }, () => {
+  console.log(`Local preview: http://${apiOrigin ? '127.0.0.1' : 'localhost'}:${server.address().port}/${productionCsp ? ' (production CSP enabled)' : ''}`);
 });

@@ -1,143 +1,138 @@
-import { webStyle } from '../theme/ios';
 import React from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
-import { SchedulePerformance } from '../types';
+import { StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../theme/colors';
-import { radius } from '../theme/radius';
-import { spacing } from '../theme/spacing';
-import { typography } from '../theme/typography';
-import { formatSoonCountdown, formatTimeRange, parseDateTime, type PerformanceHighlight } from '../utils/scheduleHelpers';
+import { appFont, typography } from '../theme/typography';
+import type { StageSlot } from '../utils/scheduleGrid';
 import { CompetitionLabel } from './CompetitionLabel';
-import { LiveBadge } from './LiveBadge';
-import { FavoriteStar } from './ScheduleListItem';
-import { SoonBadge } from './SoonBadge';
+import { FavoriteBurst } from './FavoriteBurst';
 import { MotionPressable } from './MotionPressable';
 
 type Props = {
-  performance: SchedulePerformance;
-  top: number;
-  height: number;
-  highlight: PerformanceHighlight;
-  now: Date;
-  isFavorite?: boolean;
-  onToggleFavorite?: () => void;
-  onPress?: () => void;
+  slot: StageSlot;
+  width: number;
+  stageColor: string;
+  isFavorite: boolean;
+  onToggleFavorite: () => void;
+  onPress: () => void;
 };
 
+const labels = { past: 'Завершено', next: 'Далее', soon: 'Скоро' };
+const surface = ['#332935', '#251b26'] as const;
+const liveSurface = ['#49232d', '#311b23'] as const;
+
 export function ScheduleGridCard({
-  performance,
-  top,
-  height,
-  highlight,
-  now,
+  slot: { performance, status, progress },
+  width,
+  stageColor,
   isFavorite,
   onToggleFavorite,
   onPress,
 }: Props) {
-  const isLive = highlight === 'live';
-  const isUpcoming = highlight === 'next';
-  const isPast = highlight === 'past';
-  const compact = height < 64;
-  const soonCountdown = isUpcoming
-    ? formatSoonCountdown(parseDateTime(performance.date, performance.startTime), now)
-    : undefined;
-
-  if(Platform.OS!=='web')return <View style={[styles.card,{top,height,padding:0,borderWidth:0,opacity:isPast?.55:1},isLive&&styles.cardLive,isUpcoming&&styles.cardUpcoming]}><MotionPressable accessibilityRole="button" accessibilityLabel={`${performance.artist}, ${formatTimeRange(performance.startTime,performance.endTime)}`} onPress={onPress} style={{flex:1,padding:7,paddingRight:22,justifyContent:'center',gap:3}}><Text numberOfLines={1} style={{fontFamily:'FestivalSansMedium',fontSize:10,lineHeight:13,color:isLive?colors.live:colors.textSecondary}}>{performance.startTime}{height>=76?` – ${performance.endTime}`:''}</Text><Text numberOfLines={height>=76?3:1} style={{fontFamily:'FestivalDisplay',fontSize:15,lineHeight:17,color:colors.text,textTransform:'uppercase'}}>{performance.artist}</Text>{height>=110&&(isLive||isUpcoming)?<View style={{alignSelf:'flex-start'}}>{isLive?<LiveBadge compact/>:<SoonBadge compact countdown={soonCountdown}/>}</View>:null}</MotionPressable>{onToggleFavorite?<View style={{position:'absolute',top:-3,right:-5,zIndex:5,overflow:'visible'}}><FavoriteStar isFavorite={isFavorite} onToggleFavorite={onToggleFavorite} size={16} label={performance.artist}/></View>:null}</View>;
+  const { artist, startTime, endTime, isCompetition } = performance;
+  const compact = width < 110;
+  const inset = compact ? 6 : 9;
+  const longestWord = Math.max(...artist.split(/\s+/).map((word) => word.length));
+  // Leave the same space for the time and footer even on the narrowest columns.
+  const titleWidth = width - 2 * inset;
+  const longTitle = width < 150 && (artist.length > 18 || (compact && artist.split(/\s+/).length > 2));
+  const fontSize = Math.min(
+    longTitle ? 15 : 18,
+    Math.max(13, Math.floor(titleWidth / (longestWord * 0.61))),
+  );
+  const time = `${startTime}–${endTime}`;
+  const state = status === 'live' ? `LIVE, прошло ${Math.floor(progress * 100)}%` : labels[status];
 
   return (
-    <MotionPressable
-      accessibilityRole="button"
-      accessibilityLabel={`${performance.artist}, ${formatTimeRange(performance.startTime, performance.endTime)}`}
-      onPress={onPress}
-      style={[
-        styles.card,
-        {
-          top,
-          height,
-          opacity: isPast ? (Platform.OS === 'web' ? 0.7 : 0.42) : 1,
-          justifyContent: 'center',
-        },
-        isLive && styles.cardLive,
-        isUpcoming && styles.cardUpcoming,
-      ]}
+    <LinearGradient
+      colors={status === 'live' ? liveSurface : surface}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 0.65, y: 1 }}
+      style={[styles.card, status === 'past' && styles.past]}
     >
-      <View style={styles.cardBody}>
-        <View style={styles.header}>
-          <Text style={[styles.time, isLive && styles.timeLive]} numberOfLines={Platform.OS === 'web' ? 2 : 1}>
-            {Platform.OS === 'web' ? `${performance.startTime}\n${performance.endTime}` : formatTimeRange(performance.startTime, performance.endTime)}
-          </Text>
-          {onToggleFavorite ? (
-            <FavoriteStar isFavorite={isFavorite} onToggleFavorite={onToggleFavorite} size={16} label={performance.artist} />
-          ) : null}
-        </View>
-
-        <Text style={styles.artist} numberOfLines={compact ? 2 : 4}>
-          {performance.artist}
+      <MotionPressable
+        accessibilityRole="button"
+        accessibilityLabel={`${artist}, ${time}${isCompetition ? ', конкурс' : ''}, ${state}`}
+        onPress={onPress}
+        style={[styles.content, { paddingHorizontal: inset }]}
+      >
+        <Text
+          style={[styles.artist, { fontSize, lineHeight: fontSize + 2 }]}
+          numberOfLines={longTitle && !isCompetition ? 3 : 2}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+        >
+          {artist}
         </Text>
-
-        {!compact && performance.isCompetition ? <CompetitionLabel /> : null}
-
-        {(isLive || isUpcoming) && !compact ? (
-          <View style={styles.badgeRow}>
-            {isLive ? <LiveBadge compact /> : <SoonBadge compact countdown={soonCountdown} />}
-          </View>
-        ) : null}
+        <Text style={styles.time} numberOfLines={1}>{time}</Text>
+        {isCompetition && <CompetitionLabel style={styles.competition} />}
+        <View style={[styles.footer, { left: inset }]}>
+          {status === 'live' ? (
+            <View style={styles.track}>
+              <View style={[styles.progress, { width: `${progress * 100}%` }]} />
+            </View>
+          ) : (
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={[
+                styles.status,
+                status === 'next' && { color: stageColor },
+                status === 'past' && width < 117 && styles.compactStatus,
+              ]}
+            >
+              {labels[status]}
+            </Text>
+          )}
+        </View>
+      </MotionPressable>
+      <View style={styles.favorite}>
+        <FavoriteBurst
+          isFavorite={isFavorite}
+          onToggleFavorite={onToggleFavorite}
+          size={17}
+          label={artist}
+          unclipped
+        />
       </View>
-    </MotionPressable>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    backgroundColor: colors.surfaceCard,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: spacing.xs,
-    overflow: 'visible',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  cardLive: {
-    backgroundColor: 'rgba(255, 59, 48, 0.12)',
-    borderColor: 'rgba(255, 59, 48, 0.35)',
-  },
-  cardUpcoming: {
-    backgroundColor: 'rgba(255, 193, 7, 0.08)',
-    borderColor: 'rgba(255, 193, 7, 0.28)',
-  },
-  cardBody: {
-    gap: 2,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.xs,
+  card: { flex: 1, minWidth: 0 },
+  past: { opacity: 0.62 },
+  content: { flex: 1, paddingTop: 12, alignItems: 'flex-start' },
+  artist: {
+    ...typography.screenTitle,
+    maxWidth: '100%',
+    color: colors.text,
+    textAlign: 'left',
+    letterSpacing: -0.2,
+    includeFontPadding: false,
   },
   time: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    fontSize: 12,
-    flex: 1,
-    textTransform: 'none',
-    letterSpacing: 0,
-    ...webStyle({ fontSize: 11, lineHeight: 14 }),
+    ...appFont('medium'),
+    marginTop: 4,
+    fontSize: 11,
+    lineHeight: 15,
+    fontVariant: ['tabular-nums'],
+    color: '#cec4ce',
   },
-  timeLive: {
-    color: colors.live,
+  competition: { marginTop: 2, fontSize: 10, lineHeight: 12, letterSpacing: 0.2 },
+  footer: { position: 'absolute', bottom: 0, height: 44, right: 31, justifyContent: 'center' },
+  status: {
+    ...appFont('bold'),
+    textTransform: 'uppercase',
+    fontSize: 10,
+    lineHeight: 13,
+    color: '#d1c5d0',
+    letterSpacing: 0.15,
+    includeFontPadding: false,
   },
-  artist: {
-    ...typography.scheduleArtist,
-    ...(Platform.OS!=='web'?{fontFamily:'FestivalDisplay'}:{}),
-    color: colors.text,
-    fontSize: 12,
-    lineHeight: 14,
-    ...webStyle({ fontFamily: 'FestivalDisplay', fontSize: 16, lineHeight: 18, fontWeight: '900', fontStyle: 'italic', textTransform: 'uppercase' }),
-  },
-  badgeRow: {
-    alignSelf: 'flex-start',
-  },
+  compactStatus: { fontSize: 9.5, textTransform: 'none', letterSpacing: -0.15 },
+  track: { height: 4, marginRight: 12, backgroundColor: '#693944' },
+  progress: { height: '100%', backgroundColor: '#ff574e' },
+  favorite: { position: 'absolute', bottom: 0, right: 0 },
 });

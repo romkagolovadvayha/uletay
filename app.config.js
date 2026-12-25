@@ -28,7 +28,6 @@ module.exports = ({ config }) => {
       'expo-secure-store',
       './plugins/with-vk-native-auth',
       './plugins/with-native-interface',
-      '@maplibre/maplibre-react-native',
       '@bacons/apple-targets',
       ...(isRuStoreBuild
         ? [

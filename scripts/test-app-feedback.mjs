@@ -16,6 +16,7 @@ const dialog = `
 const stubs = {
   'react-native': `
     export const Platform={OS:window.store==='ios'?'ios':'android'}, Keyboard={dismiss:()=>document.activeElement.blur()};
+    export const Linking={openURL:()=>{throw Error('Unexpected external navigation');}};
     export const StyleSheet={create:x=>x}, View=({children})=><div>{children}</div>, ScrollView=View;
     export const Text=({children,accessibilityRole})=><span role={accessibilityRole}>{children}</span>;
     export const TextInput=({value,onChangeText,editable,maxLength,accessibilityLabel})=>
@@ -33,12 +34,13 @@ const stubs = {
   '../components/festival-native/native-controls': controls,
   './LiquidDialog': dialog,
   '../components/LiquidDialog': dialog,
+  '../components/ScreenHeader': 'export const ScreenHeader=({title,children})=><header>{title}{children}</header>;',
   '../components/FavoriteNotificationsCard': 'export const FavoriteNotificationsCard=()=>null;',
   '../context/DemoModeContext': 'export const useDemoMode=()=>({});',
   '../context/DataContext': 'export const useAppData=()=>({});',
   '../context/NotificationSettingsContext': 'export const useNotificationSettings=()=>({});',
   '../context/AppUpdateContext': 'export const useAppUpdate=()=>({checking:false,checkForUpdates:async()=>window.check});',
-  '../utils/clearOfflineAppCache': 'export const clearOfflineAppCache=()=>{};',
+  '../components/OfflineNotice': 'export const OfflinePanel=()=>null;',
   '../utils/openExternalUrl': 'export const openExternalUrl=()=>{};',
   '../constants/legal': 'export const PRIVACY_POLICY_URL="";',
   '../theme/native-festival': 'export const festivalNative={}, NATIVE_NAV_HEIGHT=64;',

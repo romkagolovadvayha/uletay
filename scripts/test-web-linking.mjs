@@ -48,4 +48,15 @@ for (const inMore of [true, false]) {
     checks++;
   }
 }
+for (const path of ['/autographs', '/autographs/meet-42', '/schedule?view=plan', '/schedule?view=now', '/schedule']) {
+  const state = linking.getStateFromPath(path, linking.config);
+  assert.equal(state.routes[0].name, 'ScheduleTab');
+  const stack = state.routes[0].state.routes;
+  if (path.startsWith('/autographs')) {
+    assert.equal(stack[0].params.view, 'autographs');
+    if (path.includes('meet-42')) assert.equal(stack[1].params.sessionId, 'meet-42');
+  }
+  assert.equal(linking.getPathFromState(state, linking.config), path);
+  checks++;
+}
 console.log(`test-web-linking: ${checks} route round trips passed`);

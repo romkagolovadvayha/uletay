@@ -1,0 +1,6 @@
+{
+  "name": "uletay-venue-tools",
+  "private": true,
+  "scripts": { "bake": "node bake.cjs" },
+  "dependencies": { "@napi-rs/canvas": "0.1.100" }
+}

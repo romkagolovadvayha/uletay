@@ -8,6 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors } from '../theme/colors';
+import { mobileTabCenter } from '../../shared/navigation-bar';
 
 type Props = {
   activeIndex: number;
@@ -21,8 +22,8 @@ export function TabSpotlight({ activeIndex, tabCount, width, height }: Props) {
   const id = useId().replace(/:/g, '');
   const tabWidth = width / tabCount;
   const lightWidth = Math.min(tabWidth * 1.45, 96);
-  const visualIndex = I18nManager.isRTL ? tabCount - 1 - activeIndex : activeIndex;
-  const targetX = tabWidth * (visualIndex + 0.5) - lightWidth / 2;
+  const center = mobileTabCenter(activeIndex);
+  const targetX = width * (I18nManager.isRTL ? 1 - center : center) - lightWidth / 2;
   const translateX = useSharedValue(targetX);
   const previousLayout = useRef({ width, tabCount });
 

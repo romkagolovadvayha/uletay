@@ -133,6 +133,8 @@ export type {
   LatLng,
   MapAdminOverlay,
   FestivalMapConfig,
+  VenueObjects,
+  VenueTransform,
   MapZoneType,
   MapZoneProperties,
   MapPathProperties,

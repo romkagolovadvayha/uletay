@@ -30,8 +30,10 @@ if (Platform.OS !== 'web') {
 }
 
 export function useFavoriteNotifications() {
-  const { data } = useAppData();
-  const { favorites, isReady: favoritesReady } = useFavorites();
+  const { data, dataSource } = useAppData();
+  const { favorites, isReady } = useFavorites();
+  // Never replace the real device reminders or push subscription with a demo plan.
+  const favoritesReady = isReady && dataSource !== 'demo';
   const { enabled: notificationsEnabled, ready: settingsReady } = useNotificationSettings();
   const [activeReminder, setActiveReminder] = useState<FavoriteReminderPayload | null>(null);
   const [notifiedLoaded, setNotifiedLoaded] = useState(false);
@@ -112,5 +114,5 @@ export function useFavoriteNotifications() {
     setActiveReminder(null);
   };
 
-  return { activeReminder, dismissReminder };
+  return { activeReminder: favoritesReady ? activeReminder : null, dismissReminder };
 }

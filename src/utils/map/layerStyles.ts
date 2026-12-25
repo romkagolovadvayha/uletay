@@ -113,7 +113,7 @@ export function getZoneIconName(
 
 export const POI_CATEGORY_LABELS: Record<MapPoiCategory, string> = {
   stage: 'Сцены',
-  foodcourt: 'Фудкорт',
+  foodcourt: 'Еда и напитки',
   toilet: 'Туалеты',
   shower: 'Душ',
   water: 'Вода',
@@ -266,7 +266,7 @@ export function getMapFilters(
     ...zoneTypes.filter(t => !covered.has(t)).map(id => ({ id, label: ZONE_TYPE_LABELS[id] })),
     ...(!zoneTypes.includes('custom') && categories.includes('custom') ? [{ id: 'custom' as const, label: 'Другое' }] : []),
   ];
-  const priority: string[] = ['all', 'autocamp', 'parking', 'stage', 'camping', 'entrance'];
+  const priority: string[] = ['all', 'water', 'toilet', 'medical', 'foodcourt', 'stage', 'entrance', 'security', 'autocamp', 'parking', 'camping'];
   return filters.sort((a, b) => {
     const aIndex = priority.indexOf(a.id), bIndex = priority.indexOf(b.id);
     return (aIndex < 0 ? priority.length : aIndex) - (bIndex < 0 ? priority.length : bIndex);

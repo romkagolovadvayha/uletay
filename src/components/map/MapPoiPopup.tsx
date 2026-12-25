@@ -1,10 +1,21 @@
 import React from 'react';
-import {ScrollView,View,useWindowDimensions} from 'react-native';
-import {BottomSheet,RNHostView} from '@expo/ui';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {NativeIconButton} from '../festival-native/native-controls';
-type Props={visible:boolean;children:React.ReactNode;onClose?:()=>void;showCloseButton?:boolean;onHeightChange?:(height:number)=>void};
-export function MapPoiPopup({visible,children,onClose,showCloseButton=true,onHeightChange}:Props){
- const insets=useSafeAreaInsets(),{height}=useWindowDimensions();
- return <BottomSheet isPresented={visible} onDismiss={()=>onClose?.()} containerColor="#281323" contentPadding={{left:14,right:14,bottom:Math.max(insets.bottom,16)}}><RNHostView matchContents={{vertical:true}}><View onLayout={event=>onHeightChange?.(event.nativeEvent.layout.height)} style={{maxHeight:height-insets.top-100}}>{showCloseButton&&onClose?<View style={{alignItems:'flex-end'}}><NativeIconButton name="close" label="Закрыть" onPress={onClose}/></View>:null}<ScrollView style={{flexGrow:0,flexShrink:1}} nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:10}}>{children}</ScrollView></View></RNHostView></BottomSheet>;
+import { useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NativeSheet } from '../NativeSheet';
+
+type Props = {
+  visible: boolean;
+  title: string;
+  children: React.ReactNode;
+  onClose: () => void;
+  onHeightChange?: (height: number) => void;
+};
+
+export function MapPoiPopup({ visible, ...props }: Props) {
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // Picking a point and minimizing the route intentionally hide the sheet.
+  // A subsequent native dismissal must not reset the new map state.
+  return <NativeSheet open={visible} {...props} maxHeight={Math.max(150, height - insets.top - 182)}
+    onClose={() => { if (visible) props.onClose(); }} />;
 }

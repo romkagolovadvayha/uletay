@@ -1,6 +1,7 @@
 import { booleanPointInPolygon } from '@turf/boolean-point-in-polygon';
 import { point, polygon as turfPolygon } from '@turf/helpers';
 import type { MapPathProperties, MapPathsGeoJson, MapZoneProperties, MapZonesGeoJson } from '../../types/map';
+import { pitchAisles } from './pitchAisles';
 
 export type FenceZones = GeoJSON.Feature<GeoJSON.Polygon, MapZoneProperties>[];
 export type FencePaths = GeoJSON.Feature<GeoJSON.LineString, MapPathProperties>[];
@@ -128,7 +129,11 @@ export function routableDrawnFeatures(paths?: MapPathsGeoJson) {
 /** Shared visible/routable network: no public road may lead behind a stage. */
 export function visitorPathFeatures(paths?: MapPathsGeoJson, zones?: MapZonesGeoJson): FencePaths {
   const fencePaths = extractFencePaths(paths), fenceZones = extractFenceZones(zones);
-  return routableDrawnFeatures(paths).flatMap(feature => {
+  const open = routableDrawnFeatures(paths);
+  const pitches = zones?.features.filter(f => f.properties.zoneType === 'autocamp' && f.properties.parentZoneId) ?? [];
+  const aisles = pitchAisles(open, zones).filter(f =>
+    !routeCrossesFenceZones(f.geometry.coordinates as [number, number][], pitches));
+  return [...open, ...aisles].flatMap(feature => {
     const parts: FencePaths = [];
     let current: [number, number][] = [];
     const flush = () => {

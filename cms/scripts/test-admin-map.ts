@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { editZoneVertex, moveZone, transformZone, transformZoneGroup } from '../src/lib/admin-map-model';
 import { duplicateMapSelection, removeMapSelection, setLayerAccessPoint, updateZoneLayer } from '../src/lib/map-editing';
+import { normalizeMapLayersState } from '../src/lib/use-map-editor-history';
 import { buildPlaceScene } from '../../src/components/map/map-scene';
 import { findInternalPathAsync } from '../../src/utils/map/pathfinding';
 import { zoneTargetPoint } from '../../src/utils/map/zoneGeo';
@@ -138,7 +139,10 @@ async function main() {
     'Linked POI follows the group',
   );
   assert.deepEqual(group.pois.features[0].properties.accessPoint, { lng: 53.01, lat: 56.02 });
-  const layers = { ...group, paths: data.mapPaths! };
+  const originalLayers = { ...group, paths: data.mapPaths! };
+  assert.deepEqual(normalizeMapLayersState(originalLayers).objects, {}, 'Older maps start without 3D edits');
+  const objects = { 17: { dx: -6, dz: 0.75, angle: 90, scale: 1.25, lift: 0 } };
+  const layers = normalizeMapLayersState({ ...originalLayers, objects });
   const frozen = JSON.stringify(layers);
   const parent = { kind: 'zone', id: 'compound' } as const;
   const selectedChild = { kind: 'zone', id: 'child' } as const;
@@ -157,6 +161,9 @@ async function main() {
   const copiedPath = duplicateMapSelection(layers, { kind: 'path', id: layers.paths.features[0].properties.id }, 'path-copy');
   assert.equal(copiedPath.paths.features.at(-1)?.properties.id, 'path-copy');
   const removedChild = removeMapSelection(layers, selectedChild);
+  for (const next of [layers, editedLayers, updated, copied, copiedPoi, copiedPath, removedChild]) {
+    assert.equal(next.objects, objects, '2D edits retain the same 3D snapshot');
+  }
   assert.equal(removedChild.pois.features.length, 0, 'Removing a child removes its linked marker');
   assert.equal(removedChild.zones.features[0], layers.zones.features[0]);
   assert.equal(JSON.stringify(layers), frozen, 'Selection changes preserve undo snapshots');

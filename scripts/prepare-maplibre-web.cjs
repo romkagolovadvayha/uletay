@@ -50,4 +50,13 @@ function prepareMapLibreWeb(projectRoot = path.resolve(__dirname, '..')) {
 }
 
 module.exports = { prepareMapLibreWeb };
-if (require.main === module) prepareMapLibreWeb(process.argv.includes('--cms') ? path.resolve(__dirname, '..', 'cms') : undefined);
+if (require.main === module) {
+  const cms = process.argv.includes('--cms') ? path.resolve(__dirname, '..', 'cms') : undefined;
+  prepareMapLibreWeb(cms);
+  // In production nginx serves /venue-scene.html from the visitor web build.
+  // Next development has a separate origin, so serve the same generated asset.
+  if (cms && process.env.npm_lifecycle_event === 'predev') {
+    const { prepareVenue } = require('./prepare-venue.cjs');
+    fs.copyFileSync(prepareVenue(), path.join(cms, 'public', 'venue-scene.html'));
+  }
+}

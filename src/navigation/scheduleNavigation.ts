@@ -116,6 +116,17 @@ export function openAutographsMain(navigation: NavigationProp<RootTabParamList>)
   popAutographStackToMain(navigation);
 }
 
+// Menu entries are peers. Start a fresh More stack on every selection, even
+// when the previous visit left a mounted screen behind. Keep tab history intact.
+export function openMoreSection(
+  navigation: Pick<NavigationProp<RootTabParamList>, 'navigate'>,
+  { screen, params }: Extract<RootTabParamList['MoreTab'], { screen: string }>,
+) {
+  navigation.navigate('MoreTab', {
+    state: { index: 0, routes: [{ name: screen, params }] },
+  });
+}
+
 export function openMoreHome(navigation: NavigationProp<RootTabParamList>) {
   navigation.navigate('MoreTab', { screen: 'MoreHome' });
   popMoreStackToMain(navigation);
@@ -133,6 +144,17 @@ export function openHeadlinersMain(navigation: NavigationProp<RootTabParamList>)
 
   navigation.navigate('HeadlinersTab', { screen: 'HeadlinersMain' });
   popHeadlinersStackToMain(navigation);
+}
+
+// A featured artist is a direct visit from Home. Even a previously mounted
+// Artists stack should let Back fall through to the existing Home tab.
+export function openHomeArtist(
+  navigation: Pick<NavigationProp<RootTabParamList>, 'navigate'>,
+  headlinerId: string,
+) {
+  navigation.navigate('HeadlinersTab', {
+    state: { index: 0, routes: [{ name: 'HeadlinerDetail', params: { headlinerId } }] },
+  });
 }
 
 export function openHeadlinerDetail(

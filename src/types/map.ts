@@ -12,6 +12,19 @@ export interface MapAdminOverlay {
   rotation?: number;
 }
 
+/** Changes relative to a model's original transform. Rotation is in degrees. */
+export type VenueTransform = {
+  dx: number;
+  dz: number;
+  angle: number;
+  scale: number;
+  lift: number;
+  hidden?: boolean;
+};
+
+/** Only edited models are stored, keyed by the scene's stable object ID. */
+export type VenueObjects = Record<string, VenueTransform>;
+
 export interface FestivalMapConfig {
   center: LatLng;
   defaultZoom: number;
@@ -19,6 +32,7 @@ export interface FestivalMapConfig {
   territoryBounds?: { sw: LatLng; ne: LatLng };
   adminOverlay?: MapAdminOverlay;
   siteOutline?: GeoJSON.MultiPolygon;
+  venueObjects?: VenueObjects;
 }
 
 export type MapZoneType =

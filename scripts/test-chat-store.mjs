@@ -3,6 +3,9 @@ import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
+import React from 'react';
+import * as jsxRuntime from 'react/jsx-runtime';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 const bundle = await build({ entryPoints: ['src/api/chatStore.ts'], bundle: true, platform: 'node', format: 'cjs', write: false, plugins: [{ name: 'chat-test', setup(api) {
   api.onResolve({ filter: /^\.\/apiFetch$/ }, () => ({ path: 'api', namespace: 'chat-test' }));
@@ -74,6 +77,51 @@ await check('Visible history hides legacy deletion flags while preserving real m
   const rows = [message(1, { deleted: true }), message(2, { text: 'Сообщение удалено' }), message(3, { userId: 9 }), message(4, { reply: { id: 3, userId: 9, name: 'Автор', text: 'Цитата' } })];
   assert.deepEqual(Array.from(visible(rows, []), row => row.id), [2, 3, 4]);
   assert.deepEqual(Array.from(visible(rows, [9]), row => row.id), [2, 4]); assert.equal(visible(rows, [9]).at(-1).reply, null);
+});
+await check('Chat opens with storage disabled, explains hidden messages and counts only visible new posts', async () => {
+  const stubs = {
+    '../components/ScreenHeader': 'export const ScreenHeader=({children})=>children;',
+    '../components/LiquidDialog': 'export const LiquidDialog=()=>null;',
+    '../components/DeferredIonicons': 'export const DeferredIonicons=()=>null;',
+    '../hooks/useChatMessages': 'export const useChatMessages=()=>({messages:window.rows,loaded:true,focused:true});',
+    '../navigation/ChatReturn': 'export const goBackFromChat=()=>{};',
+    '../api/chatStore': 'export const chatStore={};',
+    '../api/apiFetch': 'export const apiFetch=()=>{throw Error("Unexpected request")};',
+    '../config/api': 'export const API_BASE_URL="/api";',
+    '../context/CommunityAuthContext.web': 'export const useWebCommunityAuth=()=>({session:null});',
+    '@react-native-async-storage/async-storage': 'export default {};',
+  };
+  const result = await build({
+    stdin: { contents: "export {ChatScreen} from './src/screens/ChatScreen.web'; export {countUnreadMessages} from './src/utils/chatReadCursor';", resolveDir: process.cwd() },
+    external: ['react'], bundle: true, write: false, platform: 'node', format: 'cjs',
+    plugins: [{ name: 'chat-view', setup(api) {
+      api.onResolve({ filter: /.*/ }, ({ path }) => Object.hasOwn(stubs,path) ? { path, namespace: 'fixture' } : undefined);
+      api.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({ contents: stubs[path] }));
+    } }],
+  });
+  const module = { exports: {} };
+  const window = { rows: [message(5)], location: { search: '' } };
+  const localStorage = { getItem() { throw new Error('Storage denied'); } };
+  runInNewContext(result.outputFiles[0].text, { module, window, localStorage, URLSearchParams, require(name) {
+    if (name === 'react/jsx-runtime') return jsxRuntime;
+    assert.equal(name, 'react');
+    return React;
+  } });
+  const { ChatScreen, countUnreadMessages } = module.exports;
+  const render = () => renderToStaticMarkup(React.createElement(ChatScreen));
+  assert.match(render(), /Сообщение 5/);
+  localStorage.getItem = key => key === 'uletay.chat.hidden-users.v1' ? '[1]' : null;
+  const hidden = render();
+  assert.match(hidden, /Сообщения скрыты/);
+  assert.match(hidden, /Разблокировать всех/);
+  assert.doesNotMatch(hidden, /Сообщение 5/);
+  const unread = () => countUnreadMessages(window.rows, 4, new Set([1]), 9);
+  assert.equal(unread(), 0);
+  window.rows.push(message(6, {userId: 9}), message(7, {userId: 8, deleted: true}), message(8, {userId: 2}));
+  assert.equal(unread(), 1);
+  assert.doesNotMatch(render(), /Сообщения скрыты/);
+  window.rows = [];
+  assert.match(render(), /Здесь собираются свои/);
 });
 await check('Older history is deduplicated and independent of simultaneous new messages', async () => {
   const f = fixture(); const stop = f.store.watch(); await f.store.refresh();

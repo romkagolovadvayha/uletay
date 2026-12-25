@@ -1,175 +1,169 @@
-import { EditorForm, SaveBar } from './EditorForm';
-import { CollectionToolbar } from './CollectionToolbar';
-import { matchesAdminSearch, adminHref } from '@/lib/admin-navigation';
-import { ContentRevision } from './ContentRevision';
-import { FoodcourtMenuFields } from './FoodcourtMenuFields';
+import { ArrowLeft, Contact, MessageSquareText } from 'lucide-react';
 import Link from 'next/link';
-import { upsertFoodcourtAction } from '../actions';
-import { AdminImageUpload } from './AdminImageUpload';
-import { FoodcourtSortableTable } from './FoodcourtSortableTable';
 import type { FoodCourtCategory, FoodCourtVendor } from '@/types';
+import { matchesAdminSearch, adminHref } from '@/lib/admin-navigation';
 import { presetHint } from '@/lib/image-presets';
 import { resolveAdminFoodcourtImageSrc } from '@/lib/resolve-admin-image';
+import { upsertFoodcourtAction } from '../actions';
+import { EditorForm, SaveBar } from './EditorForm';
+import { CollectionToolbar } from './CollectionToolbar';
+import { ContentRevision } from './ContentRevision';
+import { FoodcourtMenuFields } from './FoodcourtMenuFields';
+import { AdminImageUpload } from './AdminImageUpload';
+import { FoodcourtSortableTable } from './FoodcourtSortableTable';
+import { ProgramEmpty, ProgramPager, ProgramViews, catalogPage } from './ProgramList';
 
-const CATEGORIES: { value: FoodCourtCategory; label: string }[] = [
-  { value: 'hot', label: 'Горячее' },
-  { value: 'drinks', label: 'Напитки' },
-  { value: 'desserts', label: 'Десерты' },
-];
+const CATEGORIES: Record<FoodCourtCategory, string> = {
+  hot: 'Горячее',
+  drinks: 'Напитки',
+  desserts: 'Десерты',
+};
 
 type Props = {
   items: FoodCourtVendor[];
   editId?: string;
   query?: string;
   categoryFilter?: string;
+  page?: string;
+  status?: string;
 };
 
-export function FoodcourtEditor({ items, editId, query = '', categoryFilter }: Props) {
-  const listHref = adminHref('foodcourt', { q: query, category: categoryFilter });
+export function FoodcourtEditor({ items, editId, query = '', categoryFilter, page, status }: Props) {
+  const filter = status === 'no-photo' || status === 'no-menu' ? status : undefined;
+  const base = adminHref('foodcourt', { q: query, category: categoryFilter, status: filter });
   const isNew = editId === 'new';
-  const editing = isNew ? null : editId ? (items.find((item) => item.id === editId) ?? null) : null;
-
-  let filtered = [...items];
-  if (categoryFilter) {
-    filtered = filtered.filter((item) => item.category === categoryFilter);
-  }
-
-  filtered = filtered.filter((item) => matchesAdminSearch(query, item.name, item.location));
-  const tableItems = filtered.map((item) => ({
-    ...item,
-    imageSrc: resolveAdminFoodcourtImageSrc(item.imageUrl, item.id),
-  }));
-
+  const editing = !isNew && editId ? items.find((item) => item.id === editId) : undefined;
+  const categories = Object.entries(CATEGORIES).map(([value, label]) => (
+    <option key={value} value={value}>
+      {label}
+    </option>
+  ));
   if (editId && !isNew && !editing)
     return (
-      <div className="panel">
-        <h2>Запись не найдена</h2>
-        <p>Возможно, её уже удалили.</p>
-        <Link href="/admin?tab=foodcourt" className="btn-secondary">
+      <section className="panel">
+        <h2>Заведение не найдено</h2>
+        <Link href={base} className="btn-secondary">
           К списку
         </Link>
-      </div>
+      </section>
     );
-
-  return (
-    <>
-      <p><Link href="/admin/food-reviews">Отзывы и оценки заведений</Link></p>
-      {!editId ? (
-        <CollectionToolbar
-          key={listHref}
-          tab="foodcourt"
-          query={query}
-          addLabel="Точку питания"
-          filtered={Boolean(query || categoryFilter)}
-        >
-          <label>
-            <span className="visually-hidden">Категория</span>
-            <select name="category" defaultValue={categoryFilter ?? ''}>
-              <option value="">Все категории</option>
-              {CATEGORIES.map((cat) => (
-                <option key={cat.value} value={cat.value}>
-                  {cat.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </CollectionToolbar>
-      ) : (
+  if (editId) {
+    const listHref = adminHref('foodcourt', {
+      q: query,
+      category: categoryFilter,
+      status: filter,
+      page,
+    });
+    return (
+      <>
         <Link className="editor-back" href={listHref}>
-          ← К списку
+          <ArrowLeft size={16} /> К заведениям
         </Link>
-      )}
-
-      {editId ? (
-        <EditorForm action={upsertFoodcourtAction} className="panel editor-panel">
+        <EditorForm
+          key={editId}
+          action={upsertFoodcourtAction}
+          className="panel editor-panel program-form"
+        >
           <ContentRevision />
           <input type="hidden" name="_returnTo" value={listHref} />
-          <div className="panel-heading">
-            <div>
-              <h2>{isNew ? 'Новая точка' : `Редактирование: ${editing?.name ?? ''}`}</h2>
-              <p>Информация, часы работы, цены и изображение карточки.</p>
-            </div>
-          </div>
           <input type="hidden" name="isNew" value={isNew ? '1' : '0'} />
-          {!isNew && editing ? <input type="hidden" name="id" value={editing.id} /> : null}
-
-          <div className="panel-body grid">
-            <label className="span-2">
-              Название
-              <input name="name" defaultValue={editing?.name ?? ''} required />
-            </label>
-            <label>
-              Категория
-              <select name="category" defaultValue={editing?.category ?? 'hot'} required>
-                {CATEGORIES.map((cat) => (
-                  <option key={cat.value} value={cat.value}>
-                    {cat.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Цвет карточки
-              <input name="imageTint" type="color" defaultValue={editing?.imageTint ?? '#5C3D2E'} />
-            </label>
-            <label className="span-2">
-              Описание
-              <input name="description" defaultValue={editing?.description ?? ''} required />
-            </label>
-            <label>
-              Локация
-              <input name="location" defaultValue={editing?.location ?? ''} required />
-            </label>
-            <label>
-              Часы работы
-              <input
-                name="hours"
-                defaultValue={editing?.hours ?? ''}
-                placeholder="10:00 — 02:00"
-                required
-              />
-            </label>
-            <label>
-              Цена от
-              <input
-                name="priceFrom"
-                defaultValue={editing?.priceFrom ?? ''}
-                placeholder="от 450 ₽"
-                required
-              />
-            </label>
-            <label>
-              Диапазон цен
-              <input
-                name="priceRange"
-                defaultValue={editing?.priceRange ?? ''}
-                placeholder="200 - 600 ₽"
-              />
-            </label>
-            <label>
-              Расстояние
-              <input
-                name="distance"
-                defaultValue={editing?.distance ?? ''}
-                placeholder="80 м"
-                required
-              />
-            </label>
-            <div className="span-2">
+          {editing && <input type="hidden" name="id" value={editing.id} />}
+          <div className="panel-heading">
+            <h2>{editing?.name || 'Новое заведение'}</h2>
+            <a className="btn-secondary btn-sm" href="#menu">
+              К меню ↓
+            </a>
+          </div>
+          <div className="panel-body program-edit-grid">
+            <div className="grid program-fields">
+              <label>
+                Название
+                <input name="name" defaultValue={editing?.name ?? ''} required pattern=".*\S.*" />
+              </label>
+              <label>
+                Категория
+                <select
+                  name="category"
+                  defaultValue={editing?.category ?? categoryFilter ?? 'hot'}
+                  required
+                >
+                  {categories}
+                </select>
+              </label>
+              <label>
+                Расположение
+                <input
+                  name="location"
+                  defaultValue={editing?.location ?? ''}
+                  placeholder="У главной сцены"
+                  required
+                />
+              </label>
+              <label>
+                Часы работы
+                <input
+                  name="hours"
+                  defaultValue={editing?.hours ?? ''}
+                  placeholder="10:00 — 02:00"
+                  required
+                />
+              </label>
+              <label>
+                Цена от
+                <input
+                  name="priceFrom"
+                  defaultValue={editing?.priceFrom ?? ''}
+                  placeholder="от 450 ₽"
+                  required
+                />
+              </label>
+              <label>
+                Диапазон цен
+                <input
+                  name="priceRange"
+                  defaultValue={editing?.priceRange ?? ''}
+                  placeholder="200 — 600 ₽"
+                />
+              </label>
+              <label className="span-2">
+                Расстояние
+                <input
+                  name="distance"
+                  defaultValue={editing?.distance ?? ''}
+                  placeholder="80 м"
+                  required
+                />
+              </label>
+              <label className="span-2">
+                Описание
+                <textarea
+                  name="description"
+                  rows={3}
+                  defaultValue={editing?.description ?? ''}
+                  required
+                />
+              </label>
+            </div>
+            <div className="program-art">
               <AdminImageUpload
                 aspect="square"
                 currentSrc={resolveAdminFoodcourtImageSrc(editing?.imageUrl, editing?.id)}
                 currentValue={editing?.imageUrl}
                 hint={presetHint('thumb')}
-                label="Изображение точки"
+                label="Фото заведения"
               />
+              <label>
+                Цвет карточки{' '}
+                <input name="imageTint" type="color" defaultValue={editing?.imageTint ?? '#5C3D2E'} />
+              </label>
             </div>
           </div>
-
-          <FoodcourtMenuFields initialMenu={editing?.menu} />
-          <details className="advanced-panel">
-            <summary>Контакты и дополнительная информация</summary>
-            <div className="grid">
+          <FoodcourtMenuFields initialMenu={editing?.menu} photos={editing?.menuImageUrls} />
+          <details className="advanced-panel program-more">
+            <summary>
+              <Contact size={16} /> Контакты и примечания
+            </summary>
+            <div className="grid program-fields">
               <label>
                 Название организации
                 <input name="legalName" defaultValue={editing?.legalName ?? ''} maxLength={300} />
@@ -180,42 +174,114 @@ export function FoodcourtEditor({ items, editId, query = '', categoryFilter }: P
               </label>
               <label className="span-2">
                 Примечание для посетителей
-                <textarea
-                  name="notes"
-                  defaultValue={editing?.notes ?? ''}
-                  rows={3}
-                  maxLength={2000}
-                />
+                <textarea name="notes" defaultValue={editing?.notes ?? ''} rows={3} maxLength={2000} />
               </label>
             </div>
           </details>
           <SaveBar cancelHref={listHref} />
         </EditorForm>
-      ) : null}
+      </>
+    );
+  }
 
-      {!editId && (
-        <div className="panel collection-panel">
-          <div className="panel-heading">
-            <div>
-              <h2>Точки фудкорта</h2>
-              <p>Порядок без фильтра соответствует порядку в приложении.</p>
-            </div>
-            <span className="count-badge">{filtered.length}</span>
+  const matched = items
+    .filter(
+      (item) =>
+        (!categoryFilter || categoryFilter === item.category) &&
+        matchesAdminSearch(
+          query,
+          item.name,
+          item.location,
+          CATEGORIES[item.category],
+          item.menu
+            ?.flatMap((section) => [section.title, ...section.items.map((dish) => dish.name)])
+            .join(' '),
+        ),
+    )
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      category: item.category,
+      hours: item.hours,
+      location: item.location,
+      photos: item.menuImageUrls?.length ?? 0,
+      priceFrom: item.priceFrom,
+      dishes: item.menu?.reduce((sum, section) => sum + section.items.length, 0) ?? 0,
+      imageSrc: resolveAdminFoodcourtImageSrc(item.imageUrl, item.id),
+    }));
+  const filtered = Boolean(categoryFilter || query || filter);
+  const rows = matched.filter((item) =>
+    filter === 'no-photo' ? !item.imageSrc : filter === 'no-menu' ? !item.dishes && !item.photos : true,
+  );
+  const { current } = catalogPage(rows.length, page);
+  const href = current > 1 ? base + '&page=' + current : base;
+  const view = (status?: string) =>
+    adminHref('foodcourt', { q: query, category: categoryFilter, status });
+  return (
+    <div className="program-workspace">
+      <CollectionToolbar
+        key={href}
+        tab="foodcourt"
+        query={query}
+        addLabel="Заведение"
+        filtered={filtered}
+        addHref={href + '&edit=new'}
+        placeholder="Заведение, место или блюдо"
+      >
+        <label>
+          <span className="visually-hidden">Категория</span>
+          <select name="category" defaultValue={categoryFilter ?? ''}>
+            <option value="">Все категории</option>
+            {categories}
+          </select>
+        </label>
+        {filter && <input type="hidden" name="status" value={filter} />}
+      </CollectionToolbar>
+      <section className="panel collection-panel program-catalog">
+        <div className="panel-heading">
+          <div className="program-title">
+            <h2>Заведения</h2>
+            <span className="count-badge">{rows.length}</span>
           </div>
-          <div className="panel-body table-wrap">
-            {filtered.length > 0 ? (
-              <FoodcourtSortableTable
-                key={tableItems.map((item) => item.id).join('|')}
-                items={tableItems}
-                listHref={listHref}
-                sortable={!categoryFilter && !query}
-              />
-            ) : (
-              <p className="empty-state">По выбранному фильтру ничего не найдено</p>
-            )}
-          </div>
+          <Link className="btn-secondary btn-sm" href="/admin/food-reviews">
+            <MessageSquareText size={15} /> Отзывы и оценки
+          </Link>
         </div>
-      )}
-    </>
+        <ProgramViews
+          label="Заполнение карточек заведений"
+          views={[
+            { label: 'Все', count: matched.length, active: !filter, href: view() },
+            {
+              label: 'Без меню',
+              count: matched.filter((item) => !item.dishes && !item.photos).length,
+              active: filter === 'no-menu',
+              href: view('no-menu'),
+            },
+            {
+              label: 'Без фото',
+              count: matched.filter((item) => !item.imageSrc).length,
+              active: filter === 'no-photo',
+              href: view('no-photo'),
+            },
+          ]}
+        />
+        {rows.length ? (
+          <>
+            <div className="panel-body table-wrap">
+              <FoodcourtSortableTable
+                key={href}
+                items={rows}
+                listHref={href}
+                sortable={!filtered}
+                page={page}
+              />
+            </div>
+            <ProgramPager total={rows.length} page={page} href={base} />
+          </>
+        ) : (
+          <ProgramEmpty filtered={filtered} href={adminHref('foodcourt')} message="Пока нет заведений" />
+        )}
+      </section>
+    </div>
   );
 }

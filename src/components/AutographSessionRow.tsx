@@ -1,39 +1,54 @@
 import React from 'react';
-import { AutographSession } from '../types';
-import { formatTimeRange } from '../utils/scheduleHelpers';
-import { EventScheduleRow } from './EventScheduleRow';
+import { encodeSeoRouteId } from '../seo/seoRouteUtils';
+import type { AutographSession, Headliner } from '../types';
+import { resolveLinkedArtist, resolveLinkedImageUrl } from '../utils/headlinersCore';
+import { getEndDateTime, getEventTiming, parseDateTime } from '../utils/performanceTime';
+import { formatDayMonthLabel } from '../utils/scheduleHelpers';
+import { FestivalEventCard } from './FestivalEventCard';
+import { autographLocation } from './programEvents';
 
 type Props = {
-  session: AutographSession;
-  isLive?: boolean;
-  isUpcoming?: boolean;
-  soonCountdown?: string;
-  isFavorite?: boolean;
-  onToggleFavorite?: () => void;
-  onPress?: () => void;
+  sessions: AutographSession[];
+  headliners: Headliner[];
+  now: Date;
+  selectedDate?: string;
+  isFavorite: (id: string) => boolean;
+  onToggleFavorite: (id: string) => void;
+  onPress: (id: string) => void;
 };
 
-export function AutographSessionRow({
-  session,
-  isLive,
-  isUpcoming,
-  soonCountdown,
+export function AutographSessionRows({
+  sessions,
+  headliners,
+  now,
+  selectedDate,
   isFavorite,
   onToggleFavorite,
   onPress,
 }: Props) {
-  return (
-    <EventScheduleRow
-      variant="autograph"
-      time={formatTimeRange(session.startTime, session.endTime)}
-      stageId={session.stageId}
-      artist={session.artist}
-      isLive={isLive}
-      isUpcoming={isUpcoming}
-      soonCountdown={soonCountdown}
-      isFavorite={isFavorite}
-      onToggleFavorite={onToggleFavorite}
-      onPress={onPress}
-    />
-  );
+  // The lists are sorted by start. Simultaneous sessions share the next label.
+  const next = sessions.find((item) => parseDateTime(item.date, item.startTime) > now);
+  return sessions.map((session) => {
+    const { id, date, startTime, endTime } = session;
+    const timing = getEventTiming(parseDateTime(date, startTime), getEndDateTime(date, startTime, endTime), now);
+    const place = autographLocation(session.location);
+    const subtitle = [date === selectedDate ? '' : formatDayMonthLabel(date), place].filter(Boolean).join(' · ');
+    const isNext = date === next?.date && startTime === next.startTime;
+    return (
+      <FestivalEventCard
+        key={id}
+        artist={resolveLinkedArtist(session, headliners) || session.artist}
+        imageUrl={resolveLinkedImageUrl(session, headliners)}
+        startTime={startTime}
+        endTime={endTime}
+        subtitle={subtitle}
+        {...timing}
+        label={timing.status === 'upcoming' ? (isNext ? 'Далее' : 'Скоро') : undefined}
+        saved={isFavorite(id)}
+        href={'/autographs/' + encodeURIComponent(encodeSeoRouteId(id))}
+        onToggleFavorite={() => onToggleFavorite(id)}
+        onPress={() => onPress(id)}
+      />
+    );
+  });
 }

@@ -101,6 +101,7 @@ const starts = [
     id: feature.properties.id,
     name: feature.properties.name,
     kind: 'area',
+    restricted: Boolean(feature.properties.accessRestricted),
     point: routePoint(feature),
   })),
 ];
@@ -174,13 +175,14 @@ console.log(headers.join('\n'));
 console.log('');
 for (const row of matrix) {
   const cells = row.cells.map((cell) => (
-    cell.crossesFence ? 'FENCE' : cell.routable ? String(cell.distanceMeters).padStart(4, ' ') : '   —'
+    cell.crossesFence ? 'FENCE' : row.restricted && !cell.routable ? 'LOCK' : cell.routable ? String(cell.distanceMeters).padStart(4, ' ') : '   —'
   ));
   console.log(`${row.kind.padEnd(8)} ${row.name.padEnd(42)} ${cells.join('  ')}`);
 }
 
+// Keep restricted starts in the matrix and fail if the visitor router ever opens them.
 const failed = matrix.flatMap((row) => row.cells
-  .filter((cell) => !cell.routable || cell.crossesFence)
+  .filter((cell) => cell.routable === Boolean(row.restricted) || cell.crossesFence)
   .map((cell) => `${row.name} → ${cell.destinationName}`));
 const failedPitches = pitchMatrix.flatMap((row) => row.cells
   .filter((cell) => !cell.routable || cell.crossesFence)

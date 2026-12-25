@@ -1,4 +1,4 @@
-import { ios, webStyle } from '../theme/ios';
+import { ios } from '../theme/ios';
 import React, { useEffect } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -10,7 +10,8 @@ import Animated, {
   useReducedMotion,
 } from 'react-native-reanimated';
 import { useFavorites } from '../context/FavoritesContext';
-import { navigateToMySchedule } from '../navigation/navigationRef';
+import { PlanWarningSheet } from './PlanWarningSheet';
+import { navigateToMySchedule, navigationRef } from '../navigation/navigationRef';
 import { colors } from '../theme/colors';
 import { radius } from '../theme/radius';
 import { spacing } from '../theme/spacing';
@@ -28,12 +29,19 @@ const REDUCED_TOAST_ENTER = FadeIn.duration(160).easing(EASE_OUT);
 const REDUCED_TOAST_EXIT = FadeOut.duration(120).easing(EASE_OUT);
 
 export function FavoriteAddedToast() {
-  const { addedToastVisible, hideAddedToast, storageError } = useFavorites();
+  return <>
+    <PlanWarningSheet />
+    <FavoriteEditToast />
+  </>;
+}
+
+function FavoriteEditToast() {
+  const { lastEdit, hideAddedToast, storageError, undoFavorite } = useFavorites();
   const reduceMotion = useReducedMotion();
   const insets=useSafeAreaInsets();
 
   useEffect(() => {
-    if (!addedToastVisible) {
+    if (!lastEdit) {
       return;
     }
 
@@ -42,15 +50,21 @@ export function FavoriteAddedToast() {
     }, AUTO_HIDE_MS);
 
     return () => clearTimeout(timer);
-  }, [addedToastVisible, hideAddedToast]);
+  }, [lastEdit, hideAddedToast]);
 
-  if (!addedToastVisible) {
+  if (!lastEdit) {
     return null;
   }
 
+  const plan = lastEdit.type === 'performance' || lastEdit.type === 'autograph';
+  const message = plan
+    ? lastEdit.added ? 'Добавлено в план' : 'Убрано из плана'
+    : lastEdit.added ? 'Добавлено в избранное' : 'Убрано из избранного';
   const handleNavigate = () => {
     hideAddedToast();
-    navigateToMySchedule();
+    if (plan && navigationRef.isReady()) {
+      navigationRef.navigate('ScheduleTab', { screen: 'ScheduleMain', params: { view: 'plan' } });
+    } else if (!plan) navigateToMySchedule();
   };
 
   return (
@@ -63,13 +77,17 @@ export function FavoriteAddedToast() {
       exiting={reduceMotion ? REDUCED_TOAST_EXIT : TOAST_EXIT}
     >
       <View style={styles.toast}>
-        <Text style={styles.message}>{storageError?'Сохранено на время сеанса: хранилище браузера недоступно':'Добавлено в избранное'}</Text>
         <MotionPressable
           accessibilityRole="button"
+          accessibilityLabel={message + (plan ? '. Открыть мой план' : '. Открыть избранное')}
           onPress={handleNavigate}
-          style={styles.button}
+          style={styles.link}
         >
-          <Text style={styles.buttonText}>МОЁ ИЗБРАННОЕ</Text>
+          <Text style={styles.message}>{message} ›</Text>
+          {storageError && <Text style={styles.warning}>Только до закрытия приложения</Text>}
+        </MotionPressable>
+        <MotionPressable accessibilityRole="button" onPress={undoFavorite} style={styles.button}>
+          <Text style={styles.buttonText}>Отменить</Text>
         </MotionPressable>
       </View>
     </Animated.View>
@@ -91,8 +109,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     backgroundColor: colors.surfaceMuted,
     borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+
     paddingVertical: spacing.sm,
     paddingLeft: spacing.lg,
     paddingRight: spacing.sm,
@@ -103,7 +120,10 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 8,
     ...ios.glass,
+    borderWidth: 0,
   },
+  link: { flexShrink: 1, minHeight: 44, justifyContent: 'center' },
+  warning: { ...typography.body, color: colors.textSecondary, fontSize: 11, lineHeight: 14 },
   message: {
     ...typography.body,
     color: colors.text,
@@ -117,7 +137,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    ...webStyle({ minHeight: 44, justifyContent: 'center' }),
+    minHeight: 44, justifyContent: 'center',
   },
   buttonText: {
     ...typography.button,

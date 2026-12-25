@@ -7,10 +7,10 @@ const subscribe = (notify: () => void) => {
   window.addEventListener('admin-theme', notify);
   return () => window.removeEventListener('admin-theme', notify);
 };
-const snapshot = () => (document.documentElement.dataset.adminTheme === 'light' ? 'light' : 'dark');
+const snapshot = () => (document.documentElement.dataset.adminTheme === 'dark' ? 'dark' : 'light');
 
 export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, snapshot, () => 'dark');
+  const theme = useSyncExternalStore(subscribe, snapshot, () => 'light');
   const label = theme === 'dark' ? 'Светлая тема' : 'Тёмная тема';
   function toggle() {
     const next = theme === 'dark' ? 'light' : 'dark';

@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     color: colors.live,
   },
   timeAutograph: {
-    ...performanceTimeWeightStyle('extraBold'),
+    ...performanceTimeWeightStyle('bold'),
     color: colors.textSecondary,
     fontSize: 12,
     lineHeight: 14,

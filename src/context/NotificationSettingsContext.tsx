@@ -21,7 +21,7 @@ type NotificationSettingsContextValue = {
   ready: boolean;
   busy: boolean;
   feedback: string | null;
-  enableNotifications: (webPermissionPromise?: Promise<NotificationPermission> | null) => Promise<boolean>;
+  enableNotifications: () => Promise<boolean>;
   disableNotifications: () => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -30,15 +30,15 @@ const NotificationSettingsContext = createContext<NotificationSettingsContextVal
 
 function getEnableFailureMessage(status: NotificationPermissionStatus): string {
   if (status === 'denied') {
-    return 'Доступ запрещён. Разрешите уведомления в настройках браузера или устройства.';
+    return 'Разреши уведомления в настройках устройства.';
   }
   if (status === 'unsupported') {
-    return 'Уведомления недоступны. Откройте сайт по HTTPS или используйте другой браузер.';
+    return 'На этом устройстве уведомления недоступны.';
   }
   if (status === 'in-app-only') {
-    return 'Системные уведомления недоступны в этой вкладке. Напоминания будут внутри приложения.';
+    return 'Напоминания доступны только внутри приложения.';
   }
-  return 'Не удалось включить уведомления. Попробуйте ещё раз.';
+  return 'Попробуй включить уведомления ещё раз.';
 }
 
 export function NotificationSettingsProvider({ children }: { children: React.ReactNode }) {
@@ -74,7 +74,7 @@ export function NotificationSettingsProvider({ children }: { children: React.Rea
       ).catch(() => {
         if (active && revision === settingsRevision.current) {
           setReady(true);
-          setFeedback('Не удалось проверить разрешение на уведомления. Попробуйте ещё раз.');
+          setFeedback('Не удалось проверить разрешение на уведомления.');
         }
       });
     };
@@ -90,12 +90,12 @@ export function NotificationSettingsProvider({ children }: { children: React.Rea
   }, []);
 
   const enableNotifications = useCallback(
-    async (webPermissionPromise?: Promise<NotificationPermission> | null): Promise<boolean> => {
+    async (): Promise<boolean> => {
       settingsRevision.current += 1;
       setFeedback(null);
       setBusy(true);
       try {
-        const granted = await requestNotificationPermissions(webPermissionPromise);
+        const granted = await requestNotificationPermissions();
         const status = await getNotificationPermissionStatus();
         setPermission(status);
 
@@ -111,9 +111,8 @@ export function NotificationSettingsProvider({ children }: { children: React.Rea
 
         setFeedback(getEnableFailureMessage(status));
         return false;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'Неизвестная ошибка';
-        setFeedback(`Не удалось подключить push: ${message}`);
+      } catch {
+        setFeedback('Не удалось включить уведомления.');
         return false;
       } finally {
         setBusy(false);

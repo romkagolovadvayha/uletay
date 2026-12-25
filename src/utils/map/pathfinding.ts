@@ -13,6 +13,7 @@ import {
 import { haversineMeters, coordToLatLng, walkingDurationSeconds } from './geo-math';
 import { splitPathJunctions } from './pathJunctions';
 import { RouteQueue } from './routeQueue';
+import { polygonCentroid } from './zoneGeo';
 
 type GraphNode = {
   id: string;
@@ -35,6 +36,7 @@ type PathSnap = {
   segment: [[number, number], [number, number]];
   featureIndex: number;
   segmentIndex: number;
+  via: [number, number][];
 };
 
 type CameFromEntry = {
@@ -44,6 +46,9 @@ type CameFromEntry = {
 
 /** A POI must have an explicit access point close to a drawn visitor path. */
 const MAX_CONNECTOR_DISTANCE_M = 25;
+// Outside the adjoining aisle a ticket row can be closer to a different
+// road than its own entrance, especially when the aisle has been closed.
+const MAX_PITCH_CONNECTOR_M = 12;
 const EXACT_MERGE_M = 2;
 const MERGE_STEPS_M = [2, 3] as const;
 const VIRTUAL_FEATURE = -1;
@@ -51,13 +56,33 @@ const VIRTUAL_FEATURE = -1;
 type RouteContext = {
   fenceZones: FenceZones;
   fencePaths: ReturnType<typeof extractFencePaths>;
+  pitches: ReturnType<typeof indexPitches>;
 };
+
+function indexPitches(zones?: MapZonesGeoJson) {
+  return (zones?.features ?? []).filter(f => f.properties.zoneType === 'autocamp' && f.properties.parentZoneId)
+    .map(f => {
+      const ring = f.geometry.coordinates[0] as [number, number][];
+      const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
+      return {
+        feature: f, center: polygonCentroid(ring),
+        west: Math.min(...xs), east: Math.max(...xs), south: Math.min(...ys), north: Math.max(...ys),
+      };
+    });
+}
+
+function pitchAt(pin: LatLng, ctx: RouteContext) {
+  return ctx.pitches.find(p =>
+    pin.lng >= p.west && pin.lng <= p.east && pin.lat >= p.south && pin.lat <= p.north &&
+    routeCrossesFenceZones([[pin.lng, pin.lat]], [p.feature]));
+}
 
 function createRouteContext(mapZones?: MapZonesGeoJson, mapPaths?: MapPathsGeoJson): RouteContext {
   const fenceZones = extractFenceZones(mapZones);
   return {
     fenceZones,
     fencePaths: extractFencePaths(mapPaths),
+    pitches: indexPitches(mapZones),
   };
 }
 
@@ -156,9 +181,17 @@ export function buildGraph(paths: MapPathsGeoJson | undefined, mergeM: number = 
 
 function nearestPointOnPaths(
   paths: MapPathsGeoJson | undefined,
-  target: LatLng,
+  pin: LatLng,
+  ctx: RouteContext,
 ): PathSnap | null {
   let best: PathSnap | null = null;
+  // A saved vehicle or GPS fix may be at the back of a pitch. Use its
+  // own approach in both directions, not the lane behind its neighbours.
+  const pitch = pitchAt(pin, ctx);
+  const access = pitch?.feature.properties.accessPoint;
+  const target = access ?? pitch?.center ?? pin;
+  const via: [number, number][] = pitch ? [[pitch.center.lng, pitch.center.lat]] : [];
+  if (access) via.push([access.lng, access.lat]);
   const targetPoint = point([target.lng, target.lat]);
   const features = routableFeatures(paths);
 
@@ -172,7 +205,14 @@ function nearestPointOnPaths(
       Math.min(coords.length - 2, Number(nearest.properties.index ?? 0)),
     );
     if (!best || distance < best.distance) {
+      if (distance > (pitch ? MAX_PITCH_CONNECTOR_M : MAX_CONNECTOR_DISTANCE_M)) return;
+      const west = Math.min(lng, target.lng), east = Math.max(lng, target.lng);
+      const south = Math.min(lat, target.lat), north = Math.max(lat, target.lat);
+      if (ctx.pitches.some(p => p !== pitch && west <= p.east && east >= p.west &&
+        south <= p.north && north >= p.south &&
+        routeCrossesFenceZones([[target.lng, target.lat], [lng, lat]], [p.feature]))) return;
       best = {
+        via,
         lng,
         lat,
         distance,
@@ -367,6 +407,7 @@ async function composeRouteAsync(
     return null;
   }
   appendUnique(coordinates, [start.lng, start.lat]);
+  for (const point of startSnap.via) appendUnique(coordinates, point);
   appendUnique(coordinates, [startSnap.lng, startSnap.lat]);
 
   for (const coord of drawnCoords) {
@@ -374,6 +415,7 @@ async function composeRouteAsync(
   }
 
   appendUnique(coordinates, [endSnap.lng, endSnap.lat]);
+  for (let i = endSnap.via.length - 1; i >= 0; i--) appendUnique(coordinates, endSnap.via[i]);
   appendUnique(coordinates, [end.lng, end.lat]);
 
   if (
@@ -412,8 +454,8 @@ async function tryGraphRouteAsync(
   if (nodes.size === 0) return null;
 
   const connectedPaths: MapPathsGeoJson = { type: 'FeatureCollection', features };
-  const startSnap = nearestPointOnPaths(connectedPaths, start);
-  const endSnap = nearestPointOnPaths(connectedPaths, end);
+  const startSnap = nearestPointOnPaths(connectedPaths, start, ctx);
+  const endSnap = nearestPointOnPaths(connectedPaths, end, ctx);
   if (!startSnap || !endSnap) return null;
 
   const startId = attachSnapToGraph(nodes, adjacency, startSnap, mergeM);
@@ -443,6 +485,14 @@ export async function findInternalPathAsync(
   const ctx = network.context;
 
   if (routeCrossesFenceZones([[start.lng, start.lat]], ctx.fenceZones) || routeCrossesFenceZones([[end.lng, end.lat]], ctx.fenceZones)) return null;
+  const startPitch = pitchAt(start, ctx);
+  if (startPitch && startPitch === pitchAt(end, ctx)) {
+    // Two pins on the same rectangular pitch need no round trip to a road.
+    const coordinates: [number, number][] = [[start.lng, start.lat], [end.lng, end.lat]];
+    if (routeCrossesFencePaths(coordinates, ctx.fencePaths) || routeCrossesFenceZones(coordinates, ctx.fenceZones)) return null;
+    const distanceMeters = haversineMeters(start, end);
+    return { coordinates, distanceMeters, durationSeconds: walkingDurationSeconds(distanceMeters) };
+  }
   // Exclude blocked edges before searching. Rejecting just the shortest route
   // afterwards can miss an available public detour and can snap onto staff roads.
   for (const mergeM of MERGE_STEPS_M) {

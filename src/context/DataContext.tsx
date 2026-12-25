@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { ActivityIndicator, AppState, Platform, StyleSheet, View } from 'react-native';
 import {
   APP_DATA_CACHE_KEY,
+  APP_DATA_VERIFIED_KEY,
   AppDataRefreshResult,
   parseCachedAppData,
   readCachedAppData,
@@ -31,7 +32,7 @@ function readCachedAppDataSync(): CachedAppData | null {
   }
 
   try {
-    return parseCachedAppData(localStorage.getItem(APP_DATA_CACHE_KEY));
+    return parseCachedAppData(localStorage.getItem(APP_DATA_CACHE_KEY), localStorage.getItem(APP_DATA_VERIFIED_KEY));
   } catch {
     return null;
   }
@@ -63,7 +64,9 @@ type DataContextValue = {
   isLoading: boolean;
   /** True until the first cache/API result is ready on a cold start (no local data yet). */
   isInitialLoading: boolean;
-  refreshData: (force?: boolean) => Promise<void>;
+  refreshData: (force?: boolean) => Promise<AppDataRefreshResult>;
+  refreshFailed: boolean;
+  isOffline: boolean;
   lastFetchedAt: number | null;
 };
 
@@ -84,6 +87,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     Platform.OS !== 'web' || initialData.dataSource === 'fallback',
   );
   const [isLoading, setIsLoading] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [isOffline, setIsOffline] = useState(() =>
+    Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false,
+  );
   const [lastFetchedAt, setLastFetchedAt] = useState<number | null>(initialData.fetchedAt);
 
   const applyCachedData = useCallback((cached: CachedAppData) => {
@@ -110,7 +117,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const applyRefreshResult = useCallback(
     (result: AppDataRefreshResult) => {
-      if (result.status !== 'not-needed') setBootDocument(null);
+      if (result.status !== 'not-needed') {
+        setBootDocument(null);
+        setRefreshFailed(result.status === 'failed');
+      }
       if (result.status === 'fresh') {
         applyFreshData(result.cached);
         return;
@@ -131,7 +141,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [applyCachedData, applyFreshData],
   );
 
-  const refreshData = useCallback(async (force = false) => {
+  const refreshData = useCallback(async (force = false): Promise<AppDataRefreshResult> => {
+    if (Platform.OS === 'web' && navigator.onLine === false) {
+      setIsOffline(true);
+      return { status: 'failed', cached: null };
+    }
     if (force) {
       setIsLoading(true);
     }
@@ -139,9 +153,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     try {
       const result = await refreshAppDataInBackground(force);
       applyRefreshResult(result);
+      return result;
     } catch {
-      // Background failures are silent; the last successful content stays visible.
-      setIsInitialLoading(false);
+      const result = { status: 'failed', cached: null } as const;
+      applyRefreshResult(result);
+      return result;
     } finally {
       if (force) {
         setIsLoading(false);
@@ -159,8 +175,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if (!cancelled) applyRefreshResult(result);
       } catch {
         if (!cancelled) {
-          setBootDocument(null);
-          setIsInitialLoading(false);
+          applyRefreshResult({ status: 'failed', cached: null });
         }
       }
     };
@@ -188,9 +203,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     });
 
     const resumeWeb = () => {
+      setIsOffline(navigator.onLine === false);
       if (document.visibilityState !== 'hidden') void tryRefresh(true);
     };
-    const offlineWeb = () => setBootDocument(null);
+    const offlineWeb = () => {
+      setIsOffline(true);
+      setBootDocument(null);
+    };
     if (Platform.OS === 'web') {
       window.addEventListener('online', resumeWeb);
       window.addEventListener('offline', offlineWeb);
@@ -216,9 +235,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       isInitialLoading,
       refreshData,
+      refreshFailed,
+      isOffline,
       lastFetchedAt,
     }),
-    [data, dataSource, isLoading, isInitialLoading, refreshData, lastFetchedAt],
+    [data, dataSource, isLoading, isInitialLoading, refreshData, refreshFailed, isOffline, lastFetchedAt],
   );
 
   if (!isHydrated) {

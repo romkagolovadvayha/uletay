@@ -17,7 +17,6 @@
     "@expo/metro-runtime": "~57.0.16",
     "@expo/ui": "~57.0.26",
     "@expo/vector-icons": "^15.0.2",
-    "@maplibre/maplibre-react-native": "11.3.10",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-masked-view/masked-view": "0.3.2",
     "@react-navigation/bottom-tabs": "^7.18.5",
@@ -35,6 +34,7 @@
     "expo-blur": "~57.0.3",
     "expo-build-properties": "~57.0.22",
     "expo-constants": "~57.0.20",
+    "expo-file-system": "~57.0.7",
     "expo-font": "~57.0.0",
     "expo-haptics": "~57.0.3",
     "expo-image": "~57.0.5",
@@ -43,6 +43,7 @@
     "expo-location": "~57.0.21",
     "expo-notifications": "~57.0.23",
     "expo-secure-store": "~57.0.4",
+    "expo-sharing": "~57.0.23",
     "expo-splash-screen": "~57.0.9",
     "expo-status-bar": "~57.0.1",
     "expo-store-review": "~57.0.3",
@@ -59,6 +60,7 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
     "react-native-svg": "15.15.4",
+    "react-native-view-shot": "^5.1.0",
     "react-native-web": "^0.21.2",
     "react-native-webview": "13.16.1",
     "react-native-worklets": "0.10.1",
@@ -84,8 +86,13 @@
     "typescript": "~6.0.3"
   },
   "overrides": {
-    "expo": { "@expo/cli": "57.0.35" },
-    "@bacons/xcode": { "@xmldom/xmldom": "0.8.15", "uuid": "11.1.1" },
+    "expo": {
+      "@expo/cli": "57.0.35"
+    },
+    "@bacons/xcode": {
+      "@xmldom/xmldom": "0.8.15",
+      "uuid": "11.1.1"
+    },
     "@typescript-eslint/parser": "8.76.0",
     "@typescript-eslint/eslint-plugin": "8.76.0",
     "css-what@6": "8.1.0",
@@ -98,10 +105,11 @@
     "test:documents": "tsx scripts/test-public-documents.ts",
     "test:quiz": "tsx scripts/test-uletay-quiz.ts",
     "test:food-reviews": "node scripts/test-food-reviews.mjs",
+    "test:visitor": "tsx scripts/test-app-fonts.mjs && tsx scripts/test-unified-home.ts && tsx scripts/test-festival-home-hero.ts && tsx scripts/test-visitor-features.ts && tsx scripts/test-festival-program.ts && tsx scripts/test-plan-changes.ts && node scripts/test-festival-session.mjs && tsx scripts/test-festival-readiness.ts && node scripts/test-map-visit.mjs && tsx scripts/test-autocamp.ts && node scripts/test-map-workflow.mjs && node scripts/test-app-data-cache.mjs && node scripts/test-screen-back.mjs && node scripts/test-tab-section-navigation.mjs && node scripts/test-web-linking.mjs",
     "test:packing": "node scripts/test-packing-list.mjs",
     "test:wishes": "node scripts/test-artist-wishes-store.mjs",
     "test:music-stats": "tsx scripts/test-artist-music-stats.ts",
-    "test:chat-preload": "node scripts/test-chat-store.mjs",
+    "test:chat-preload": "node scripts/test-chat-store.mjs && node scripts/test-chat-actions.mjs",
     "test:festival-activity": "tsx scripts/test-festival-activity.ts",
     "test:festival-activity:bridge": "node scripts/test-festival-activity-bridge.mjs",
     "test:festival-activity:android": "node scripts/test-festival-activity-android.mjs",
@@ -138,9 +146,9 @@
     "test:map": "node scripts/test-map.mjs",
     "map:generate": "node scripts/generate-map-data.mjs",
     "map:font": "node scripts/generate-map-font.mjs",
-    "test:map:renderer": "node scripts/test-map-renderer.mjs",
-    "test:map:web": "node scripts/test-web-map.mjs",
-    "test:map:routing": "node scripts/audit-map-routes.mjs",
+    "test:map:renderer": "node scripts/test-map-renderer.mjs && node scripts/test-venue-native.mjs",
+    "test:map:web": "node scripts/prepare-maplibre-web.cjs && node scripts/test-web-map.mjs && node scripts/test-venue-rendering.mjs && node scripts/test-venue-editor.mjs && node scripts/test-site-centers.mjs && tsx scripts/test-site-projection.ts && node scripts/test-map-search.mjs && node scripts/test-map-directions.mjs",
+    "test:map:routing": "node scripts/test-venue-geo-edges.mjs && node scripts/audit-map-routes.mjs",
     "test:map:layout": "node scripts/test-map-layout.mjs",
     "test:android-startup": "node scripts/test-android-startup.mjs",
     "test:rustore-push-config": "node scripts/test-rustore-push-config.mjs",
@@ -181,7 +189,7 @@
     "cms:migrate": "npm --prefix cms run db:migrate",
     "cms:typecheck": "npm --prefix cms run typecheck",
     "check": "npm run typecheck && npm run cms:typecheck && npm run lint",
-    "test": "npm run test:app-updates && npm run test:documents && node scripts/test-web-audit.mjs && npm run test:audit-fixes && npm run test:hero-video && npm run test:push-registration && npm run test:wishes && npm run test:chat-preload && npm run test:food-reviews && npm run test:packing && npm run test:quiz && npm run test:api-url && npm run test:sw && npm run test:push-web && npm run test:ai && npm run test:compat && npm --prefix cms run test:admin && npm --prefix cms run test:auth && npm run test:notification-settings && npm run test:festival-activity && npm run test:festival-activity:bridge && npm --prefix cms run test:live-activities"
+    "test": "npm run test:visitor && npm run test:app-updates && npm run test:documents && node scripts/test-web-audit.mjs && npm run test:audit-fixes && npm run test:hero-video && npm run test:push-registration && npm run test:wishes && npm run test:chat-preload && npm run test:food-reviews && npm run test:packing && npm run test:quiz && npm run test:api-url && npm run test:sw && npm run test:push-web && npm run test:ai && npm run test:compat && npm --prefix cms run test:admin && npm --prefix cms run test:auth && npm run test:notification-settings && npm run test:festival-activity && npm run test:festival-activity:bridge && npm --prefix cms run test:live-activities"
   },
   "private": true,
   "engines": {

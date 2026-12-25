@@ -1,17 +1,24 @@
 import { Platform, type TextStyle } from 'react-native';
 
 export const webFontFamily = 'FestivalSans, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
-const fontFamily = Platform.OS === 'web' ? webFontFamily : Platform.OS === 'ios' ? 'System' : 'sans-serif';
-const nativeFonts={regular:'FestivalSans',medium:'FestivalSansMedium',semiBold:'FestivalSansSemiBold',bold:'FestivalSansBold',extraBold:'FestivalSansBlack',black:'FestivalSansBlack'} as const;
-export const fonts = {
-  regular: Platform.OS==='web'?fontFamily:nativeFonts.regular, medium: Platform.OS==='web'?fontFamily:nativeFonts.medium, semiBold: Platform.OS==='web'?fontFamily:nativeFonts.semiBold,
-  bold: Platform.OS==='web'?fontFamily:nativeFonts.bold, extraBold: Platform.OS==='web'?fontFamily:nativeFonts.extraBold, black: Platform.OS==='web'?fontFamily:nativeFonts.black,
+const nativeFonts = {
+  regular: 'FestivalSans',
+  medium: 'FestivalSansMedium',
+  semiBold: 'FestivalSansSemiBold',
+  bold: 'FestivalSansBold',
+  extraBold: 'FestivalSansExtraBold',
+  black: 'FestivalSansBlack',
 } as const;
-export type FontKey = keyof typeof fonts;
-const weights = { regular: '400', medium: '500', semiBold: '600', bold: '700', extraBold: '700', black: '700' } as const;
+export type FontKey = keyof typeof nativeFonts;
+export const fonts: Record<FontKey, string> = Platform.OS === 'web'
+  ? Object.fromEntries(Object.keys(nativeFonts).map(key => [key, webFontFamily])) as Record<FontKey, string>
+  : nativeFonts;
+const weights = { regular: '400', medium: '500', semiBold: '600', bold: '700', extraBold: '800', black: '900' } as const;
 
 export function appFont(key: FontKey): Pick<TextStyle, 'fontFamily' | 'fontWeight'> {
-  return Platform.OS==='web'?{fontFamily,fontWeight:weights[key]}:{fontFamily:nativeFonts[key],fontWeight:'normal'};
+  // Android loads each static face under its own alias. A numeric weight there
+  // would ask the system to synthesize a second, heavier version of that face.
+  return { fontFamily: fonts[key], fontWeight: Platform.OS === 'android' ? 'normal' : weights[key] };
 }
 
 function text(size: number, lineHeight: number, weight: FontKey = 'regular', letterSpacing = 0): TextStyle {

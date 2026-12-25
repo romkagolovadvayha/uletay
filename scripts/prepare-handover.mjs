@@ -31,6 +31,7 @@ const entries = [
   'src',
   'shared',
   'assets',
+  'venue',
   'public',
   'scripts',
   'plugins',
@@ -60,6 +61,7 @@ const forbidden = new Set([
   '.next-dev',
   '.fest-cache',
   'vendor',
+  'venue-scene.html',
 ]);
 function allowed(filename) {
   const name = path.basename(filename);

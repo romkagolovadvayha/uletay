@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { FestivalCarousel } from '../components/FestivalControls.web';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { FestivalCarousel, FestivalSearch } from '../components/FestivalControls.web';
 import { FestivalIcon } from '../components/FestivalIcon.web';
 import { isExternalLinkVisible } from '../components/ExternalLink';
 import { useAppData } from '../context/DataContext';
-import type { MoreStackParamList } from '../navigation/types';
+import { rulesSections } from '../utils/festivalRulesSearch';
 import type { FestivalRulesBlock } from '../types';
-
-type Props = NativeStackScreenProps<MoreStackParamList, 'FestivalRules'>;
 
 function RulesBlock({ block }: { block: FestivalRulesBlock }) {
   const title = block.title?.trim();
@@ -24,22 +22,35 @@ function RulesBlock({ block }: { block: FestivalRulesBlock }) {
   </article>;
 }
 
-export function FestivalRulesScreen({ navigation }: Props) {
+export function FestivalRulesScreen() {
   const { data } = useAppData();
   const [selected, setSelected] = useState(data.rules[0]?.id ?? '');
-  const active = data.rules.find(tab => tab.id === selected) ?? data.rules[0];
+  const [search, setSearch] = useState(false);
+  const [query, setQuery] = useState('');
+  const sections = rulesSections(data.rules, selected, query, isExternalLinkVisible);
+  const searching = Boolean(query.trim());
+  const searchButton = React.useRef<HTMLButtonElement>(null);
+  const closeSearch = () => { setQuery(''); setSearch(false); searchButton.current?.focus(); };
   return <section className="fest-screen fest-rules-screen" aria-labelledby="festival-rules-title">
-    <div className="fest-inner">
-      <header className="fest-compact-heading">
-        <button className="fest-icon" type="button" aria-label="Назад" onClick={() => navigation.goBack()}><FestivalIcon name="back"/></button>
-        <h1 id="festival-rules-title">Правила и быт</h1>
-      </header>
-      {active ? <>
-        <FestivalCarousel label="Категории правил" items={data.rules} value={active.id} onChange={setSelected}/>
-        <div className="fest-rules-content" key={active.id} aria-label={active.label}>
-          {active.blocks.length ? active.blocks.map((block, index) => <RulesBlock key={index} block={block}/>) : <p className="fest-muted">Раздел пока не заполнен</p>}
-        </div>
-      </> : <p className="fest-muted">Раздел пока не заполнен</p>}
+    <div className="fest-inner" style={{ paddingTop: 0 }}>
+      <ScreenHeader back inset title="Правила и быт" titleId="festival-rules-title">
+        <button ref={searchButton} type="button" className="fest-icon" aria-expanded={search}
+          aria-label={search ? 'Закрыть поиск' : 'Поиск по всем правилам'}
+          onClick={() => search ? closeSearch() : setSearch(true)}>
+          <FestivalIcon name={search ? 'close' : 'search'}/>
+        </button>
+      </ScreenHeader>
+      <FestivalSearch open={search} value={query} onChange={setQuery} onClose={closeSearch} placeholder="Поиск по всем правилам"/>
+      {!searching && sections.length ? <FestivalCarousel label="Категории правил" items={data.rules}
+        value={sections[0].id} onChange={setSelected}/> : null}
+      {sections.map(tab => <section className="fest-rules-content" key={tab.id} aria-label={tab.label}>
+        {searching ? <h2 style={{ margin: '18px 0 0', fontSize: 22 }}>{tab.label}</h2> : null}
+        {tab.blocks.length ? tab.blocks.map((block, index) => <RulesBlock key={index} block={block}/>) :
+          <p className="fest-muted">Раздел пока не заполнен</p>}
+      </section>)}
+      {!sections.length ? <p className="fest-muted" role="status">
+        {searching ? 'В правилах ничего не найдено. Попробуйте другое слово.' : 'Раздел пока не заполнен'}
+      </p> : null}
     </div>
   </section>;
 }

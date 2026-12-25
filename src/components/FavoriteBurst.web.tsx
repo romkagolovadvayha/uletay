@@ -50,11 +50,12 @@ export function FavoriteParticles({ origin, icon = 'heart' }: { origin: BurstOri
   );
 }
 
-export function FavoriteBurst({ isFavorite, onToggleFavorite, size = 24, label, caption }: {
+export function FavoriteBurst({ isFavorite, onToggleFavorite, size = 24, label, actionLabel, caption }: {
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
   size?: number;
   label?: string;
+  actionLabel?: string;
   caption?: string;
 }) {
   const [burst, setBurst] = useState<BurstOrigin | null>(null);
@@ -71,7 +72,7 @@ export function FavoriteBurst({ isFavorite, onToggleFavorite, size = 24, label, 
       className={`${caption ? 'fest-button' : 'fest-icon'} fest-favorite`}
       data-wide={!!caption}
       aria-pressed={!!isFavorite}
-      aria-label={`${isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}${label ? `: ${label}` : ''}`}
+      aria-label={actionLabel || `${isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}${label ? `: ${label}` : ''}`}
       data-burst={burst !== null}
       onClick={event => {
         event.stopPropagation();

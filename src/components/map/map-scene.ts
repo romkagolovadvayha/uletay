@@ -28,6 +28,13 @@ export function mapPadding(width: number, height: number, route = false) {
   return { top: Math.min(100, height * 0.18), right: Math.min(55, width * 0.15),
     bottom: Math.min(route ? 240 : 190, height * 0.35), left: Math.min(35, width * 0.1) };
 }
+// Keep the pin between the category controls and the open bottom sheet.
+// Both camera APIs require some remaining viewport on short screens.
+export function pinPadding(height: number, sheetHeight = 0) {
+  if (!sheetHeight) return { top: 0, bottom: 0, left: 0, right: 0 };
+  const top = Math.min(156, height * 0.35);
+  return { top, bottom: Math.max(0, Math.min(sheetHeight + 80, height - top - 48)), left: 0, right: 0 };
+}
 export function festivalBounds(config: FestivalMapViewProps['config']) {
   const bounds = config.territoryBounds;
   return bounds ? routeBounds([[bounds.sw.lng, bounds.sw.lat], [bounds.ne.lng, bounds.ne.lat]]) : null;
@@ -118,8 +125,12 @@ export function buildRoutes(routes?: RouteSegment[]): SceneData {
 }
 export const buildUserLocation = (location?: UserLocationState | null) => collection(validCoordinate(location)
   ? [point([location.lng, location.lat], {})] : []);
-export const buildSavedPlaces = (markers?: UserMapMarker[]) => collection((markers ?? []).filter(m => validCoordinate(m.coordinate))
-  .map(m => point([m.coordinate.lng, m.coordinate.lat], { label: m.kind === 'car' ? 'Моя машина' : 'Моя палатка' })));
+export function buildSavedPlaces(markers?: UserMapMarker[], meeting?: LatLng) {
+  const points = (markers ?? []).filter(m => validCoordinate(m.coordinate))
+    .map(m => point([m.coordinate.lng, m.coordinate.lat], { label: m.kind === 'car' ? 'Моя машина' : 'Моя палатка' }));
+  if (validCoordinate(meeting)) points.push(point([meeting.lng, meeting.lat], { label: 'Место встречи' }));
+  return collection(points);
+}
 
 export function buildSceneImages(config: FestivalMapViewProps['config'], zones: ReturnType<typeof buildPlaceScene>['zones'], resolveUrl: (url?: string) => string | undefined): SceneImage[] {
   const images: SceneImage[] = [];

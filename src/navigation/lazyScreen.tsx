@@ -35,7 +35,7 @@ class ScreenErrorBoundary extends React.Component<
           onPress={this.props.onRetry}
           style={{ backgroundColor: colors.primary, padding: 16, borderRadius: 12, ...ios.button }}
         >
-          <Text style={{ color: colors.primaryText, fontWeight: '700', ...webStyle(typography.button) }}>Попробовать снова</Text>
+          <Text style={{ color: colors.primaryText, ...webStyle(typography.button) }}>Попробовать снова</Text>
         </Pressable>
       </View>
     );

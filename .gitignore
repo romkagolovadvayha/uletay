@@ -67,6 +67,8 @@ scripts/fest-artist-sync-report.json
 /artifacts/
 /tmp/
 /public/vendor/maplibre/
+/public/venue-scene.html
+/cms/public/venue-scene.html
 /cms/public/vendor/maplibre/
 .seo-cache/
 /artifacts/map-audit/*.json

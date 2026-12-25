@@ -23,7 +23,7 @@ try {
       const timeout=setTimeout(()=>reject(Error('Preview did not start')),15000);
       server.once('error',error=>{clearTimeout(timeout);reject(error);});
       server.once('exit',code=>{clearTimeout(timeout);reject(Error(`Preview exited: ${code}`));});
-      server.stdout.on('data',chunk=>{const match=String(chunk).match(/Local preview: (http:\/\/localhost:\d+)\//);if(match){clearTimeout(timeout);resolve(match[1]);}});
+      server.stdout.on('data',chunk=>{const match=String(chunk).match(/Local preview: (http:\/\/(?:localhost|127\.0\.0\.1):\d+)\//);if(match){clearTimeout(timeout);resolve(match[1]);}});
     });
   }
   const target=new URL(origin);

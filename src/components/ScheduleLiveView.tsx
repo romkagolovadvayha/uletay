@@ -3,6 +3,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { resolveMapData } from './map/map-data';
 import { LiveHeroCard } from './LiveArtistCard';
 import {
   HEADLINER_TOP_TRACKS_PREVIEW,
@@ -12,18 +13,18 @@ import {
 import { NextUpItem } from './ScheduleListItem';
 import { PrimaryButton } from './PrimaryButton';
 import { FavoriteBurst } from './FavoriteBurst';
+import { ScreenHeader } from './ScreenHeader';
 import { SectionHeader } from './SectionHeader';
 import { useAppData } from '../context/DataContext';
 import { useNow } from '../hooks/useNow';
 import { RootTabParamList, ScheduleStackParamList } from '../navigation/types';
 import { openHeadlinerDetail, openScheduleMainFromStack } from '../navigation/scheduleNavigation';
 import { colors } from '../theme/colors';
-import { radius } from '../theme/radius';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import { getHeadlinerById } from '../utils/headlinersCore';
 import { resolveHeadlinerLastFm } from '../utils/headlinerGroups';
-import { PrimaryPerformance, getStageName, getUpcomingOnSameStage, isStartingSoon } from '../utils/scheduleHelpers';
+import { PrimaryPerformance, getStageName, getUpcomingOnSameStage } from '../utils/scheduleHelpers';
 import { useFavorites } from '../hooks/useFavorites';
 
 type Props = {
@@ -35,16 +36,12 @@ type Props = {
 };
 
 export function ScheduleLiveView({ primary, navigation }: Props) {
-  const { data } = useAppData();
+  const { data, dataSource } = useAppData();
   const now = useNow();
   const { isFavorite, toggleFavorite } = useFavorites();
 
   const performance = primary?.performance;
   const status = primary?.status ?? 'upcoming';
-  const isSoon =
-    performance != null &&
-    status === 'upcoming' &&
-    isStartingSoon(performance.date, performance.startTime, now);
 
   const headliner = useMemo(
     () => (performance ? getHeadlinerById(data.headliners, performance.headlinerId) : undefined),
@@ -66,25 +63,25 @@ export function ScheduleLiveView({ primary, navigation }: Props) {
     [data.schedule, performance],
   );
 
+  const showSchedule = () => {
+    if (navigation.getState().index === 0) navigation.replace('ScheduleMain', { view: 'schedule' });
+    else openScheduleMainFromStack(navigation);
+  };
+
   if (!performance) {
     return (
       <View style={styles.emptyWrap}>
         <Text style={styles.emptyTitle}>Расписание завершено</Text>
         <Text style={styles.emptyText}>Нет предстоящих выступлений в программе</Text>
-        <PrimaryButton label="СМОТРЕТЬ РАСПИСАНИЕ" onPress={() => openScheduleMainFromStack(navigation)} />
+        <PrimaryButton label="СМОТРЕТЬ РАСПИСАНИЕ" onPress={showSchedule} />
       </View>
     );
   }
 
-  const headerTitle =
-    status === 'live'
-      ? 'СЕЙЧАС ВЫСТУПАЕТ'
-      : status === 'past'
-        ? 'ВЫСТУПЛЕНИЕ'
-        : isSoon
-          ? 'СКОРО ВЫСТУПИТ'
-          : 'СЛЕДУЮЩЕЕ ВЫСТУПЛЕНИЕ';
   const performanceIsFavorite = isFavorite(performance.id);
+  const stagePoi = resolveMapData(data, dataSource).mapPois?.features.find(({ properties }) =>
+    properties.link?.type === 'stage' && properties.link.id === performance.stageId,
+  );
 
   const openHeadliner = () => {
     if (!headliner) {
@@ -99,7 +96,6 @@ export function ScheduleLiveView({ primary, navigation }: Props) {
 
   return (
     <>
-      <SectionHeader title={headerTitle} style={styles.header} />
       <LiveHeroCard
         performance={performance}
         stageName={getStageName(performance.stageId, data.stages)}
@@ -115,10 +111,26 @@ export function ScheduleLiveView({ primary, navigation }: Props) {
             onPress={openHeadliner}
           />
         ) : null}
-        <FavoriteBurst isFavorite={performanceIsFavorite} label={performance.artist} onToggleFavorite={() => toggleFavorite(performance.id)} caption={performanceIsFavorite ? 'В ИЗБРАННОМ' : 'ДОБАВИТЬ В ИЗБРАННОЕ'} />
+        <FavoriteBurst
+          isFavorite={performanceIsFavorite}
+          label={performance.artist}
+          onToggleFavorite={() => toggleFavorite(performance.id)}
+          actionLabel={performanceIsFavorite ? 'Убрать выступление из плана' : 'Добавить выступление в план'}
+          caption={performanceIsFavorite ? 'УБРАТЬ ИЗ ПЛАНА' : 'ДОБАВИТЬ В ПЛАН'}
+        />
+        {stagePoi && (
+          <PrimaryButton
+            label="СЦЕНА НА КАРТЕ"
+            onPress={() => navigation.getParent<NavigationProp<RootTabParamList>>()?.navigate(
+              'MapTab', { poiId: stagePoi.properties.id, routeTo: false },
+            )}
+          />
+        )}
         <PrimaryButton
           label="СМОТРЕТЬ РАСПИСАНИЕ"
-          onPress={() => openScheduleMainFromStack(navigation)}
+          style={{ backgroundColor: colors.surfaceMuted }}
+          textStyle={{ color: colors.text }}
+          onPress={showSchedule}
         />
       </View>
 
@@ -130,7 +142,7 @@ export function ScheduleLiveView({ primary, navigation }: Props) {
         />
       ) : null}
 
-      <SectionHeader title="ДАЛЕЕ НА ЭТОЙ СЦЕНЕ" variant="muted" style={styles.nextHeader} />
+      <SectionHeader title="ДАЛЕЕ НА ЭТОЙ СЦЕНЕ" variant="muted" />
       {upcoming.length > 0 ? (
         upcoming.map((item) => (
           <NextUpItem
@@ -149,28 +161,11 @@ export function ScheduleLiveView({ primary, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  header: {},
   buttonWrap: {
     marginTop: spacing.lg,
     marginBottom: spacing.xl,
     gap: spacing.sm,
   },
-  favoriteButton: {
-    borderWidth: 1,
-    borderColor: colors.text,
-    borderRadius: radius.md,
-    paddingVertical: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 54,
-  },
-  favoriteButtonText: {
-    ...typography.button,
-    color: colors.text,
-    fontSize: 13,
-    letterSpacing: 0.4,
-  },
-  nextHeader: {},
   noMore: {
     ...typography.body,
     color: colors.textSecondary,
@@ -194,8 +189,19 @@ const styles = StyleSheet.create({
 });
 
 export function ScheduleLiveScreen({ primary, navigation }: Props) {
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const performance = primary?.performance;
   return (
     <SafeAreaView style={screenStyles.safe} edges={['top']}>
+      <ScreenHeader title="Выступление" back>
+        {performance ? (
+          <FavoriteBurst inHeader
+            isFavorite={isFavorite(performance.id)}
+            onToggleFavorite={() => toggleFavorite(performance.id)}
+            label={performance.artist}
+          />
+        ) : null}
+      </ScreenHeader>
       <ScrollView contentContainerStyle={screenStyles.content} showsVerticalScrollIndicator={false}>
         <ScheduleLiveView primary={primary} navigation={navigation} />
       </ScrollView>

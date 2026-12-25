@@ -51,6 +51,22 @@ try {
   globalThis.fetch = async () => { throw new Error('Real networking is disabled in regression tests'); };
   const schema = await bundle('shared/app-data-validation.ts', 'schema');
   assert.equal(schema.validateAppData(seed), true, 'existing seed remains valid');
+  const transform = { dx: -3.25, dz: 12, angle: -45, scale: 1.5, lift: 0.5 };
+  const edits = { 1: transform, 99999: { dx: 3000, dz: -3000, angle: 360, scale: 8, lift: -10, hidden: true } };
+  assert.ok(schema.validateVenueObjects(edits));
+  assert.ok(schema.validateVenueObjects({ 1: { ...transform, angle: -360, scale: 0.1, lift: 100 } }));
+  for (const bad of [null, [], '1', { 1: null }, { 1: {} }, { 0: transform }, { '01': transform },
+      { 100000: transform }, { ['__proto__']: transform }, { '-1': transform }, { constructor: transform }]) {
+    assert.equal(schema.validateVenueObjects(bad), false);
+  }
+  for (const patch of [{dx: Infinity}, {dx: 3001}, {dz: -3001}, {angle: 361}, {scale: 0}, {scale: 8.01},
+      {lift: NaN}, {lift: 101}, {lift: -11}, {hidden: 1}, {scale: '1'}, {unknown: 1}]) {
+    assert.equal(schema.validateVenueObjects({ 1: { ...transform, ...patch } }), false);
+  }
+  const maxEdits = Object.fromEntries(Array.from({length: 30000}, (_, i) => [i + 1, transform]));
+  assert.ok(schema.validateVenueObjects(maxEdits));
+  assert.equal(schema.validateVenueObjects({ ...maxEdits, 30001: transform }), false);
+  assert.equal(schema.validateAppData({ ...seed, festivalMap: { ...seed.festivalMap, venueObjects: [] } }), false);
   for (const coordinates of [[], [[[[53,56],[54,56],[54,57]]]], [[[null]]]]) {
     const malformed = structuredClone(seed);
     malformed.festivalMap.siteOutline = { type: 'MultiPolygon', coordinates };
@@ -178,6 +194,37 @@ try {
   }
   assert.equal(catalogQueries.length, 0, 'anonymous actions never touch the catalog');
   globalThis.__auditAdmin = { id: 1 };
+  const mapForm = async (objects) => {
+    const draft = await actions.loadAdminData();
+    const form = new FormData();
+    form.set('_revision', draft.revision);
+    for (const field of ['mapZones', 'mapPaths', 'mapPois']) form.set(field, JSON.stringify(draft[field]));
+    if (objects !== undefined) form.set('venueObjects', JSON.stringify(objects));
+    return form;
+  };
+  const savedMap = /redirect \/admin\?tab=map&ok=1/;
+  const staleForm = await mapForm({});
+  await assert.rejects(actions.saveMapLayersAction(await mapForm(edits)), savedMap);
+  const updatedMap = await apiRoute.GET(new Request('https://app.example/api/data'));
+  const editedCatalog = await updatedMap.json();
+  assert.deepEqual(editedCatalog.festivalMap.venueObjects, edits, 'model edits reach the visitor API');
+  assert.ok(schema.validateAppData(editedCatalog));
+  const withModels = stored;
+  await assert.rejects(actions.saveMapLayersAction(staleForm), /redirect \/admin\?error=/);
+  await assert.rejects(actions.saveMapLayersAction(await mapForm({ 1: { ...transform, scale: 0 } })), /map&error=/);
+  assert.equal(stored, withModels, 'invalid or stale edits never replace the map');
+  await assert.rejects(actions.saveMapLayersAction(await mapForm()), savedMap);
+  const settings = await mapForm();
+  settings.set('enabled', '1');
+  settings.set('defaultZoom', '16');
+  await assert.rejects(actions.saveMapConfigAction(settings), savedMap);
+  assert.deepEqual((await actions.loadAdminData()).festivalMap.venueObjects, edits, 'map settings preserve objects');
+  const legacy = await app.getClientAppData();
+  delete legacy.festivalMap.venueObjects;
+  await app.saveClientAppData(legacy);
+  assert.deepEqual((await actions.loadAdminData()).festivalMap.venueObjects, edits, 'legacy clients preserve objects');
+  await assert.rejects(actions.saveMapLayersAction(await mapForm({})), savedMap);
+  assert.equal((await app.getClientAppData()).festivalMap.venueObjects, undefined, 'explicit reset restores the model');
   for (const section of ['foodcourt', 'headliners']) {
     const reorder = section === 'headliners' ? actions.reorderHeadlinersAction : actions.reorderFoodcourtAction;
     const catalog = await actions.loadAdminData();

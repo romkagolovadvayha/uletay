@@ -4,6 +4,8 @@ import {Ionicons} from '@expo/vector-icons';
 import Animated,{Easing,useAnimatedStyle,useSharedValue,withDelay,withTiming,useReducedMotion} from 'react-native-reanimated';
 import {MotionPressable} from './MotionPressable';
 import {colors} from '../theme/colors';
+import {appFont} from '../theme/typography';
+import {festivalNative as f} from '../theme/native-festival';
 
 type BurstOrigin={source:string;id:number;x:number;y:number};
 type BurstOverlay={show:(source:string,target:View)=>void;clear:(source:string)=>void};
@@ -43,11 +45,11 @@ function Particle({index}:{index:number}){
 }
 function BurstParticles(){return <>{Array.from({length:9},(_,index)=><Particle key={index} index={index}/>)}</>;}
 
-export function FavoriteBurst({isFavorite,onToggleFavorite,size=24,label,caption,canToggle,disabled,actionLabel,unclipped=false}:{isFavorite?:boolean;onToggleFavorite?:()=>void;size?:number;label?:string;caption?:string;canToggle?:()=>boolean;disabled?:boolean;actionLabel?:string;unclipped?:boolean}){
+export function FavoriteBurst({isFavorite,onToggleFavorite,size=24,label,caption,inHeader=false,canToggle,disabled,actionLabel,unclipped=false}:{isFavorite?:boolean;onToggleFavorite?:()=>void;size?:number;label?:string;caption?:string;inHeader?:boolean;canToggle?:()=>boolean;disabled?:boolean;actionLabel?:string;unclipped?:boolean}){
   const [burst,setBurst]=useState(0),timer=useRef<ReturnType<typeof setTimeout>|null>(null),reduced=useReducedMotion();
   const anchor=useRef<View>(null),source=useId(),overlay=useContext(BurstContext);
   useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);},[]);
   useEffect(()=>()=>overlay?.clear(source),[overlay,source]);
-  return <View ref={anchor} collapsable={false} style={[styles.root,caption&&{width:'100%'}]}><MotionPressable disabled={disabled} accessibilityRole="button" accessibilityLabel={actionLabel||`${isFavorite?'Убрать из избранного':'Добавить в избранное'}${label?`: ${label}`:''}`} accessibilityState={{selected:!!isFavorite,disabled}} onPress={event=>{event.stopPropagation();if(canToggle&&!canToggle())return;if(timer.current)clearTimeout(timer.current);if(!isFavorite&&!reduced){if(unclipped&&overlay&&anchor.current){setBurst(0);overlay.show(source,anchor.current);}else{setBurst(v=>v+1);timer.current=setTimeout(()=>setBurst(0),650);}}else{setBurst(0);overlay?.clear(source);}onToggleFavorite?.();}} style={styles.button}><Ionicons name={isFavorite?'heart':'heart-outline'} size={size} color={isFavorite?colors.primary:colors.text}/>{caption?<Text style={{color:colors.text,fontFamily:'FestivalSansSemiBold'}}>{caption}</Text>:null}</MotionPressable>{burst>0?<View key={burst} pointerEvents="none" style={styles.particles}><BurstParticles/></View>:null}</View>;
+  return <View ref={anchor} collapsable={false} style={[styles.root,caption&&{width:'100%'}]}><MotionPressable disabled={disabled} accessibilityRole="button" accessibilityLabel={actionLabel||`${isFavorite?'Убрать из избранного':'Добавить в избранное'}${label?`: ${label}`:''}`} accessibilityState={{selected:!!isFavorite,disabled}} onPress={event=>{event.stopPropagation();if(canToggle&&!canToggle())return;if(timer.current)clearTimeout(timer.current);if(!isFavorite&&!reduced){if(unclipped&&overlay&&anchor.current){setBurst(0);overlay.show(source,anchor.current);}else{setBurst(v=>v+1);timer.current=setTimeout(()=>setBurst(0),650);}}else{setBurst(0);overlay?.clear(source);}onToggleFavorite?.();}} style={[styles.button,inHeader&&f.headerIcon,inHeader&&isFavorite&&f.headerIconSelected]}><Ionicons name={isFavorite?'heart':'heart-outline'} size={size} color={isFavorite?colors.primary:colors.text}/>{caption?<Text style={{color:colors.text,...appFont('semiBold')}}>{caption}</Text>:null}</MotionPressable>{burst>0?<View key={burst} pointerEvents="none" style={styles.particles}><BurstParticles/></View>:null}</View>;
 }
 const styles=StyleSheet.create({provider:{flex:1},overlay:{...StyleSheet.absoluteFill,zIndex:1000,overflow:'visible'},root:{width:44,minHeight:44,overflow:'visible',zIndex:3},button:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:10},particles:{position:'absolute',left:'50%',top:16,overflow:'visible'},particle:{position:'absolute',left:-7,top:-7}});

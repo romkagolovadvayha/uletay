@@ -1,27 +1,36 @@
 import { Ionicons } from '@expo/vector-icons';
-import { FontDisplay, loadAsync } from 'expo-font';
+import { loadAsync } from 'expo-font';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
 
-const nativeFonts={
-  FestivalDisplay:require('../../assets/fonts/FestivalDisplay.ttf'),
-  FestivalSans:require('../../assets/fonts/FestivalSans.ttf'),
-  FestivalSansMedium:require('../../assets/fonts/FestivalSansMedium.ttf'),
-  FestivalSansSemiBold:require('../../assets/fonts/FestivalSansSemiBold.ttf'),
-  FestivalSansBold:require('../../assets/fonts/FestivalSansBold.ttf'),
-  FestivalSansBlack:require('../../assets/fonts/FestivalSansBlack.ttf'),
+const nativeFonts = {
+  FestivalDisplay: require('../../assets/fonts/FestivalDisplay.ttf'),
+  FestivalSans: require('../../assets/fonts/FestivalSans.ttf'),
+  FestivalSansMedium: require('../../assets/fonts/FestivalSansMedium.ttf'),
+  FestivalSansSemiBold: require('../../assets/fonts/FestivalSansSemiBold.ttf'),
+  FestivalSansBold: require('../../assets/fonts/FestivalSansBold.ttf'),
+  FestivalSansExtraBold: require('../../assets/fonts/FestivalSansExtraBold.ttf'),
+  FestivalSansBlack: require('../../assets/fonts/FestivalSansBlack.ttf'),
 };
 
 export function useAppFonts() {
-  const [iconsReady, setIconsReady] = useState(false);
-  const [loaded,setLoaded]=useState(Platform.OS==='web');
+  const [state, setState] = useState({ loaded: false, iconsReady: false });
   useEffect(() => {
     let active = true;
-    void loadAsync({...(Platform.OS!=='web'?nativeFonts:{}),...Object.fromEntries(Object.entries(Ionicons.font).map(([name, uri]) => [
-      name, { uri, display: FontDisplay.SWAP },
-    ]))}).finally(() => { if (active){setIconsReady(true);setLoaded(true);} }).catch(() => {});
+    const entries = Object.entries({ ...nativeFonts, ...Ionicons.font });
+    // Wait for every face, even if one asset fails. A single early rejection
+    // must not cause the first screen to cache fallback fonts for other weights.
+    void Promise.allSettled(entries.map(([alias, file]) => loadAsync(alias, file))).then(results => {
+      if (!active) return;
+      let iconsReady = true;
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') return;
+        const [alias] = entries[index];
+        if (alias in Ionicons.font) iconsReady = false;
+        if (__DEV__) console.warn(`Unable to load font ${alias}`, result.reason);
+      });
+      setState({ loaded: true, iconsReady });
+    });
     return () => { active = false; };
   }, []);
-  // System typography paints immediately; icon components wait for their font.
-  return { loaded, iconsReady, error: null };
+  return state;
 }

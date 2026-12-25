@@ -90,7 +90,7 @@ function breadcrumbItems(meta: SeoMeta, canonical: string, data: AppData): JsonL
     : meta.path.startsWith('/autographs/')
       ? { name: 'Автограф-сессии', path: '/autographs' }
       : meta.path.startsWith('/foodcourt/')
-        ? { name: 'Фудкорт', path: '/foodcourt' }
+        ? { name: 'Еда и напитки', path: '/foodcourt' }
         : meta.path.startsWith('/headliners/') && !/^\/headliners\/\d{4}$/.test(meta.path)
           ? headliner && !headliner.years.length
             ? { name: 'Кого ждёте?', path: '/wishes' }

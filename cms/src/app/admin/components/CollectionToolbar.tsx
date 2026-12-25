@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { AdminTab } from '@/types';
 import { adminHref } from '@/lib/admin-navigation';
@@ -8,12 +9,16 @@ export function CollectionToolbar({
   tab,
   query = '',
   addLabel,
+  addHref,
+  placeholder = 'Поиск по названию…',
   filtered,
   children,
 }: {
   tab: AdminTab;
   query?: string;
   addLabel: string;
+  addHref?: string;
+  placeholder?: string;
   filtered?: boolean;
   children?: ReactNode;
 }) {
@@ -24,7 +29,7 @@ export function CollectionToolbar({
         <label className="collection-search">
           <span className="visually-hidden">Поиск в списке</span>
           <AdminIcon name="search" size={18} />
-          <input type="search" name="q" defaultValue={query} placeholder="Поиск по названию…" />
+          <input type="search" name="q" defaultValue={query} placeholder={placeholder} />
         </label>
         {children}
         <button type="submit" className="btn-secondary">
@@ -36,8 +41,8 @@ export function CollectionToolbar({
           </Link>
         )}
       </form>
-      <Link className="btn-primary" href={adminHref(tab, { edit: 'new' })}>
-        + {addLabel}
+      <Link className="btn-primary" href={addHref ?? adminHref(tab, { edit: 'new' })}>
+        <Plus size={16} /> Добавить {addLabel.toLocaleLowerCase('ru')}
       </Link>
     </div>
   );

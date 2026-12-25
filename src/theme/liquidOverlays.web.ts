@@ -2,9 +2,9 @@ import { colors } from './colors';
 
 /** The regular dark material keeps text legible above moving/colourful content. */
 export const LIQUID_OVERLAY_CSS = `
-.liquid-dialog, .liquid-map-sheet {
+.liquid-dialog {
   box-sizing: border-box; color-scheme: dark; color: ${colors.text};
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-family: FestivalSans, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   background: linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,0) 48%),rgba(38,38,42,.92);
   border: 1px solid rgba(255,255,255,.22); border-radius: 32px;
   box-shadow: inset 0 1px 1px rgba(255,255,255,.18),inset 0 -1px 1px rgba(255,255,255,.06),0 20px 64px rgba(0,0,0,.38);
@@ -32,11 +32,7 @@ export const LIQUID_OVERLAY_CSS = `
 .liquid-dialog__close { display:flex; align-items:center; justify-content:center; flex:0 0 44px; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:rgba(255,255,255,.09); color:rgba(245,245,247,.7); cursor:pointer; transition:background 140ms,transform 140ms; }
 .liquid-dialog__close svg { width:18px; height:18px; }
 .liquid-dialog__header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px 20px 8px 24px; flex-shrink:0; }
-.liquid-dialog[data-variant="sheet"] .liquid-dialog__header { touch-action:none; cursor:grab; user-select:none; }
 .liquid-dialog__header .liquid-dialog__title { font-size:22px; line-height:28px; }
-.liquid-dialog[data-variant="sheet"] { width:min(520px,calc(100vw - 20px)); margin:auto auto max(10px,env(safe-area-inset-bottom)); max-height:calc(100dvh - 24px); border-radius:36px; }
-.liquid-dialog[data-variant="sheet"] .liquid-dialog__body { padding:12px 20px 24px; }
-.liquid-dialog[data-variant="sheet"] .liquid-dialog__content { margin:0; }
 .liquid-dialog[data-variant="popover"] { inset:auto; margin:0; width:min(286px,calc(100vw - 24px)); border-radius:26px; text-align:left; }
 .liquid-dialog[data-variant="popover"]::backdrop { background:rgba(0,0,0,.12); }
 .liquid-dialog[data-variant="popover"] .liquid-dialog__header { padding:17px 20px 9px; }
@@ -48,21 +44,84 @@ export const LIQUID_OVERLAY_CSS = `
 .liquid-select__option[aria-selected="true"] { background:rgba(255,255,255,.085); font-weight:600; }
 .liquid-select__check { width:20px; height:20px; flex-shrink:0; margin-left:auto; color:${colors.primary}; }
 .liquid-select__option:active { background:rgba(255,255,255,.15); }
-.liquid-map-sheet { position:absolute; z-index:30; left:10px; right:10px; bottom:8px; max-width:520px; margin:0 auto; max-height:calc(100% - 132px); display:flex; flex-direction:column; transition:opacity 220ms ease,transform 280ms cubic-bezier(.2,.8,.2,1),visibility 220ms; }
-.liquid-map-sheet[data-visible="false"] { visibility:hidden; opacity:0; transform:translateY(20px) scale(.98); pointer-events:none; }
-.liquid-map-sheet[data-visible="true"] { visibility:visible; opacity:1; transform:none; }
-.liquid-map-sheet:focus { outline:none; }
-.liquid-map-sheet__handle { height:20px; min-height:20px; position:relative; }
-.liquid-map-sheet__handle:before { content:''; display:block; width:36px; height:5px; margin:8px auto 0; border-radius:999px; background:rgba(255,255,255,.23); }
-.liquid-map-sheet__close { position:absolute; top:16px; right:16px; z-index:2; }
-.liquid-map-sheet__body { overflow-y:auto; min-height:0; padding:0 20px 20px; overscroll-behavior:contain; scrollbar-width:thin; }
+
+/* Same material and geometry for modal sheets and the interactive map panel. */
+.liquid-sheet {
+  --sheet-gutter: 18px;
+  --sheet-bottom: max(20px,env(safe-area-inset-bottom,0px));
+  box-sizing: border-box; display: flex; flex-direction: column; min-width: 0;
+  width: min(600px,100%); max-width: 100%; padding: 0; overflow: hidden;
+  border: 0; border-radius: 28px 28px 0 0; color-scheme: dark;
+  font: 400 15px/1.45 FestivalSans, system-ui, sans-serif; color: var(--fest-text);
+  background: #291c27; box-shadow: 0 -8px 38px rgba(9,2,8,.24);
+  -webkit-tap-highlight-color: transparent;
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .liquid-sheet {
+    background: linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.025) 48%,rgba(14,6,14,.12)),
+      rgba(27,15,26,.63);
+    -webkit-backdrop-filter: blur(30px) saturate(145%); backdrop-filter: blur(30px) saturate(145%);
+  }
+}
+.liquid-dialog.liquid-sheet {
+  inset: auto 0 0; margin: 0 auto; width: min(600px,100vw); max-width: 100vw;
+  max-height: calc(100dvh - max(20px, env(safe-area-inset-top,0px)));
+}
+dialog.liquid-sheet:not([open]) { display: none }
+.liquid-sheet::backdrop { background: rgba(8,2,7,.36) }
+.liquid-sheet[open] { animation: sheet-enter 280ms cubic-bezier(.32,.72,0,1) both }
+.liquid-sheet[data-closing=true] { animation: sheet-exit 160ms ease-out both }
+.liquid-sheet__header {
+  position: relative; display: flex; flex-shrink: 0; align-items: center; gap: 12px;
+  padding: 24px var(--sheet-gutter) 12px; touch-action: none; cursor: grab; user-select: none;
+}
+.liquid-sheet__header::before {
+  content: ''; position: absolute; top: 10px; left: calc(50% - 18px);
+  width: 36px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.38);
+}
+.liquid-sheet__header:active { cursor: grabbing }
+.liquid-sheet__header .liquid-dialog__title {
+  flex: 1; min-width: 0; font: italic 900 30px/1.1 FestivalDisplay, sans-serif;
+  letter-spacing: -.02em; overflow-wrap: anywhere; text-transform: uppercase; margin: 0;
+}
+.liquid-sheet .liquid-dialog__close { color: var(--fest-text); background: rgba(255,255,255,.1) }
+.liquid-sheet .liquid-dialog__body { padding: 4px var(--sheet-gutter) var(--sheet-bottom) }
+.liquid-sheet .liquid-dialog__body:empty { display: none }
+.liquid-sheet .liquid-dialog__content { margin: 0 }
+.liquid-sheet .liquid-dialog__description { margin: 0; color: rgba(255,255,255,.83); white-space: pre-line }
+.liquid-sheet .liquid-dialog__description + .liquid-dialog__content { margin-top: 16px }
+.liquid-sheet .liquid-dialog__actions { padding: 4px var(--sheet-gutter) var(--sheet-bottom); flex-wrap: wrap }
+.liquid-sheet .liquid-dialog__action { flex: 1 1 124px; padding: 10px; font: 600 14px/20px FestivalSans, system-ui, sans-serif; overflow-wrap: anywhere }
+.liquid-sheet .liquid-dialog__action:nth-last-child(n+3), .liquid-sheet .liquid-dialog__action:nth-last-child(n+3) ~ button { flex-basis: 100% }
+.liquid-map-sheet {
+  --sheet-bottom: 20px;
+  position: absolute; z-index: 30; left: 0; right: 0; bottom: var(--fest-map-nav-inset,0px);
+  margin: 0 auto; max-height: max(142px,calc(100% - var(--fest-map-nav-inset,0px) - 182px));
+  transition: opacity 180ms ease, transform 280ms cubic-bezier(.32,.72,0,1), visibility 180ms;
+}
+.liquid-map-sheet[data-visible=false] { visibility: hidden; opacity: 0; transform: translateY(100%); pointer-events: none }
+.liquid-map-sheet:focus { outline: none }
+@media (max-height:490px) and (min-width:540px) {
+  .liquid-map-sheet { left:auto; width:48%; max-height:calc(100% - var(--fest-map-nav-inset,0px) - 66px) }
+}
+@media (max-width:359px), (max-height:510px) {
+  .liquid-sheet { --sheet-gutter: 16px }
+  .liquid-sheet__header .liquid-dialog__title { font-size: 26px }
+}
+@media (max-height:510px) {
+  .liquid-sheet { --sheet-bottom: max(10px,env(safe-area-inset-bottom,0px)) }
+  .liquid-sheet__header { padding-block: 16px 6px }
+  .liquid-sheet__header::before { top: 7px }
+  .liquid-sheet .liquid-dialog__actions { max-height: 37dvh; overflow-y: auto }
+}
+@keyframes sheet-enter { from { transform: translateY(100%) } to { transform: none } }
+@keyframes sheet-exit { to { transform: translateY(100%) } }
 @media (hover:hover) {
  .liquid-dialog__action:hover:not(:disabled) { filter:brightness(1.12); }
  .liquid-dialog__close:hover,.liquid-select__option:hover { background:rgba(255,255,255,.12); }
 }
-@media (min-width:768px) { .liquid-dialog[data-variant="sheet"] { margin:auto; } }
 @media (prefers-reduced-motion:reduce) { .liquid-dialog[open],.liquid-dialog::backdrop,.liquid-dialog[data-closing="true"],.liquid-dialog[data-closing="true"]::backdrop { animation:none; } .liquid-dialog *,.liquid-map-sheet { transition:none; } }
-@media (prefers-reduced-transparency:reduce),(prefers-contrast:more) { .liquid-dialog,.liquid-map-sheet { background:#2C2C2E; backdrop-filter:none; -webkit-backdrop-filter:none; border-color:#68686C; } }
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more) { .liquid-dialog,.liquid-map-sheet { background:#271c26; backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none; } }
 @media (forced-colors:active) { .liquid-dialog,.liquid-map-sheet { background:Canvas; color:CanvasText; border:1px solid CanvasText; } .liquid-dialog button { border:1px solid ButtonText; } }
 @keyframes liquid-appear { from { opacity:0; transform:translateY(8px) scale(.94); } to { opacity:1; transform:none; } }
 @keyframes liquid-disappear { to { opacity:0; transform:translateY(5px) scale(.97); } }

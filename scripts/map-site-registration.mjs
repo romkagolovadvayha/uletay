@@ -1,5 +1,5 @@
-// OpenFreeMap / OpenStreetMap transportation geometry, read 2026-09-13 from
-// https://tiles.openfreemap.org/planet/20260906_080001_pt/14/{x}/{y}.pbf.
+// © OpenStreetMap contributors. Offline road reference retrieved 2026-09-13
+// via OpenFreeMap, planet/20260906_080001_pt, zoom 14. No live tile source.
 // The supplied festival drawing is schematic. Central Street is the fixed
 // reference; the arrangement of festival facilities is approximate, not a survey.
 export const currentCentralStreet = [

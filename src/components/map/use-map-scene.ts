@@ -8,7 +8,7 @@ export function useMapScene(props: FestivalMapViewProps, zoom: number) {
   const labels = useMemo(() => buildPlaceLabels(places.markers, zoom), [places.markers, zoom]);
   const paths = useMemo(() => buildPaths(props.paths, props.zones), [props.paths, props.zones]);
   const routes = useMemo(() => buildRoutes(props.routeSegments), [props.routeSegments]);
-  const saved = useMemo(() => buildSavedPlaces(props.userMarkers), [props.userMarkers]);
+  const saved = useMemo(() => buildSavedPlaces(props.userMarkers, props.meetingPoint), [props.userMarkers, props.meetingPoint]);
   const user = useMemo(() => buildUserLocation(props.userLocation), [props.userLocation]);
   const ground = useMemo(() => buildSiteGround(props.config), [props.config]);
   const images = useMemo(() => buildSceneImages(props.config, places.zones, resolveMediaUrl), [props.config, places.zones]);

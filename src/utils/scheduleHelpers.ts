@@ -9,43 +9,11 @@ import {
   getFestivalClockParts,
   getFestivalDayWindow,
   parseFestivalDateOnly,
-  parseFestivalLocalDateTime,
 } from './festivalTime';
+import { getEndDateTime, getTimedStatus, parseDateTime, sortByStartTime, type TimedStatus } from './performanceTime';
 
 export { filterByFestivalDay } from './festivalTime';
-
-export type TimedStatus = 'live' | 'upcoming' | 'past';
-
-export function parseDateTime(date: string, time: string): Date {
-  return parseFestivalLocalDateTime(date, time);
-}
-
-export function getEndDateTime(date: string, startTime: string, endTime: string): Date {
-  const start = parseDateTime(date, startTime);
-  let end = parseDateTime(date, endTime);
-
-  if (end <= start) {
-    end = parseDateTime(addDaysToDateString(date, 1), endTime);
-  }
-
-  return end;
-}
-
-export function getTimedStatus(start: Date, end: Date, now = new Date()): TimedStatus {
-  if (now >= start && now < end) {
-    return 'live';
-  }
-  if (now < start) {
-    return 'upcoming';
-  }
-  return 'past';
-}
-
-export function sortByStartTime<T extends { date: string; startTime: string }>(items: T[]): T[] {
-  return [...items].sort(
-    (a, b) => parseDateTime(a.date, a.startTime).getTime() - parseDateTime(b.date, b.startTime).getTime(),
-  );
-}
+export { getEndDateTime, getTimedStatus, parseDateTime, sortByStartTime, type TimedStatus };
 
 export function formatTimeRange(startTime: string, endTime: string): string {
   return `${startTime} - ${endTime}`;

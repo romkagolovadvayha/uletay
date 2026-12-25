@@ -32,21 +32,30 @@ export function withResolvedHeadlinerLastFm(headliner: Headliner, allHeadliners:
 }
 
 function normalizeDisplayNameKey(name: string): string {
-  return name.toLocaleLowerCase('ru').replace(/\s+/g, ' ').trim();
+  return name.normalize('NFC').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[\s.'’«»‐‑–—-]+/gu, '');
 }
 
-export function getHeadlinerDisplayAlternateNames(headliner: Headliner): string[] {
-  const mainKey = normalizeDisplayNameKey(headliner.name);
+// The voting import also stores spelling mistakes for search, e.g. Bearwlof.
+// Do not repeat the title on cards for a single adjacent letter transposition.
+function repeatsTitle(alias: string, title: string) {
+  if (alias === title) return true;
+  if (alias.length < 5 || alias.length !== title.length) return false;
+  let i = 0;
+  while (alias[i] === title[i]) i++;
+  return alias[i] === title[i + 1] && alias[i + 1] === title[i] && alias.slice(i + 2) === title.slice(i + 2);
+}
+
+export function getHeadlinerDisplayAlternateNames(headliner: Pick<Headliner, 'name' | 'alternateNames'>): string[] {
+  const titles = [headliner.name, ...headliner.name.split(/\s+\/\s+/)].map(normalizeDisplayNameKey);
   const names: string[] = [];
+  const seen = new Set<string>();
 
   for (const alternateName of headliner.alternateNames ?? []) {
     const trimmed = alternateName.trim();
-    if (!trimmed || normalizeDisplayNameKey(trimmed) === mainKey) {
-      continue;
-    }
-    if (!names.some((item) => normalizeDisplayNameKey(item) === normalizeDisplayNameKey(trimmed))) {
-      names.push(trimmed);
-    }
+    const key = normalizeDisplayNameKey(trimmed);
+    if (!key || seen.has(key) || titles.some(title => repeatsTitle(key, title))) continue;
+    seen.add(key);
+    names.push(trimmed);
   }
 
   return names;

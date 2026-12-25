@@ -659,6 +659,7 @@ export async function sendPushBroadcast(
   rawInput: PushBroadcastInput,
   adminUserId: number,
 ): Promise<PushSendResult> {
+  if (process.env.ADMIN_PREVIEW === '1') throw new Error('В режиме предпросмотра отправка уведомлений отключена.');
   const input = validatePushBroadcast(rawInput);
   const result: PushSendResult = {
     nativeAccepted: 0,

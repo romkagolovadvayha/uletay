@@ -1,4 +1,6 @@
+import { FoodLocation } from '../components/FoodSearch';
 import React from 'react';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { MENU_NOTICE } from '../../shared/public-facts';
 import { Image } from 'expo-image';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -8,21 +10,25 @@ import { useFavorites } from '../hooks/useFavorites';
 import { getRemoteImageSource } from '../utils/imageSource';
 import { splitFoodCourtMenuTitle } from '../utils/foodCourtHelpers';
 import { FavoriteBurst } from '../components/FavoriteBurst';
-import { FestivalIcon } from '../components/FestivalIcon.web';
 import { FoodCourtReviews } from '../components/FoodCourtReviews';
 
-export function FoodCourtDetailScreen({ navigation, route }: NativeStackScreenProps<MoreStackParamList, 'FoodCourtDetail'>) {
+export function FoodCourtDetailScreen({ route }: NativeStackScreenProps<MoreStackParamList, 'FoodCourtDetail'>) {
   const { data } = useAppData(), favorites = useFavorites();
   const vendor = data.foodcourt.find(item => item.id === route.params.vendorId);
-  const back = () => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('FoodCourtMain');
-  if (!vendor) return <section className="fest-screen"><div className="fest-inner fest-empty"><h1>Заведение не найдено</h1><button className="fest-button" onClick={back}>Назад к фудкорту</button></div></section>;
+  if (!vendor) return <section className="fest-screen">
+    <ScreenHeader back title="Еда и напитки" />
+    <div className="fest-empty"><h2>Заведение не найдено</h2></div>
+  </section>;
   return <section className="fest-screen fest-artist-profile fest-food-profile" aria-label={vendor.name}><div className="fest-home-layout">
     <div className="fest-detail-hero" data-has-image={!!vendor.imageUrl} style={{ backgroundColor: vendor.imageTint }}>
       {vendor.imageUrl ? <div className="fest-artist-image"><Image source={getRemoteImageSource(vendor.imageUrl)} contentFit="cover" style={{ width: '100%', height: '100%' }} accessible={false} alt="" /></div> : null}
-      <div className="fest-hero-top"><button type="button" className="fest-icon" aria-label="Назад к фудкорту" onClick={back}><FestivalIcon name="back" /></button><FavoriteBurst label={vendor.name} isFavorite={favorites.isFoodFavorite(vendor.id)} onToggleFavorite={() => favorites.toggleFoodFavorite(vendor.id)} /></div>
+      <ScreenHeader back title="" overlay={!!vendor.imageUrl}>
+        <FavoriteBurst label={vendor.name} isFavorite={favorites.isFoodFavorite(vendor.id)} onToggleFavorite={() => favorites.toggleFoodFavorite(vendor.id)} />
+      </ScreenHeader>
       <div className="fest-detail-copy"><h1>{vendor.name}</h1><p>{vendor.description}</p></div>
     </div>
     <div className="fest-inner fest-detail-content">
+      <FoodLocation vendor={vendor} />
       <FoodCourtReviews key={vendor.id} vendorId={vendor.id} name={vendor.name} />
       <section className="fest-food-menu" aria-label="Меню заведения">
         {vendor.menu?.length ? <p className="fest-muted">{MENU_NOTICE}</p> : null}

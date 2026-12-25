@@ -1,61 +1,39 @@
-import { ios, webStyle } from '../../theme/ios';
-import React, { useEffect, useState } from 'react';
+import { ios } from '../../theme/ios';
+import React, { useState } from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { DeferredIonicons } from '../DeferredIonicons';
 import { MotionPressable } from '../MotionPressable';
 import { colors } from '../../theme/colors';
-import { radius } from '../../theme/radius';
 import { spacing } from '../../theme/spacing';
 import { appFont, typography } from '../../theme/typography';
 import type { LatLng } from '../../types/map';
 import { openExternalUrl } from '../../utils/openExternalUrl';
 import { buildGoogleMapsRouteUrl, buildYandexRouteUrl } from '../../utils/map/geo';
+import { transferInfo } from '../../utils/map/transferInfo';
+import { ExternalLink, isExternalLinkVisible } from '../ExternalLink';
+import type { FestivalRulesBlock, FestivalRulesTab } from '../../types';
 
 type Props = {
   center: LatLng;
   location: string;
-  onClose: () => void;
+  year: number;
+  preliminary: boolean;
+  rules: FestivalRulesTab[];
 };
 
 function destination(center: LatLng) {
   return `${center.lat},${center.lng}`;
 }
 
-function getWebLocation(): Promise<LatLng | null> {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    return Promise.resolve(null);
-  }
-
-  return new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(
-      (position) => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }),
-      () => resolve(null),
-      { enableHighAccuracy: false, maximumAge: 60_000, timeout: 10_000 },
-    );
-  });
-}
-
-function openYandexWebRoute(center: LatLng, origin: LatLng | null) {
-  openExternalUrl(buildYandexRouteUrl(origin, center));
-}
-
-async function openYandexNavigator(center: LatLng, origin: LatLng | null) {
-  if (Platform.OS === 'web') {
-    openYandexWebRoute(center, origin);
-    return;
-  }
+async function openYandexNavigator(center: LatLng) {
   const appUrl = `yandexnavi://build_route_on_map?lat_to=${center.lat}&lon_to=${center.lng}`;
-  if (await Linking.canOpenURL(appUrl)) {
-    await Linking.openURL(appUrl);
-    return;
-  }
-  openExternalUrl(buildYandexRouteUrl(null, center));
-}
-
-function openYandexMaps(center: LatLng, origin: LatLng | null) {
-  if (Platform.OS === 'web') {
-    openYandexWebRoute(center, origin);
-    return;
+  try {
+    if (await Linking.canOpenURL(appUrl)) {
+      await Linking.openURL(appUrl);
+      return;
+    }
+  } catch {
+    // A registered app can become unavailable between the check and openURL.
   }
   openExternalUrl(buildYandexRouteUrl(null, center));
 }
@@ -73,119 +51,108 @@ function openSystemMaps(center: LatLng, label: string) {
   openExternalUrl(buildGoogleMapsRouteUrl(center));
 }
 
-function RouteButton({ icon, label, primary, disabled, onPress }: {
+function RouteButton({ icon, label, onPress }: {
   icon: React.ComponentProps<typeof DeferredIonicons>['name'];
   label: string;
-  primary?: boolean;
-  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
-    <MotionPressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      aria-disabled={disabled}
-      disabled={disabled}
-      onPress={onPress}
-      style={[styles.routeButton, primary && styles.routeButtonPrimary, disabled && styles.disabled]}
-    >
+    <MotionPressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.routeButton}>
       <DeferredIonicons name={icon} size={22} color={colors.text} />
-      <Text style={[styles.routeButtonText, primary && styles.routeButtonTextPrimary]}>{label}</Text>
+      <Text style={styles.routeButtonText}>{label}</Text>
       <DeferredIonicons name="chevron-forward" size={16} color={colors.textMuted} />
     </MotionPressable>
   );
 }
 
-export function MapDirectionsSheet({ center, location, onClose }: Props) {
-  const [routeOrigin, setRouteOrigin] = useState<LatLng | null | undefined>(
-    Platform.OS === 'web' ? undefined : null,
+function CopyEntrance({ center }: { center: LatLng }) {
+  const [status, setStatus] = useState<'copied' | 'manual'>();
+  const coordinates = `${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}`;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(coordinates);
+      setStatus('copied');
+    } catch {
+      setStatus('manual');
+    }
+  };
+  return (
+    <View>
+      <MotionPressable accessibilityRole="button" accessibilityLabel="Скопировать координаты въезда"
+        onPress={() => void copy()} style={styles.routeButton}>
+        <DeferredIonicons name={status === 'copied' ? 'checkmark' : 'copy-outline'} size={22} color={colors.text} />
+        <Text accessibilityLiveRegion="polite" style={styles.routeButtonText}>
+          {status === 'copied' ? 'Координаты скопированы' : 'Скопировать координаты въезда'}
+        </Text>
+      </MotionPressable>
+      {status === 'manual' && (
+        <View accessibilityLiveRegion="polite" style={styles.copyFallback}>
+          <Text style={styles.description}>Выделите и скопируйте координаты вручную.</Text>
+          <Text selectable style={styles.location}>{coordinates}</Text>
+        </View>
+      )}
+    </View>
   );
+}
 
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    let active = true;
-    void getWebLocation().then((origin) => {
-      if (active) setRouteOrigin(origin);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+function TransferSection({ title, blocks, fallback }: { title: string; blocks: FestivalRulesBlock[]; fallback: string }) {
+  if (!blocks.length) return <View style={styles.transfer}>
+    <Text style={styles.transferTitle}>{title}</Text>
+    <Text style={styles.description}>{fallback}</Text>
+  </View>;
+  return <>{blocks.map((block, index) => <View key={index} style={styles.transfer}>
+    <Text style={styles.transferTitle}>{block.title}</Text>
+    {block.paragraphs?.map((text, i) => <Text key={i} style={styles.description}>{text}</Text>)}
+    {block.items?.map((text, i) => <Text key={i} style={styles.description}>• {text}</Text>)}
+    {block.link && <ExternalLink href={block.link.url} style={styles.routeButton}>
+      <Text style={[styles.routeButtonText, { color: colors.primary }]}>{block.link.label}</Text>
+      <DeferredIonicons name="open-outline" size={18} color={colors.primary} />
+    </ExternalLink>}
+  </View>)}</>;
+}
 
-  const locating = routeOrigin === undefined;
-
+export function MapDirectionsSheet({ center, location, year, preliminary, rules }: Props) {
+  const transfer = transferInfo(rules, year, isExternalLinkVisible);
   return (
     <View style={styles.root}>
-      <View style={styles.header}>
-        <View style={styles.headerCopy}>
-          <Text style={styles.title}>Как добраться</Text>
-          <Text style={styles.location}>{location}</Text>
-        </View>
-        <MotionPressable
-          accessibilityRole="button"
-          accessibilityLabel="Закрыть"
-          onPress={onClose}
-          hitSlop={8}
-          style={styles.close}
-        >
-          <DeferredIonicons name="close" size={22} color={colors.textSecondary} />
-        </MotionPressable>
-      </View>
+      <Text style={styles.location}>{location}</Text>
       <Text style={styles.description}>
-        {locating
-          ? 'Определяем ваше местоположение…'
-          : routeOrigin === null && Platform.OS === 'web'
-            ? 'Не удалось определить местоположение. Разрешите доступ к геолокации в браузере.'
-            : 'Выберите приложение — оно построит маршрут от вашего текущего местоположения до фестиваля.'}
+        {preliminary ? 'Перед поездкой уточните расположение въезда у организаторов.'
+          : 'Выберите навигатор, чтобы построить маршрут до въезда на фестиваль.'}
       </Text>
       <View style={styles.routeGroup}>
-        <RouteButton icon="navigate" label="Яндекс Навигатор" primary disabled={locating} onPress={() => void openYandexNavigator(center, routeOrigin ?? null)} />
-        <View style={styles.secondaryRow}>
-        <RouteButton icon="map" label="Яндекс Карты" disabled={locating} onPress={() => openYandexMaps(center, routeOrigin ?? null)} />
-        <RouteButton icon="apps" label="Другие карты" onPress={() => openSystemMaps(center, location)} />
-        </View>
+        {Platform.OS !== 'web' &&
+          <RouteButton icon="navigate" label="Яндекс Навигатор" onPress={() => void openYandexNavigator(center)} />}
+        <RouteButton icon="map" label="Яндекс Карты" onPress={() => openExternalUrl(buildYandexRouteUrl(null, center))} />
+        <RouteButton icon="apps" label={Platform.OS === 'web' ? 'Google Карты' : 'Другие карты'}
+          onPress={() => openSystemMaps(center, location)} />
+        {Platform.OS === 'web' && <CopyEntrance key={destination(center)} center={center} />}
       </View>
+      <TransferSection title="Трансфер на фестиваль" blocks={transfer.outbound}
+        fallback={`Расписание рейсов и места посадки на ${year} год пока не опубликованы в приложении.`} />
+      <TransferSection title="Обратная дорога" blocks={transfer.inbound}
+        fallback="Время и место отправления обратных рейсов пока не указаны." />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  routeGroup: { gap: spacing.md, ...webStyle({ gap: 0, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.055)', overflow: 'hidden' }) },
+  routeGroup: { borderRadius: 22, backgroundColor: 'rgba(255,255,255,.055)', overflow: 'hidden' },
   root: { gap: spacing.md },
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  headerCopy: { flex: 1 },
-  title: { ...typography.screenTitle, color: colors.text, fontSize: 20, textTransform: 'none' ,
-    ...webStyle({ fontSize: 22, lineHeight: 28, letterSpacing: -0.3 }),
-  },
-  location: { ...typography.body, color: colors.textSecondary, marginTop: spacing.xs ,
-    ...ios.secondary,
-  },
-  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' ,
-    ...ios.iconButton, ...webStyle({ backgroundColor: 'rgba(255,255,255,.09)' }),
-  },
+  transfer: { gap: spacing.sm, padding: spacing.md, backgroundColor: 'rgba(255,255,255,.055)', borderRadius: 22 },
+  transferTitle: { ...appFont('bold'), color: colors.text, fontSize: 16, lineHeight: 21 },
+  location: { ...typography.body, color: colors.text, ...ios.secondary },
   description: { ...typography.body, color: colors.textSecondary, lineHeight: 20 ,
     ...ios.secondary,
   },
   routeButton: {
-    minHeight: 48,
-    flex: 1,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    ...ios.button, ...webStyle({ borderRadius: 0, borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,.09)', flex: 0, minHeight: 56, justifyContent: 'flex-start', paddingHorizontal: 16, paddingVertical: 14, gap: 14 }),
+    gap: 14,
   },
-  routeButtonPrimary: { backgroundColor: colors.primary, borderColor: colors.primary, ...webStyle({ backgroundColor: 'transparent', borderColor: 'rgba(255,255,255,.09)' }) },
-  routeButtonText: { ...appFont('semiBold'), color: colors.text, fontSize: 13, textAlign: 'center' ,
-    ...ios.secondary, ...webStyle({ flex: 1, textAlign: 'left', fontSize: 17, lineHeight: 22, fontWeight: '400' }),
-  },
-  routeButtonTextPrimary: { color: colors.background, ...webStyle({ color: colors.text }) },
-  secondaryRow: { flexDirection: 'row', gap: spacing.sm ,
-    ...webStyle({ flexDirection: 'column', gap: 0 }),
-  },
-  disabled: { opacity: 0.5 },
+  routeButtonText: { ...appFont('regular'), color: colors.text, flex: 1, fontSize: 17, lineHeight: 22 },
+  copyFallback: { paddingHorizontal: 16, paddingBottom: 16, gap: spacing.sm },
 });

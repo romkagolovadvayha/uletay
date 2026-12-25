@@ -1,4 +1,4 @@
-import type { MapPoiProperties, MapZoneProperties } from '../../types/map';
+import type { LatLng, MapPoiProperties, MapZoneProperties } from '../../types/map';
 import { zonePoiCategory } from './poiData';
 import type { ZoneRectLayout } from './zoneFillImage';
 import { polygonLabelLayout } from './polygonLabelLayout';
@@ -39,6 +39,7 @@ export function buildMapPlaceMarkers(
   pois: GeoJSON.Feature<GeoJSON.Point, MapPoiProperties>[],
   selectedZoneId?: string | null,
   selectedPoiId?: string | null,
+  centerForZone?: (zone: GeoJSON.Feature<GeoJSON.Polygon, MapZoneProperties>) => LatLng,
 ): MapPlaceMarker[] {
   const result: MapPlaceMarker[] = zones.filter(f => f.properties.zoneType !== 'fence').map(zone => {
     const p = zone.properties;
@@ -52,9 +53,14 @@ export function buildMapPlaceMarkers(
     if (p.zoneType === 'building' && /мерч/i.test(p.name)) glyph = 'М';
     if (/^танцпол/i.test(p.name)) glyph = 'Т';
     if (/детск/i.test(p.name) && category === 'custom') glyph = 'Д';
-    let layout = layouts.get(zone);
-    if (!layout) { layout = polygonLabelLayout(zone); layouts.set(zone, layout); }
-    const center = layout.center;
+    // The 3D map draws screen-space pins and needs no inscribed text box.
+    let center = centerForZone?.(zone);
+    let layout: ZoneRectLayout | undefined;
+    if (!center) {
+      layout = layouts.get(zone);
+      if (!layout) { layout = polygonLabelLayout(zone); layouts.set(zone, layout); }
+      center = layout.center;
+    }
     const isPitch = Boolean(p.parentZoneId);
     const isArea = !isPitch && ['parking', 'camping', 'autocamp', 'comfort'].includes(p.zoneType);
     const label = isPitch ? glyph : p.zoneType === 'parking' ? 'ПАРКОВКА' : p.zoneType === 'camping' ? 'ПАЛАТОЧНЫЙ ГОРОДОК' :

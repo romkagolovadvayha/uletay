@@ -1,12 +1,14 @@
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { APP_STORE_IDS, isAppStore, UPDATE_MESSAGE_MAX_LENGTH } from '../../../../../shared/app-engagement';
+import { BellOff, Play, Smartphone, Store } from 'lucide-react';
+import { APP_STORE_IDS, isAppStore } from '../../../../../shared/app-engagement';
 import { adminHref, canOpenAdminTab } from '@/lib/admin-navigation';
 import { getUpdatePolicy, parsePolicyForm, saveUpdatePolicy, storeNames } from '@/lib/app-updates';
 import { getCurrentAdmin } from '@/lib/session';
-import { EditorForm, SubmitButton } from './EditorForm';
-import { UpdateMinimum } from './UpdateMinimum';
+import { EditorForm } from './EditorForm';
+import { UpdatePolicyFields } from './UpdateMinimum';
+import { ConfirmSubmit } from './ConfirmSubmit';
 
 async function changePolicy(form: FormData) {
   'use server';
@@ -19,73 +21,88 @@ async function changePolicy(form: FormData) {
   }
   const saved = await saveUpdatePolicy(change);
   revalidatePath('/admin');
-  redirect(adminHref('app-updates', {
-    store: change.store,
-    ...(saved ? { ok: '1' } : { error: 'Настройки уже изменились. Проверьте актуальные версии перед сохранением.' }),
-  }));
+  redirect(
+    adminHref('app-updates', {
+      store: change.store,
+      ...(saved
+        ? { ok: '1' }
+        : { error: 'Настройки уже изменились. Проверьте актуальные версии перед сохранением.' }),
+    }),
+  );
 }
+
+const icons = { play: Play, rustore: Store, ios: Smartphone };
 
 export async function AppUpdates({ store }: { store?: string }) {
   const policies = await Promise.all(APP_STORE_IDS.map(getUpdatePolicy));
   const selected = policies.find((entry) => entry.store === store) ?? policies[0];
-  const { latestVersion, minimumVersion, latestBuild, message } = selected.policy;
   const identity = (
     <>
       <input type="hidden" name="store" value={selected.store} />
       <input type="hidden" name="revision" value={selected.revision} />
     </>
   );
+  const name = storeNames[selected.store];
   return (
-    <div className="admin-form">
-      <nav className="app-update-stores" aria-label="Магазин приложения">
-        {policies.map(({ store: id, policy }) => (
-          <Link key={id} aria-current={id === selected.store ? 'page' : undefined} href={adminHref('app-updates', { store: id })}>
-            <strong>{storeNames[id]}</strong>
-            <span>{policy.latestVersion || 'Подсказки выключены'}{policy.latestBuild && ` · сборка ${policy.latestBuild}`}</span>
-            {policy.minimumVersion && <span className="app-new">Минимум {policy.minimumVersion}</span>}
-          </Link>
-        ))}
+    <div className="cm-space">
+      <nav className="cm-stores" aria-label="Магазин приложения">
+        {policies.map(({ store: id, policy }) => {
+          const Icon = icons[id];
+          return (
+            <Link
+              key={id}
+              aria-current={id === selected.store ? 'page' : undefined}
+              href={adminHref('app-updates', { store: id })}
+            >
+              <span className="cm-icon">
+                <Icon size={20} />
+              </span>
+              <span>
+                <strong>{storeNames[id]}</strong>
+                <span className="cm-note">
+                  {policy.latestVersion || 'Напоминание выключено'}
+                  {policy.latestBuild && ' · сборка ' + policy.latestBuild}
+                </span>
+                {policy.minimumVersion && (
+                  <span className="cm-badge" data-tone="amber">
+                    Минимум {policy.minimumVersion}
+                  </span>
+                )}
+              </span>
+            </Link>
+          );
+        })}
       </nav>
-      <section className="panel" key={selected.store + '-' + selected.revision}>
-        <div className="panel-heading">
-          <div>
-            <h2>{storeNames[selected.store]}</h2>
-            <p>Включайте напоминание только после завершения проверки и поэтапной публикации в этом магазине.</p>
-          </div>
-          {latestVersion && (
+      <EditorForm
+        action={changePolicy}
+        className="cm-split"
+        key={selected.store + '-' + selected.revision}
+      >
+        {identity}
+        <UpdatePolicyFields storeName={name} policy={selected.policy} />
+      </EditorForm>
+      {selected.policy.latestVersion && (
+        <section className="panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Отключить напоминание</h2>
+              <p>В {name} также снимется ограничение для старых версий.</p>
+            </div>
             <form action={changePolicy}>
               {identity}
               <input type="hidden" name="disable" value="1" />
-              <SubmitButton className="btn-secondary">Отключить напоминание и блокировку</SubmitButton>
+              <ConfirmSubmit
+                variant="secondary"
+                title={'Сбросить настройки ' + name + '?'}
+                confirm="Отключить"
+                detail="Сохранённые версии и сообщение будут очищены, а блокировка старых версий снята. Изменения в форме выше не сохранятся."
+              >
+                <BellOff size={16} /> Отключить
+              </ConfirmSubmit>
             </form>
-          )}
-        </div>
-        <EditorForm action={changePolicy} className="panel-body app-update-form">
-          {identity}
-          <div className="grid">
-            <label>Опубликованная версия
-              <input name="latestVersion" required maxLength={20} defaultValue={latestVersion ?? ''} placeholder="1.2.3" />
-            </label>
-            <label>Номер сборки
-              <input name="latestBuild" type="number" min={1} max={2100000000} step={1} defaultValue={latestBuild ?? ''} />
-              <small>Укажите для сравнения сборок с одинаковой версией.</small>
-            </label>
           </div>
-          <label>Сообщение пользователям
-            <textarea name="message" defaultValue={message} rows={3} maxLength={UPDATE_MESSAGE_MAX_LENGTH}
-              placeholder="Что изменилось в этой версии?" />
-            <small>До {UPDATE_MESSAGE_MAX_LENGTH} символов. Пустое поле оставит стандартный текст.</small>
-          </label>
-          <UpdateMinimum initial={minimumVersion} />
-          <label className="app-update-confirm">
-            <input name="published" type="checkbox" value="yes" required />
-            Обновление доступно всем пользователям {storeNames[selected.store]}.
-          </label>
-          <div>
-            <SubmitButton>Сохранить для {storeNames[selected.store]}</SubmitButton>
-          </div>
-        </EditorForm>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

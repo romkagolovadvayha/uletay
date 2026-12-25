@@ -1,5 +1,5 @@
 import React, { useId, useLayoutEffect, useRef } from 'react';
-import { LIQUID_OVERLAY_CSS } from '../theme/liquidOverlays.web';
+import { SheetHeader } from './SheetHeader.web';
 import type { LiquidDialogProps, LiquidSelectProps } from './LiquidDialog.types';
 
 function focusSelectOption(option: HTMLElement) {
@@ -17,14 +17,9 @@ function focusSelectOption(option: HTMLElement) {
   }
 }
 
-export function LiquidCloseIcon() {
-  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>;
-}
-
-export function LiquidDialog({ open, onClose, title, description, children, actions, variant = 'alert', anchorId, id }: LiquidDialogProps) {
+export function LiquidDialog({ open, onClose, title, description, children, actions, variant = 'alert', anchorId, id, onBack, dismissible = true }: LiquidDialogProps) {
   const generatedId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const drag=useRef<{pointer:number;y:number;lastY:number;lastTime:number;velocity:number;distance:number}|null>(null);
   const titleId = `${id ?? generatedId}-title`;
   const descriptionId = `${id ?? generatedId}-description`;
 
@@ -41,7 +36,6 @@ export function LiquidDialog({ open, onClose, title, description, children, acti
     const trigger = anchorId ? document.getElementById(anchorId) : document.activeElement;
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
-    panel.style.transform='';panel.style.transition='';panel.style.animation='';drag.current=null;
     panel.dataset.closing = 'false';
     panel.showModal();
     panel.scrollTop = 0;
@@ -49,8 +43,17 @@ export function LiquidDialog({ open, onClose, title, description, children, acti
     if (scrollBody && variant === 'popover') scrollBody.scrollTop = 0;
 
     const position = () => {
-      if (variant !== 'popover') return;
       const viewport = window.visualViewport;
+      if (variant === 'sheet' && viewport) {
+        // Keep inputs and action rows inside the visible viewport when the keyboard is open.
+        const overlap = Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height);
+        panel.style.bottom = overlap + 'px';
+        panel.style.maxHeight = overlap || viewport.offsetTop
+          ? Math.max(0, viewport.height - 12) + 'px'
+          : '';
+        return;
+      }
+      if (variant !== 'popover') return;
       const width = viewport?.width ?? window.innerWidth;
       const height = viewport?.height ?? window.innerHeight;
       const offsetTop = viewport?.offsetTop ?? 0;
@@ -94,27 +97,28 @@ export function LiquidDialog({ open, onClose, title, description, children, acti
     return () => panel?.close();
   }, []);
 
-  return <>
-    <style>{LIQUID_OVERLAY_CSS}</style>
-    <dialog ref={dialog} id={id} className="liquid-dialog" data-variant={variant}
+  useLayoutEffect(() => {
+    if (!open || variant !== 'sheet') return;
+    const body = dialog.current?.querySelector<HTMLElement>('.liquid-dialog__body');
+    if (body) body.scrollTop = 0;
+  }, [open, title, variant]);
+
+  return (
+    <dialog ref={dialog} id={id} className={variant === 'sheet' ? 'liquid-dialog liquid-sheet' : 'liquid-dialog'} data-variant={variant}
       aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
-      onCancel={event => { event.preventDefault(); onClose(); }}
+      onCancel={event => { event.preventDefault(); if (dismissible) onClose(); }}
       onPointerDown={event => {
+        if (!dismissible || event.target !== event.currentTarget) return;
         const rect = event.currentTarget.getBoundingClientRect();
-        if(variant==='sheet'&&event.clientY>=rect.top&&event.clientY<rect.top+76&&!((event.target as HTMLElement).closest('button,input,a'))){
-          drag.current={pointer:event.pointerId,y:event.clientY,lastY:event.clientY,lastTime:performance.now(),velocity:0,distance:0};
-          event.currentTarget.setPointerCapture(event.pointerId);event.currentTarget.style.animation='none';event.currentTarget.style.transition='none';return;
-        }
-        if (event.target !== event.currentTarget) return;
         if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
-      }}
-      onPointerMove={event=>{const current=drag.current;if(!current||current.pointer!==event.pointerId)return;const now=performance.now();current.velocity=(event.clientY-current.lastY)/Math.max(1,now-current.lastTime);current.lastY=event.clientY;current.lastTime=now;current.distance=Math.max(0,event.clientY-current.y);event.currentTarget.style.transform=`translateY(${current.distance}px)`;}}
-      onPointerUp={event=>{const current=drag.current;if(!current||current.pointer!==event.pointerId)return;drag.current=null;event.currentTarget.releasePointerCapture(event.pointerId);if(current.distance>100||(current.distance>25&&current.velocity>.65)){event.currentTarget.style.animation='';onClose();}else{event.currentTarget.style.transition='transform 260ms cubic-bezier(.32,.72,0,1)';event.currentTarget.style.transform='translateY(0px)';}}}
-      onPointerCancel={event=>{drag.current=null;event.currentTarget.style.transition='transform 260ms ease-out';event.currentTarget.style.transform='';}}>
-      {variant !== 'alert' ? <header className="liquid-dialog__header">
-        <h2 className="liquid-dialog__title" id={titleId}>{title}</h2>
-        {variant === 'sheet' ? <button type="button" className="liquid-dialog__close" aria-label="Закрыть окно" onClick={onClose}><LiquidCloseIcon /></button> : null}
-      </header> : null}
+      }}>
+      {variant === 'sheet' ? (
+        <SheetHeader title={title} titleId={titleId} onClose={dismissible ? onClose : undefined} onBack={onBack} />
+      ) : variant === 'popover' ? (
+        <header className="liquid-dialog__header">
+          <h2 className="liquid-dialog__title" id={titleId}>{title}</h2>
+        </header>
+      ) : null}
       <div className="liquid-dialog__body">
         {variant === 'alert' ? <h2 className="liquid-dialog__title" id={titleId}>{title}</h2> : null}
         {description ? <p className="liquid-dialog__description" id={descriptionId}>{description}</p> : null}
@@ -124,7 +128,7 @@ export function LiquidDialog({ open, onClose, title, description, children, acti
         {actions.map(action => <button type="button" key={action.label} className="liquid-dialog__action" data-tone={action.tone ?? 'secondary'} disabled={action.disabled} onClick={action.onPress}>{action.label}</button>)}
       </div> : null}
     </dialog>
-  </>;
+  );
 }
 
 export function LiquidSelect({ open, onClose, title, anchorId, id, value, options, onChange }: LiquidSelectProps) {

@@ -13,6 +13,7 @@ export type LiquidDialogProps = {
   title: string;
   description?: string;
   dismissible?: boolean;
+  onBack?: () => void;
   children?: ReactNode;
   actions?: LiquidDialogAction[];
   variant?: 'alert' | 'sheet' | 'popover';

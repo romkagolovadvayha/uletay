@@ -1,4 +1,4 @@
-import { ios, webStyle } from '../../theme/ios';
+import { ios } from '../../theme/ios';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -6,7 +6,7 @@ import type { UserMapMarker, UserMapMarkerKind } from '../../types/map';
 import { colors } from '../../theme/colors';
 import { radius } from '../../theme/radius';
 import { spacing } from '../../theme/spacing';
-import { typography } from '../../theme/typography';
+import { appFont, typography } from '../../theme/typography';
 import { formatDistance, haversineMeters } from '../../utils/map/geo';
 import { MotionPressable } from '../MotionPressable';
 
@@ -16,8 +16,8 @@ type Props = {
   onSaveHere: (kind: UserMapMarkerKind) => void;
   onPlaceOnMap: (kind: UserMapMarkerKind) => void;
   onRoute: (marker: UserMapMarker) => void;
+  onShow: (marker: UserMapMarker) => void;
   onRemove: (kind: UserMapMarkerKind) => void;
-  onClose: () => void;
 };
 
 const META: Record<UserMapMarkerKind, { title: string; icon: 'car' | 'leaf' }> = {
@@ -31,21 +31,12 @@ export function MapSavedPlacesPanel({
   onSaveHere,
   onPlaceOnMap,
   onRoute,
+  onShow,
   onRemove,
-  onClose,
 }: Props) {
   return (
     <View style={styles.panel}>
-      <View style={styles.header}>
-        <View style={webStyle({ flex: 1 })}>
-          <Text style={styles.title}>Мои места</Text>
-          <Text style={styles.subtitle}>Хранятся только на этом устройстве</Text>
-        </View>
-        <MotionPressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={styles.close}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </MotionPressable>
-      </View>
-
+      <Text style={styles.subtitle}>Хранятся только на этом устройстве</Text>
       {(['car', 'tent'] as const).map((kind) => {
         const marker = markers.find((item) => item.kind === kind);
         const meta = META[kind];
@@ -54,7 +45,9 @@ export function MapSavedPlacesPanel({
           : null;
         return (
           <View key={kind} style={styles.place}>
-            <View style={styles.placeTitleRow}>
+            <MotionPressable accessibilityRole={marker ? 'button' : undefined}
+              accessibilityLabel={marker ? (kind === 'car' ? 'Показать машину на карте' : 'Показать палатку на карте') : undefined}
+              disabled={!marker} onPress={() => { if (marker) onShow(marker); }} style={styles.placeTitleRow}>
               <View style={styles.icon}>
                 <Ionicons name={meta.icon} size={20} color={colors.primary} />
               </View>
@@ -68,7 +61,8 @@ export function MapSavedPlacesPanel({
                     : 'Сохраните текущее место или укажите точку на карте'}
                 </Text>
               </View>
-            </View>
+              {marker && <Ionicons name="locate-outline" size={20} color={colors.text} />}
+            </MotionPressable>
             <View style={styles.actions}>
               {marker ? (
                 <>
@@ -100,25 +94,19 @@ export function MapSavedPlacesPanel({
 
 const styles = StyleSheet.create({
   panel: { gap: spacing.md },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  title: { ...typography.sectionTitle, color: colors.text, ...webStyle({ fontSize: 22, lineHeight: 28, letterSpacing: -0.3 }) },
-  subtitle: { ...typography.caption, color: colors.textMuted, marginTop: spacing.xs ,
-    ...webStyle({ maxWidth: 240 }),
-  },
-  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginTop: -spacing.sm ,
-    ...ios.iconButton, ...webStyle({ marginTop: 0, backgroundColor: 'rgba(255,255,255,.09)' }),
-  },
-  place: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, backgroundColor: colors.surfaceElevated,
-    ...webStyle({ borderWidth: 0, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.055)', padding: 16, gap: 14 }),
-  },
+  subtitle: { ...typography.caption, color: colors.textSecondary },
+  place: { borderRadius: 22, backgroundColor: 'rgba(255,255,255,.055)', padding: 16, gap: 14 },
   placeTitleRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
-  icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background, ...webStyle({ backgroundColor: 'rgba(255,255,255,.07)' }) },
+  icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.07)' },
   placeText: { flex: 1, gap: 2 },
-  placeTitle: { ...typography.body, color: colors.text, fontWeight: '700' },
+  placeTitle: { ...typography.body, color: colors.text, ...appFont('bold') },
   placeCaption: { ...typography.caption, color: colors.textSecondary },
   actions: { flexDirection: 'row', gap: spacing.sm },
-  action: { minHeight: 44, flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: spacing.xs, ...webStyle({ borderWidth: 0, backgroundColor: 'rgba(255,255,255,.085)' }) },
-  actionPrimary: { backgroundColor: colors.primary, borderColor: colors.primary },
+  action: {
+    minHeight: 44, flex: 1, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center',
+    flexDirection: 'row', gap: spacing.xs, backgroundColor: 'rgba(255,255,255,.085)',
+  },
+  actionPrimary: { backgroundColor: colors.primary },
   actionText: { ...typography.button, color: colors.text ,
     ...ios.secondary,
   },

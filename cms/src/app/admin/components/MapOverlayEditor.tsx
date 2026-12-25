@@ -1,6 +1,9 @@
 'use client';
 
 import { ContentRevision } from './ContentRevision';
+import { SubmitButton } from './EditorForm';
+import { ConfirmSubmit } from './ConfirmSubmit';
+import { Trash2, Upload } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { AdminMapCanvas, type MapHandle } from './AdminMapCanvas';
 import type { FestivalMapConfig, MapAdminOverlay, MapPathsGeoJson, MapZonesGeoJson } from '@/types';
@@ -169,32 +172,27 @@ export function MapOverlayEditor({
   );
 
   return (
-    <div className="panel overlay-editor">
-      <h2>PNG-схема на карте</h2>
+    <div className="overlay-editor">
       <p className="hint">
-        Перетащите жёлтый маркер на карте. Для точной подгонки используйте числовые поля и кнопки ± — шаг
-        поворота 0.1°, сдвига 1 м.
+        {imageUrl
+          ? 'Перетащите жёлтый маркер, чтобы совместить схему с картой. Для точной подгонки используйте поля под картой.'
+          : 'Загрузите схему в формате PNG, JPEG или WebP. После загрузки можно будет настроить положение, масштаб и угол поворота.'}
       </p>
 
       <div className="overlay-editor-toolbar">
-        <form
-          action={uploadAction}
-          className="overlay-upload"
-          onSubmit={(e) => {
-            const input = e.currentTarget.querySelector<HTMLInputElement>('input[type="file"]');
-            if (!input?.files?.length) {
-              e.preventDefault();
-              window.alert('Сначала выберите PNG или JPEG файл');
-            }
-          }}
-        >
+        <form action={uploadAction} className="overlay-upload">
           <label className="file-label">
-            PNG / JPEG
-            <input type="file" name="file" accept="image/png,image/jpeg,image/webp" />
+            <input
+              type="file"
+              name="file"
+              aria-label="Файл схемы"
+              required
+              accept="image/png,image/jpeg,image/webp"
+            />
           </label>
-          <button type="submit" className="btn-secondary">
-            Загрузить
-          </button>
+          <SubmitButton className="btn-secondary" pendingLabel="Загружаем…">
+            <Upload size={16} aria-hidden /> {imageUrl ? 'Заменить схему' : 'Загрузить схему'}
+          </SubmitButton>
           <ContentRevision />
         </form>
 
@@ -206,26 +204,33 @@ export function MapOverlayEditor({
                 checked={showVectors}
                 onChange={(e) => setShowVectors(e.target.checked)}
               />
-              Векторные слои
+              Показать зоны и линии
             </label>
             <form action={removeOverlayAction}>
-              <button type="submit" className="link-button danger">
-                Удалить схему
-              </button>
+              <ConfirmSubmit
+                title="Удалить схему территории?"
+                confirm="Удалить схему"
+                variant="secondary"
+                detail="Схема и её привязка будут удалены. Зоны, линии и точки останутся на карте."
+              >
+                <Trash2 size={15} aria-hidden /> Удалить схему
+              </ConfirmSubmit>
               <ContentRevision />
             </form>
           </>
         ) : null}
       </div>
 
-      <AdminMapCanvas
-        config={config}
-        zones={showVectors ? zones : undefined}
-        paths={showVectors ? paths : undefined}
-        overlay={previewOverlay}
-        handles={handles}
-        className="overlay-editor-map"
-      />
+      {imageUrl && (
+        <AdminMapCanvas
+          config={config}
+          zones={showVectors ? zones : undefined}
+          paths={showVectors ? paths : undefined}
+          overlay={previewOverlay}
+          handles={handles}
+          className="overlay-editor-map"
+        />
+      )}
 
       {imageUrl ? (
         <form action={saveGeorefAction} className="overlay-controls">
@@ -287,7 +292,7 @@ export function MapOverlayEditor({
           </div>
 
           <FineControl
-            label="Масштаб (ширина)"
+            label="Ширина схемы"
             value={state.widthMeters}
             min={50}
             max={2500}
@@ -338,7 +343,7 @@ export function MapOverlayEditor({
           />
 
           <FineControl
-            label="Прозрачность"
+            label="Непрозрачность"
             value={state.opacity}
             min={0.05}
             max={1}
@@ -349,18 +354,13 @@ export function MapOverlayEditor({
           />
 
           <div className="overlay-coords hint">
-            Центр: {state.centerLat.toFixed(6)}, {state.centerLng.toFixed(6)} · Поворот:{' '}
-            {state.rotation.toFixed(1)}° · Ширина: {Math.round(state.widthMeters)} м
+            Центр схемы · {state.centerLat.toFixed(6)}, {state.centerLng.toFixed(6)}
           </div>
 
-          <button type="submit" className="btn-primary">
-            Сохранить привязку
-          </button>
+          <SubmitButton>Сохранить привязку</SubmitButton>
           <ContentRevision />
         </form>
-      ) : (
-        <p className="hint">Схема ещё не загружена. Выберите PNG/JPEG файл.</p>
-      )}
+      ) : null}
     </div>
   );
 }

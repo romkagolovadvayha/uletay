@@ -1,37 +1,45 @@
 'use client';
 
 import { ContentRevision } from './ContentRevision';
-import { AdminIcon } from './AdminIcon';
-import { SubmitButton } from './EditorForm';
+import { Trash2 } from 'lucide-react';
+import { ConfirmSubmit } from './ConfirmSubmit';
 
 type DeleteButtonProps = {
   action: (formData: FormData) => void | Promise<void>;
   id: string;
   label?: string;
   recordName?: string;
+  returnTo?: string;
 };
 
-export function DeleteButton({ action, id, label = 'Удалить', recordName }: DeleteButtonProps) {
+export function DeleteButton({
+  action,
+  id,
+  label = 'Удалить',
+  recordName,
+  returnTo,
+}: DeleteButtonProps) {
   return (
-    <form
-      action={action}
-      onSubmit={(event) => {
-        if (
-          !confirm(
-            recordName
-              ? `Удалить «${recordName}»? Это действие нельзя отменить.`
-              : 'Удалить эту запись? Это действие нельзя отменить.',
-          )
-        ) {
-          event.preventDefault();
-        }
-      }}
-    >
+    <form className="collection-delete" action={action}>
       <input type="hidden" name="id" value={id} />
-      <SubmitButton className="btn-danger btn-sm" pendingLabel="Удаляем…">
-        <AdminIcon name="close" size={16} />
-        {label}
-      </SubmitButton>
+      <ConfirmSubmit
+        title="Удалить запись?"
+        triggerTitle={recordName ? label + ' «' + recordName + '»' : label}
+        detail={
+          <>
+            {recordName && (
+              <p>
+                <strong>{recordName}</strong>
+              </p>
+            )}
+            Это действие нельзя отменить.
+          </>
+        }
+        confirm={label}
+      >
+        <Trash2 aria-hidden size={16} />
+      </ConfirmSubmit>
+      {returnTo && <input type="hidden" name="_returnTo" value={returnTo} />}
       <ContentRevision />
     </form>
   );

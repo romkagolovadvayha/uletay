@@ -1,42 +1,33 @@
-import { BackButton } from '../components/BackButton';
-import { webStyle } from '../theme/ios';
 import { NavigationProp } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   HEADLINER_TOP_TRACKS_PREVIEW,
   HeadlinerTeaserCard,
   HeadlinerTopTracksPreview,
 } from '../components/HeadlinerTeaserCard';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { AutographHeroCard } from '../components/LiveArtistCard';
-import { SectionHeader } from '../components/SectionHeader';
 import { FavoriteBurst } from '../components/FavoriteBurst';
-import { ScreenTitle } from '../components/ScreenTitle';
 import { useAppData } from '../context/DataContext';
 import { useFavorites } from '../hooks/useFavorites';
 import { useNow } from '../hooks/useNow';
 import { openHeadlinerDetail } from '../navigation/scheduleNavigation';
-import { AutographStackParamList, RootTabParamList } from '../navigation/types';
+import type { AutographStackParamList, RootTabParamList, ScheduleStackParamList } from '../navigation/types';
 import { colors } from '../theme/colors';
-import { radius } from '../theme/radius';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import { getHeadlinerById } from '../utils/headlinersCore';
 import { resolveHeadlinerLastFm } from '../utils/headlinerGroups';
-import {
-  getEndDateTime,
-  getTimedStatus,
-  isStartingSoon,
-  parseDateTime,
-} from '../utils/scheduleHelpers';
 
-type Props = NativeStackScreenProps<AutographStackParamList, 'AutographDetail'>;
+type Props =
+  | NativeStackScreenProps<AutographStackParamList, 'AutographDetail'>
+  | NativeStackScreenProps<ScheduleStackParamList, 'AutographDetail'>;
 
 export function AutographDetailScreen({ navigation, route }: Props) {
-  const { data } = useAppData();
+  const { data, isInitialLoading } = useAppData();
   const now = useNow();
   const { isAutographFavorite, toggleAutographFavorite } = useFavorites();
 
@@ -62,18 +53,13 @@ export function AutographDetailScreen({ navigation, route }: Props) {
 
   if (!session) {
     return (
-      <SafeAreaView style={styles.safe}>
-        <ScreenTitle style={styles.empty}>Сессия не найдена</ScreenTitle>
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <ScreenHeader title="Автограф-сессия" back />
+        <Text style={styles.empty}>{isInitialLoading ? 'Загружаем встречу…' : 'Сессия не найдена'}</Text>
       </SafeAreaView>
     );
   }
 
-  const start = parseDateTime(session.date, session.startTime);
-  const end = getEndDateTime(session.date, session.startTime, session.endTime);
-  const status = getTimedStatus(start, end, now);
-  const isSoon = status === 'upcoming' && isStartingSoon(session.date, session.startTime, now);
-  const headerTitle =
-    status === 'live' ? 'СЕЙЧАС ИДЁТ' : isSoon ? 'СКОРО НАЧНЁТСЯ' : 'АВТОГРАФ-СЕССИЯ';
   const isFavorite = isAutographFavorite(session.id);
 
   const openHeadliner = () => {
@@ -89,20 +75,15 @@ export function AutographDetailScreen({ navigation, route }: Props) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.topBar}>
-        <BackButton
-          accessibilityHint="Вернуться к списку автограф-сессий"
-          onPress={() => navigation.goBack()}
-          hitSlop={12}
-          style={styles.iconButton}
-        >
-          <Ionicons name="chevron-back" size={24} color={colors.text} />
-        </BackButton>
-        <FavoriteBurst isFavorite={isFavorite} onToggleFavorite={() => toggleAutographFavorite(session.id)} label={session.artist} />
-      </View>
+      <ScreenHeader title="Автограф-сессия" back>
+        <FavoriteBurst inHeader
+          isFavorite={isFavorite}
+          onToggleFavorite={() => toggleAutographFavorite(session.id)}
+          label={session.artist}
+        />
+      </ScreenHeader>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <SectionHeader title={headerTitle} style={styles.header} />
         <AutographHeroCard session={session} now={now} />
 
         <View style={styles.buttonWrap}>
@@ -113,7 +94,13 @@ export function AutographDetailScreen({ navigation, route }: Props) {
               onPress={openHeadliner}
             />
           ) : null}
-          <FavoriteBurst isFavorite={isFavorite} onToggleFavorite={() => toggleAutographFavorite(session.id)} label={session.artist} caption={isFavorite ? 'В МОЁМ РАСПИСАНИИ' : 'ДОБАВИТЬ В МОЁ РАСПИСАНИЕ'} />
+          <FavoriteBurst
+            isFavorite={isFavorite}
+            onToggleFavorite={() => toggleAutographFavorite(session.id)}
+            label={session.artist}
+            actionLabel={isFavorite ? 'Убрать встречу из плана' : 'Добавить встречу в план'}
+            caption={isFavorite ? 'УБРАТЬ ИЗ ПЛАНА' : 'ДОБАВИТЬ В ПЛАН'}
+          />
         </View>
 
         {headliner && topTracks.length ? (
@@ -133,44 +120,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.pageBackground,
   },
-  topBar: {
-    ...webStyle({ paddingTop: spacing.headerTop }),
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.screen,
-    paddingBottom: spacing.sm,
-  },
-  iconButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: {
     paddingHorizontal: spacing.screen,
     paddingBottom: spacing.xxl,
   },
-  header: {},
   buttonWrap: {
     marginTop: spacing.lg,
     marginBottom: spacing.xl,
     gap: spacing.sm,
-  },
-  favoriteButton: {
-    borderWidth: 1,
-    borderColor: colors.text,
-    borderRadius: radius.md,
-    paddingVertical: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 54,
-  },
-  favoriteButtonText: {
-    ...typography.button,
-    color: colors.text,
-    fontSize: 13,
-    letterSpacing: 0.4,
   },
   empty: {
     ...typography.body,

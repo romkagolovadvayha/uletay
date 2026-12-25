@@ -86,7 +86,15 @@ export function withOperationalPois(
   zones?: MapZonesGeoJson,
   pois?: MapPoisGeoJson,
 ): MapPoisGeoJson {
-  const explicit = pois?.features ?? [];
+  // A closed polygon still has an information card, but must not be reachable
+  // as a standalone pin via search or a deep link from an older cached map.
+  const restricted = new Set((zones?.features ?? [])
+    .filter(zone => zone.properties.accessRestricted)
+    .map(zone => zone.properties.id));
+  const explicit = (pois?.features ?? []).filter(({ properties }) => {
+    if (properties.sourceZoneId && restricted.has(properties.sourceZoneId)) return false;
+    return !properties.id.startsWith('zone-poi:') || !restricted.has(properties.id.slice('zone-poi:'.length));
+  });
   const explicitIds = new Set(explicit.map((feature) => feature.properties.id));
   const explicitZoneIds = new Set(
     explicit
@@ -100,6 +108,7 @@ export function withOperationalPois(
   const derived = (zones?.features ?? [])
     .filter(
       (zone) =>
+        !restricted.has(zone.properties.id) &&
         !explicitIds.has(`zone-poi:${zone.properties.id}`) &&
         !explicitZoneIds.has(zone.properties.id),
     )

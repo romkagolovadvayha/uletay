@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { LatLng, UserMapMarker, UserMapMarkerKind } from '../types/map';
 
 const STORAGE_KEY = 'uletay:user-map-markers:v1';
@@ -56,10 +56,12 @@ export function useUserMapMarkers() {
     [markers, persist],
   );
 
-  return {
-    markers: (['car', 'tent'] as const)
+  const savedMarkers = useMemo(() => (['car', 'tent'] as const)
       .map((kind) => markers[kind])
-      .filter((marker): marker is UserMapMarker => Boolean(marker)),
+      .filter((marker): marker is UserMapMarker => Boolean(marker)), [markers]);
+
+  return {
+    markers: savedMarkers,
     loaded,
     saveMarker,
     removeMarker,

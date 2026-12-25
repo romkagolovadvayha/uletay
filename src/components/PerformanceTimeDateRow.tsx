@@ -11,8 +11,8 @@ export const performanceMetaTextStyle = {
   letterSpacing: 0,
 };
 
-export function performanceTimeWeightStyle(variant: 'medium' | 'extraBold' = 'medium'): Pick<TextStyle, 'fontFamily'> {
-  return variant === 'extraBold' ? appFont('extraBold') : appFont('medium');
+export function performanceTimeWeightStyle(variant: 'medium' | 'bold' = 'medium') {
+  return appFont(variant);
 }
 
 type Props = {

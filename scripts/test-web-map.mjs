@@ -8,7 +8,7 @@ await mkdir('tmp', { recursive: true });
 await build({
   stdin: { contents: `export * from './src/components/map/map-readiness.web';
     export * from './src/components/map/map-style';
-    export * from './src/components/map/map-data.web'; export * from './src/components/map/map-glyphs.web';
+    export * from './src/components/map/map-data.web'; export * from './src/components/map/siteData';
     export * from './src/utils/map/externalRouting.web'; export * from './src/utils/map/combinedRoute';
     export * from './src/utils/map/zoneGeo'; export * from './src/utils/map/poiData';
     export * from './src/components/map/map-recovery.web';`,
@@ -43,14 +43,30 @@ assert.equal(m.zoneTargetPoint({ ...movedZone, properties: { ...movedZone.proper
   movedZone.properties.accessPoint, 'Never open a restricted area');
 const derivedPoi = m.withOperationalPois(zones).features[0];
 assert.deepEqual(m.poiCoordinate(derivedPoi, zones), { lng: 0, lat: 0 }, 'Zone and search-result routes use the same public approach');
-const offline = m.festivalMapStyle({ offline: true, glyphs: m.BUNDLED_GLYPHS_URL });
-assert.deepEqual(offline.sources, {}, 'The local plan must not wait for remote base tiles');
-assert.equal(offline.glyphs, '/map-fonts/noto-v1/{fontstack}/{range}.pbf');
-const font = '/map-fonts/noto-v1/Noto%20Sans%20Regular/1024-1279.pbf';
-assert.equal(m.bundledGlyphRequest(font).url, font);
-assert.equal(m.bundledGlyphRequest('/map-fonts/noto-v1/Noto%20Sans%20Regular/256-511.pbf').url,
-  'https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/256-511.pbf');
-
+const offline = m.festivalMapStyle();
+assert.deepEqual(offline.sources, {}, 'The editor never requests external tiles');
+assert.equal(offline.glyphs, undefined, 'No remote glyph server');
+assert.equal(m.festivalMapStyle({glyphs:'https://example.invalid/fonts'}).glyphs,undefined);
+const data=m.resolveMapData(empty,'fallback');
+const site=m.buildSiteData({zones:data.mapZones,pois:data.mapPois,paths:data.mapPaths,filter:'all'});
+assert.deepEqual(site.places.filter(p=>p.stage).map(p=>p.stage).sort(),['ren-tv','south','west']);
+assert.deepEqual(site.places.filter(p=>p.number && /^\d+$/.test(p.number)).map(p=>+p.number).sort((a,b)=>a-b),
+  Array.from({length:296},(_,i)=>i+1), 'Every ticket number has a hit target');
+assert.equal(site.places.filter(p=>p.number?.startsWith('A')).length,12);
+assert.ok(site.places.every(p=>m.onPlan([p.x,p.z])));
+assert.ok(!('lines' in site)&&!('barriers' in site),'Legacy line layers must not be sent to the 3D view');
+const fences=data.mapZones.features.filter(z=>z.properties.zoneType==='fence'&&z.properties.accessRestricted);
+assert.equal(site.places.filter(p=>p.restricted).length+fences.length,5);
+assert.equal(m.buildSiteData({zones:data.mapZones,pois:data.mapPois,filter:'medical'}).places.length,5);
+assert.equal(m.locateOnPlan({lat:0,lng:0}),null,'Offsite positions are never snapped to a place');
+const venuePath=require('./prepare-venue.cjs').prepareVenue();
+const html=await readFile(venuePath,'utf8');
+assert.ok(!/<script[^>]+src=|fetch\(|XMLHttpRequest/.test(html.split(';(()=>{').pop()));
+assert.ok(html.includes('default-src \'none\'') && html.includes('data:image/webp;base64,'));
+assert.doesNotMatch(html, /id="flat"|venue-plan-|planFile|flatOnly/);
+assert.equal(html.split('data:image/webp;base64,').length-1,1,'Only the ground belongs in the 3D payload');
+assert.ok(html.includes((await readFile('venue/ground.webp')).toString('base64')), 'Ground atlas remains embedded');
+new vm.Script(html.split('<script>')[1].split('</script>')[0]);
 const handlers = new Map(), loaded = new Set();
 let ready = 0;
 const stop = m.watchFestivalMapReady({
@@ -114,4 +130,4 @@ try {
   assert.ok(combined?.roadRouteUnavailable && combined.arrivalPoint);
   assert.ok(combined.segments.every(s => s.kind === 'internal'), 'A failed road provider preserves the valid walking route');
 } finally { globalThis.fetch = originalFetch; }
-console.log('Web map: cold fallback, authoritative CMS data, local fonts, readiness and classic worker compatibility passed.');
+console.log('Web map: cold start from local data, CMS updates, single model, local fonts, readiness and classic worker compatibility passed.');

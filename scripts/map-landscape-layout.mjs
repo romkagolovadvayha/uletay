@@ -2,7 +2,7 @@ import clipping from 'polygon-clipping';
 import { booleanPointInPolygon } from '@turf/boolean-point-in-polygon';
 import { currentCentralStreet, currentPublicRoad, currentSiteTracks, nearestOnLine } from './map-site-registration.mjs';
 
-// Placement constraints use the current MapLibre underlay and visitor paths.
+// Placement constraints use the registered road coordinates and visitor paths.
 const center = [53.624016, 56.609196], sx = 111320 * Math.cos(center[1] * Math.PI / 180);
 const xy = p => [(p[0] - center[0]) * sx, (p[1] - center[1]) * 111320];
 const lngLat = p => [Number((center[0] + p[0] / sx).toFixed(11)), Number((center[1] + p[1] / 111320).toFixed(11))];

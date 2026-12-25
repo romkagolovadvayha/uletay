@@ -13,10 +13,6 @@ import { ensureAndroidPushChannel } from './notificationChannels';
 const REMINDER_LEAD_MS = 10 * 60 * 1000;
 const NOTIFIED_STORAGE_KEY = '@uletay_favorite_notified';
 export const NOTIFICATIONS_ENABLED_KEY = '@uletay_notifications_enabled';
-export const NOTIFICATION_SUBSCRIPTION_NOTICE =
-  'Для доставки новостей идентификатор push-подписки передаётся на сервер приложения и сервисам уведомлений. ' +
-  'В веб-версии также передаётся избранное для напоминаний. На iPhone для обновления карточки на экране блокировки передаются выбранное событие и идентификатор активности. ' +
-  'Уведомления можно отключить в любой момент.';
 
 const webReminderTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -48,7 +44,10 @@ export function getReminderTriggerDate(date: string, startTime: string): Date {
 }
 
 function parseFavoriteKey(key: string): { type: FavoriteType; id: string } | null {
-  const [prefix, id] = key.split(':');
+  const separator = key.indexOf(':');
+  if (separator < 0) return null;
+  const prefix = key.slice(0, separator);
+  const id = key.slice(separator + 1);
   if (!id) {
     return null;
   }
@@ -140,43 +139,9 @@ export async function getNotificationPermissionStatus(): Promise<NotificationPer
   return 'undetermined';
 }
 
-export function startWebNotificationPermissionRequest(): Promise<NotificationPermission> | null {
-  if (Platform.OS !== 'web' || typeof window === 'undefined' || !hasWebNotificationApi()) {
-    return null;
-  }
-  if (!isSecureWebContext()) {
-    return null;
-  }
-  if (Notification.permission === 'granted') {
-    return Promise.resolve('granted');
-  }
-  if (Notification.permission === 'denied') {
-    return Promise.resolve('denied');
-  }
-  return Notification.requestPermission();
-}
-
-export async function requestNotificationPermissions(
-  webPermissionPromise?: Promise<NotificationPermission> | null,
-): Promise<boolean> {
-  if (Platform.OS === 'web') {
-    if (typeof window === 'undefined' || !isSecureWebContext()) {
-      return false;
-    }
-    if (!hasWebNotificationApi()) {
-      return true;
-    }
-    if (Notification.permission === 'granted') {
-      return true;
-    }
-    if (Notification.permission === 'denied') {
-      return false;
-    }
-    const permission = webPermissionPromise
-      ? await webPermissionPromise
-      : await Notification.requestPermission();
-    return permission === 'granted';
-  }
+export async function requestNotificationPermissions(): Promise<boolean> {
+  // Browser visitors can manage existing subscriptions, but never see a permission request.
+  if (Platform.OS === 'web') return false;
 
   const Notifications = await getNativeNotifications();
   const settings = await Notifications.getPermissionsAsync();

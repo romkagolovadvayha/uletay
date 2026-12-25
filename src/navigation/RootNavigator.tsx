@@ -6,6 +6,7 @@ import React, { Suspense } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { AdaptiveTabBar } from '../components/AdaptiveTabBar';
+import { preloadVenueDocument } from '../components/map/VenueFrame';
 import { AmbientBackground } from '../components/AmbientBackground';
 import { FavoriteBurstProvider } from '../components/FavoriteBurst';
 import { DeferredIonicons } from '../components/DeferredIonicons';
@@ -45,9 +46,11 @@ const LazyMoreMenuSheet = React.lazy(() =>
 );
 
 // Non-home screens load as separate web chunks (Metro async import splitting).
-const FestivalMapScreen = lazyScreen(() =>
-  import('../screens/FestivalMapScreen').then((m) => m.FestivalMapScreen),
-);
+const FestivalMapScreen = lazyScreen(() => {
+  // First visit only, including deep links. Start the model alongside the screen.
+  preloadVenueDocument();
+  return import('../screens/FestivalMapScreen').then((m) => m.FestivalMapScreen);
+});
 const HelpScreen = lazyScreen(() =>
   import('../screens/HelpScreen').then((m) => m.HelpScreen),
 );
@@ -162,6 +165,7 @@ function ScheduleNavigator() {
     >
       <ScheduleStack.Screen name="ScheduleMain" component={ScheduleMainScreen} />
       <ScheduleStack.Screen name="LiveDetail" component={LiveDetailScreen} />
+      <ScheduleStack.Screen name="AutographDetail" component={AutographDetailScreen} />
       <ScheduleStack.Screen name="FullSchedule" component={FullScheduleScreen} />
     </ScheduleStack.Navigator>
   );
@@ -246,6 +250,7 @@ function RootTabs() {
   return (
     <Tab.Navigator
       initialRouteName="HomeTab"
+      backBehavior="history"
       tabBar={(props) => <AdaptiveTabBar {...props} />}
       screenLayout={({children})=>Platform.OS==='web'?<WebTabScene>{children}</WebTabScene>:<NativeGlassScene>{children}</NativeGlassScene>}
       screenOptions={{
@@ -275,7 +280,7 @@ function RootTabs() {
         component={ScheduleNavigator}
         listeners={({ navigation }) => createNestedTabListeners(navigation, 'ScheduleTab')}
         options={{
-          title: 'Расписание',
+          title: 'Программа',
           tabBarIcon: ({ color, focused }) => <TabIcon name={!focused ? 'calendar-outline' : 'calendar'} color={color} />,
         }}
       />
@@ -337,7 +342,7 @@ function RootTabs() {
         component={HeadlinersNavigator}
         listeners={({ navigation }) => createNestedTabListeners(navigation, 'HeadlinersTab')}
         options={{
-          title: 'Лайн-ап',
+          title: 'Артисты',
           tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? 'people' : 'people-outline'} color={color} />,
         }}
       />
@@ -363,7 +368,7 @@ function RootTabs() {
         }
         options={{
           title: 'Ещё',
-          tabBarIcon: ({ color }) => <TabIcon name={'ellipsis-horizontal'} color={color} />,
+          tabBarIcon: ({ color }) => <TabIcon name="grid-outline" color={color} />,
           tabBarButton: isTablet ? () => null : undefined,
         }}
       />

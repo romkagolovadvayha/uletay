@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import { useFestivalActive } from '../hooks/useFestivalActive';
-import {
-  getVisibleMainTabRoutes,
-  useMainTabContentFlags,
-} from './mainTabRoutes';
+import { getVisibleMainTabRoutes, useMainTabContentFlags } from './mainTabRoutes';
 import { navigationRef } from './navigationRef';
 import { RootTabParamList } from './types';
 
-const FESTIVAL_ONLY_MORE_ROUTES = new Set(['FoodCourtMain', 'FoodCourtDetail']);
-const FESTIVAL_MORE_TABS = new Set<keyof RootTabParamList>(['Autographs']);
-const ALWAYS_AVAILABLE_HIDDEN_TABS = new Set<keyof RootTabParamList>(['HelpTab','FavoritesTab','MapTab']);
+// These routes have entry points outside the tab bar, including older push links.
+const ALWAYS_AVAILABLE_HIDDEN_TABS = new Set<keyof RootTabParamList>([
+  'HelpTab',
+  'FavoritesTab',
+  'ChatTab',
+  'Autographs',
+]);
 
 function readGuardState(): {
   currentTab: keyof RootTabParamList | undefined;
@@ -36,7 +37,6 @@ function readGuardState(): {
 }
 
 function shouldRedirect(
-  festivalActive: boolean,
   visibleTabs: ReadonlySet<keyof RootTabParamList>,
   currentTab: keyof RootTabParamList | undefined,
   moreNestedRoute: string | null,
@@ -45,21 +45,11 @@ function shouldRedirect(
     return false;
   }
 
-  const isFestivalMoreTab = festivalActive && FESTIVAL_MORE_TABS.has(currentTab);
   const isAlwaysAvailableHiddenTab = ALWAYS_AVAILABLE_HIDDEN_TABS.has(currentTab);
   const shouldLeaveTab =
-    currentTab !== 'MoreTab' &&
-    !visibleTabs.has(currentTab) &&
-    !isFestivalMoreTab &&
-    !isAlwaysAvailableHiddenTab;
+    currentTab !== 'MoreTab' && !visibleTabs.has(currentTab) && !isAlwaysAvailableHiddenTab;
 
-  const shouldLeaveMore =
-    !festivalActive &&
-    currentTab === 'MoreTab' &&
-    moreNestedRoute != null &&
-    FESTIVAL_ONLY_MORE_ROUTES.has(moreNestedRoute);
-
-  return shouldLeaveTab || shouldLeaveMore || (currentTab === 'MoreTab' && ['FestivalAbout', 'Legal'].includes(moreNestedRoute ?? ''));
+  return shouldLeaveTab || (currentTab === 'MoreTab' && moreNestedRoute === 'FestivalAbout');
 }
 
 export function FestivalNavigationGuard() {
@@ -88,10 +78,7 @@ export function FestivalNavigationGuard() {
     }
 
     const { currentTab, moreNestedRoute } = readGuardState();
-    if (
-      shouldRedirect(festivalActive, visibleTabs, currentTab, moreNestedRoute) &&
-      navigationRef.isReady()
-    ) {
+    if (shouldRedirect(visibleTabs, currentTab, moreNestedRoute) && navigationRef.isReady()) {
       navigationRef.navigate('HomeTab');
     }
   }, [festivalActive, navRevision, visibleTabs]);

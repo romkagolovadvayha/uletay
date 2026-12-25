@@ -1,4 +1,5 @@
 import { artistHref, RouteLink } from '../components/RouteLink.web';
+import { ScreenHeader } from '../components/ScreenHeader';
 import React,{useDeferredValue,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {artistWishesStore} from '../api/artistWishesStore';
 import {useArtistWishes} from '../hooks/useArtistWishes';
@@ -34,8 +35,8 @@ export function ArtistWishesScreen({navigation}:NativeStackScreenProps<MoreStack
   };
   const max=Math.max(1,...(feed?.artists.map(artist=>artist.support)||[]));const closeSearch=()=>{setSearch(false);setQuery('');setLimit(60);searchButton.current?.focus({preventScroll:true});};
   const authError=new URLSearchParams(window.location.search).has('auth');
-  return <section className="fest-screen fest-wishes" aria-label="Пожелания артистов"><div className="fest-inner">
-    <header className="fest-heading"><div><div className="fest-eyebrow">Улетай {feed?.year||data.festival.year}</div><h1>КОГО ЖДЁТЕ?</h1></div><div className="fest-tools fest-wish-tools"><button type="button" className="fest-pill" aria-pressed={onlyMine} onClick={()=>{if(!session?.user){setLogin(true);return;}setOnlyMine(!onlyMine);setLimit(60);}}>Мои{mine.size?` · ${mine.size}`:''}</button><button ref={searchButton} type="button" className="fest-icon" aria-label={search?'Закрыть поиск':'Найти артиста для голосования'} aria-expanded={search} onClick={()=>search?closeSearch():setSearch(true)}><FestivalIcon name={search?'close':'search'}/></button></div></header>
+  return <section className="fest-screen fest-wishes" aria-label="Пожелания артистов"><div className="fest-inner" style={{ paddingTop: 0 }}>
+    <ScreenHeader back inset title="Кого ждёте?"><div className="fest-tools fest-wish-tools"><button type="button" className="fest-section-tab" aria-pressed={onlyMine} onClick={()=>{if(!session?.user){setLogin(true);return;}setOnlyMine(!onlyMine);setLimit(60);}}>Мои{mine.size?` · ${mine.size}`:''}</button><button ref={searchButton} type="button" className="fest-icon" aria-label={search?'Закрыть поиск':'Найти артиста для голосования'} aria-expanded={search} onClick={()=>search?closeSearch():setSearch(true)}><FestivalIcon name={search?'close':'search'}/></button></div></ScreenHeader>
     <FestivalSearch open={search} value={query} onChange={value=>{setQuery(value);setLimit(60);}} onClose={closeSearch} placeholder="Кого хочешь услышать?"/>
     {error?<div className="fest-notice fest-error" role="alert">{error} <button type="button" className="fest-text-button" onClick={()=>void load()}>Повторить</button></div>:null}
     {authError?<p className="fest-notice" role="status">Вход через VK не завершён. Попробуй ещё раз.</p>:null}

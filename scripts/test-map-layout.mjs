@@ -52,6 +52,10 @@ for(let i=0;i<shapes.length;i++)for(let j=i+1;j<shapes.length;j++) {
 const snapshot=JSON.parse(fs.readFileSync('src/data/festivalMapSnapshot.json','utf8'));
 const expected=Object.fromEntries(['festivalMap','mapZones','mapPaths','mapPois'].map(key=>[key,data[key]]));
 assert.deepEqual(snapshot,JSON.parse(JSON.stringify(expected,(key,value)=>key.startsWith('schematic')?undefined:value)),'Offline native map matches the CMS geometry');
+const preview=JSON.parse(fs.readFileSync('public/api/data','utf8'));
+for (const [key, collection] of Object.entries(expected)) {
+  assert.deepEqual(preview[key], collection, `Static API ${key} must match the validated map`);
+}
 const stages=data.mapZones.features.filter(f=>f.properties.zoneType==='stage_area');
 assert.equal(stages.length,3);
 assert.equal(new Set(stages.map(f=>f.properties.name)).size,3);

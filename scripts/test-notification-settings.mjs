@@ -6,12 +6,12 @@ import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-function load(file, imports) {
+function load(file, imports, globals = {}) {
   const module = { exports: {} };
   const output = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true },
   }).outputText;
-  vm.runInNewContext(output, { module, exports: module.exports, console, require(name) {
+  vm.runInNewContext(output, { ...globals, module, exports: module.exports, console, require(name) {
     if (name in imports) return imports[name];
     if (name.startsWith('.')) return load(path.resolve(path.dirname(file), name + '.ts'), imports);
     throw Error('Unexpected import ' + name);
@@ -173,7 +173,6 @@ await check('corrupt launch counters start a fresh first launch', async () => {
 function optInUiScenario({ permission = 'undetermined', busy = false, feedback = null } = {}) {
   const calls = [];
   let dialog;
-  const webPermission = Promise.resolve('granted');
   const api = load(path.resolve('src/components/notification-opt-in-host.tsx'), {
     react: React,
     'react-native': {
@@ -184,29 +183,25 @@ function optInUiScenario({ permission = 'undetermined', busy = false, feedback =
     '../context/FavoritesContext': { useFavorites: () => ({ lastAddedFavorite: null, isReady: true, hideAddedToast() {} }) },
     '../context/NotificationSettingsContext': { useNotificationSettings: () => ({
       enabled: false, ready: true, permission, busy, feedback,
-      enableNotifications: async promise => {
-        assert.equal(promise, webPermission, 'The browser permission promise must reach the existing opt-in flow');
+      enableNotifications: async (...args) => {
+        assert.equal(args.length, 0);
         calls.push('enable');
         return false;
       },
     }) },
     '../theme/colors': { colors: {} },
     '../theme/typography': { typography: {} },
-    '../utils/favoriteNotifications': {
-      NOTIFICATION_SUBSCRIPTION_NOTICE: 'Push subscription disclosure',
-      startWebNotificationPermissionRequest: () => { calls.push('permission'); return webPermission; },
-    },
     '../utils/notification-opt-in': {},
     './LiquidDialog': { LiquidDialog: props => { dialog = props; return React.createElement(React.Fragment, null, props.children); } },
   });
   const markup = renderToStaticMarkup(React.createElement(api.NotificationOptInHost));
   return { calls, dialog, markup };
 }
-await check('only the Enable click starts the browser permission request, synchronously', async () => {
+await check('the native notification invitation asks only after tapping Enable', async () => {
   const s = optInUiScenario();
   assert.equal(s.calls.length, 0, 'Rendering the invitation must never request OS permission');
   s.dialog.actions[0].onPress();
-  assert.deepEqual(s.calls, ['permission', 'enable'], 'Keep the browser user gesture before any asynchronous work');
+  assert.deepEqual(s.calls, ['enable']);
   await flush();
 });
 await check('a failed permission request remains explainable and dismissible', async () => {
@@ -223,5 +218,65 @@ await check('a pending Enable action cannot request permission twice', async () 
   assert.equal(s.dialog.actions[0].disabled, true);
   s.dialog.actions[0].onPress();
   assert.equal(s.calls.length, 0);
+});
+await check('shared favorites schedule one reminder per show, preserving time in event IDs', async () => {
+  const api = load(path.resolve('src/utils/favoriteNotifications.ts'), {
+    '@react-native-async-storage/async-storage': {},
+    'react-native': { Platform: { OS: 'web' } },
+    './webNotifications': {}, './scheduleHelpers': {},
+  });
+  const event = { id: 'ren-tv-2027-07-09-18:30-artist', artist: 'Artist', startTime: '18:30', date: '2027-07-09' };
+  const favorites = ['artist:artist', 'perf:' + event.id];
+  const reminders = api.getFavoriteEventsForReminders(favorites, { schedule: [event], autographs: [event] });
+  assert.equal(reminders.length, 1);
+  assert.equal(reminders[0].notificationId, 'fav-performance-' + event.id);
+});
+await check('web visitors never enter the system permission flow', async () => {
+  const api = load(path.resolve('src/utils/favoriteNotifications.ts'), {
+    '@react-native-async-storage/async-storage': {},
+    'react-native': { Platform: { OS: 'web' } },
+    './webNotifications': {}, './scheduleHelpers': {},
+  });
+  assert.equal(await api.requestNotificationPermissions(), false);
+  assert.doesNotMatch(fs.readFileSync('src/utils/favoriteNotifications.ts','utf8'), /Notification\.requestPermission\s*\(/);
+});
+await check('favorite updates after a browser permission reset do not try resubscribing', async () => {
+  for (const permission of ['default', 'denied']) {
+    const api = load(path.resolve('src/utils/remotePushNotifications.ts'), {
+      '@react-native-async-storage/async-storage': {},
+      'expo-constants': {}, 'expo-notifications': {},
+      'react-native': { Platform: { OS: 'web' } },
+      '../api/apiFetch': { apiFetch: () => assert.fail('unexpected web push registration') },
+      './notificationChannels': {}, './rustorePushNotifications': {},
+    }, { Notification: { permission }, window: { PushManager: {} }, navigator: { serviceWorker: {} } });
+    await api.syncRemotePushSubscription();
+    await api.syncWebPushFavorites(['show:1']);
+  }
+});
+await check('the browser offers platform stores and preserves unsubscribe for existing users', async () => {
+  let enabled = false, disabled = false;
+  const stores = ['App Store', 'Google Play', 'RuStore'].map(name=>({name, href:'https://example.org/'+encodeURIComponent(name),image:'/'+name+'.svg'}));
+  const card = load(path.resolve('src/components/FavoriteNotificationsCard.web.tsx'), {
+    react: React,
+    '../constants/appDownload': { APP_STORES: stores },
+    '../context/NotificationSettingsContext': { useNotificationSettings: ()=>({
+      enabled, disableNotifications: ()=>{disabled=true;},
+    }) },
+    '../utils/webAnalytics': { trackWebEvent(){} },
+    './FestivalIcon.web': { FestivalIcon: ()=>null },
+  });
+  const names = (userAgent,platform='',maxTouchPoints=0)=>[...card.storesForDevice({userAgent,platform,maxTouchPoints})].map(s=>s.name);
+  assert.deepEqual(names('Android'), ['Google Play','RuStore']);
+  assert.deepEqual(names('iPhone'), ['App Store']);
+  assert.deepEqual(names('Safari', 'MacIntel', 5), ['App Store']);
+  assert.deepEqual(names('Windows'), ['App Store','Google Play','RuStore']);
+  const markup = renderToStaticMarkup(React.createElement(card.FavoriteNotificationsCard));
+  assert.equal((markup.match(/<a /g)||[]).length, 3);
+  assert.doesNotMatch(markup,/Включить|push-подписки/);
+  enabled = true;
+  const current = card.FavoriteNotificationsCard();
+  assert.match(renderToStaticMarkup(current),/Отключить/);
+  current.props.children.find(child=>child?.type==='button').props.onClick();
+  assert.equal(disabled,true);
 });
 if (failures.length) process.exitCode = 1;

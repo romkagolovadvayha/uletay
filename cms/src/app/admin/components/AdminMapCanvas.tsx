@@ -1,12 +1,24 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { LocateFixed, Map as MapIcon } from 'lucide-react';
 import type { GeoJSONSource, Map as WebMap, Marker } from 'maplibre-gl';
 import {
-  loadMapLibre, festivalMapStyle, MAP_MAX_ZOOM, MAP_MIN_ZOOM,
-  buildPaths, buildPlaceLabels, buildPlaceScene, buildRoutes, buildSceneImages,
-  buildSiteGround, collection, sceneLayers, syncWebMapScene,
-  type AppliedScene, type RouteSegment,
+  loadMapLibre,
+  festivalMapStyle,
+  MAP_MAX_ZOOM,
+  MAP_MIN_ZOOM,
+  buildPaths,
+  buildPlaceLabels,
+  buildPlaceScene,
+  buildRoutes,
+  buildSceneImages,
+  buildSiteGround,
+  collection,
+  sceneLayers,
+  syncWebMapScene,
+  type AppliedScene,
+  type RouteSegment,
 } from '../../../../../src/components/map/editor';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { selectionFeature, type Coordinate, type MapSelection } from '@/lib/admin-map-model';
@@ -50,7 +62,7 @@ type Props = {
   className?: string;
 };
 
-/** The CMS and visitor app use the very same scene, lettering and vector style. */
+/** Editable source geometry. The visitor preview has its own terrain renderer. */
 export function AdminMapCanvas({
   config,
   zones = emptyZones,
@@ -107,13 +119,18 @@ export function AdminMapCanvas({
           minZoom: MAP_MIN_ZOOM,
           maxZoom: MAP_MAX_ZOOM,
           maxPitch: 55,
+          renderWorldCopies: false,
           attributionControl: false,
           canvasContextAttributes: { antialias: false },
           maxTileCacheSize: 64,
         });
         mapRef.current = map;
         map.addControl(new api.NavigationControl(), 'top-right');
-        const attribution = new api.AttributionControl({ compact: true });
+        const attribution = new api.AttributionControl({
+          compact: true,
+          customAttribution:
+            '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>',
+        });
         map.addControl(attribution, 'bottom-left');
         const attributionElement = container.current.querySelector('.maplibregl-ctrl-attrib');
         attributionElement?.classList.add('maplibregl-compact');
@@ -125,7 +142,9 @@ export function AdminMapCanvas({
         });
         map.on('zoomend', () => setZoom(map.getZoom()));
         map.on('webglcontextlost', () =>
-          setError('Графический контекст потерян. Перезапустите карту — изменения сохранятся в редакторе.'),
+          setError(
+            'Графический контекст потерян. Перезапустите карту — изменения сохранятся в редакторе.',
+          ),
         );
         map.on('click', (event) => {
           if (previewRef.current) return;
@@ -145,8 +164,13 @@ export function AdminMapCanvas({
             { layers: ids },
           );
           // Small objects win over camping grounds; markers and lines remain easy to target.
-          const hit = hits.sort((a, b) => Number(b.properties.priority) - Number(a.properties.priority))[0];
-          clickRef.current?.(coordinate, hit ? { kind: hit.properties.kind, id: hit.properties.id } : null);
+          const hit = hits.sort(
+            (a, b) => Number(b.properties.priority) - Number(a.properties.priority),
+          )[0];
+          clickRef.current?.(
+            coordinate,
+            hit ? { kind: hit.properties.kind, id: hit.properties.id } : null,
+          );
         });
         resize = new ResizeObserver(() => {
           if (container.current?.clientWidth) map.resize();
@@ -154,7 +178,8 @@ export function AdminMapCanvas({
         resize.observe(container.current);
       })
       .catch(() => {
-        if (!disposed) setError('Не удалось запустить карту. Проверьте соединение и повторите загрузку.');
+        if (!disposed)
+          setError('Не удалось запустить карту. Проверьте соединение и повторите загрузку.');
       });
     return () => {
       disposed = true;
@@ -190,21 +215,23 @@ export function AdminMapCanvas({
     if (!ready || !map) return;
     syncWebMapScene(map, scene, applied.current);
     const data = collection([
-      ...zones.features.filter(f => helpers || f.properties.zoneType !== 'fence').flatMap((f) =>
-        [f.geometry, ...(f.properties.geometryParts ?? [])].map((geometry) => ({
-          type: 'Feature' as const,
-          geometry,
-          properties: {
-            id: f.properties.id,
-            kind: 'zone',
-            priority: f.properties.parentZoneId
-              ? 4
-              : ['camping', 'parking', 'autocamp', 'comfort'].includes(f.properties.zoneType)
-                ? 0
-                : 3,
-          },
-        })),
-      ),
+      ...zones.features
+        .filter((f) => helpers || f.properties.zoneType !== 'fence')
+        .flatMap((f) =>
+          [f.geometry, ...(f.properties.geometryParts ?? [])].map((geometry) => ({
+            type: 'Feature' as const,
+            geometry,
+            properties: {
+              id: f.properties.id,
+              kind: 'zone',
+              priority: f.properties.parentZoneId
+                ? 4
+                : ['camping', 'parking', 'autocamp', 'comfort'].includes(f.properties.zoneType)
+                  ? 0
+                  : 3,
+            },
+          })),
+        ),
       ...paths.features
         .filter((f) => helpers || (!f.properties.routingOnly && !f.properties.closed))
         .map((f) => ({ ...f, properties: { ...f.properties, kind: 'path', priority: 5 } })),
@@ -291,7 +318,15 @@ export function AdminMapCanvas({
         source: 'editor-guides',
         filter: ['!=', ['geometry-type'], 'Point'],
         paint: {
-          'line-color': ['match', ['get', 'kind'], 'helper', '#8653af', 'restricted', '#cd3f32', '#007c8b'],
+          'line-color': [
+            'match',
+            ['get', 'kind'],
+            'helper',
+            '#8653af',
+            'restricted',
+            '#cd3f32',
+            '#007c8b',
+          ],
           'line-width': 3,
           'line-dasharray': [2, 2],
         },
@@ -322,7 +357,9 @@ export function AdminMapCanvas({
       element.title = handle.title;
       element.setAttribute('aria-label', handle.title);
       element.addEventListener('click', (e) => e.stopPropagation());
-      const marker = new api.Marker({ element, draggable: true }).setLngLat(handle.coordinate).addTo(map);
+      const marker = new api.Marker({ element, draggable: true })
+        .setLngLat(handle.coordinate)
+        .addTo(map);
       marker.on('drag', () => {
         const c = marker.getLngLat();
         handle.onMove?.([c.lng, c.lat]);
@@ -377,7 +414,8 @@ export function AdminMapCanvas({
 
   useEffect(() => {
     if (ready && focus) {
-      if (focus.bounds) mapRef.current?.fitBounds(focus.bounds, { padding: 65, maxZoom: 19, duration: 600 });
+      if (focus.bounds)
+        mapRef.current?.fitBounds(focus.bounds, { padding: 65, maxZoom: 19, duration: 600 });
       else mapRef.current?.flyTo({ center: focus.coordinates, zoom: 18.8, duration: 600 });
     }
   }, [ready, focus]);
@@ -396,16 +434,18 @@ export function AdminMapCanvas({
   useEffect(() => {
     if (ready) {
       mapRef.current?.easeTo({ pitch: preview ? 36 : 0, bearing: 0, duration: 400 });
-      mapRef.current?.doubleClickZoom[drawing ? 'disable' : 'enable']();
-      if (mapRef.current) mapRef.current.getCanvas().style.cursor = drawing ? 'crosshair' : '';
+      const editing = drawing && !preview;
+      mapRef.current?.doubleClickZoom[editing ? 'disable' : 'enable']();
+      if (mapRef.current) mapRef.current.getCanvas().style.cursor = editing ? 'crosshair' : '';
     }
   }, [ready, preview, drawing]);
 
   return (
     <div className={`admin-map-frame ${className}`} data-map-engine="maplibre">
-      <div ref={container} className="admin-map-surface" aria-label="Карта фестиваля MapLibre" />
+      <div ref={container} className="admin-map-surface" aria-label="Схема фестиваля" />
       {!ready && !error && (
         <div className="admin-map-loading" role="status">
+          <MapIcon size={25} aria-hidden />
           Загружаем карту фестиваля…
         </div>
       )}
@@ -444,7 +484,7 @@ export function AdminMapCanvas({
             });
         }}
       >
-        Весь фестиваль
+        <LocateFixed size={16} aria-hidden /> Весь фестиваль
       </button>
     </div>
   );

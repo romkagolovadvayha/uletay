@@ -1,8 +1,10 @@
 import { NavigatorScreenParams } from '@react-navigation/native';
 import { StageId } from '../types';
+import type { MapPoiCategory } from '../types/map';
 
 export type ScheduleStackParamList = {
-  ScheduleMain: undefined;
+  ScheduleMain: { view?: 'schedule' | 'autographs' | 'plan' | 'now'; compare?: string } | undefined;
+  AutographDetail: { sessionId: string };
   LiveDetail: { performanceId: string };
   FullSchedule: { stageId?: StageId } | undefined;
 };
@@ -34,9 +36,17 @@ export type HeadlinersStackParamList = {
 };
 
 export type RootTabParamList = {
-  HomeTab: undefined;
+  HomeTab: { notifications?: boolean } | undefined;
   ChatTab: undefined;
-  MapTab: { poiId?: string; routeTo?: boolean } | undefined;
+  MapTab: {
+    poiId?: string;
+    routeTo?: boolean;
+    originPoiId?: string;
+    directions?: boolean;
+    category?: MapPoiCategory;
+    meet?: string;
+    at?: string;
+  } | undefined;
   HelpTab: undefined;
   ScheduleTab: NavigatorScreenParams<ScheduleStackParamList>;
   Autographs: NavigatorScreenParams<AutographStackParamList>;

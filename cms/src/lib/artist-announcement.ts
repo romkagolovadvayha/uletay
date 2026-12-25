@@ -37,6 +37,10 @@ export async function saveArtistAndAnnounce(
   if (previouslyParticipating) return {
     status: 'already', message: `Артист уже в лайн-апе ${year}. Повторное уведомление не отправлено.`,
   };
+  if (process.env.ADMIN_PREVIEW === '1') return {
+    status: 'warning',
+    message: 'Артист добавлен в состав. В режиме предпросмотра отправка уведомлений отключена.',
+  };
   try {
     const result = await dependencies.broadcast(payload, adminId);
     const accepted = result.nativeAccepted + result.webSent;
