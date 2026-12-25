@@ -3,7 +3,7 @@ import vm from 'node:vm';
 
 // Real venue script, no graphics adapter. Keep window and document events
 // distinct because react-native-webview uses different targets on iOS and Android.
-export function createVenueTestHost(html, { width = 390, height = 686, platform = 'android', webgl = true, onMessage } = {}) {
+export function createVenueTestHost(html, { width = 390, height = 686, platform = 'android', webgl = true, onMessage, clock = Date } = {}) {
   let script = html.split('<script>')[1].split('</script>')[0];
   // Leave Three's meshes, cameras, transforms and visibility logic intact.
   // Only the last step, drawing to a GPU context, is simulated.
@@ -47,7 +47,7 @@ export function createVenueTestHost(html, { width = 390, height = 686, platform 
   let tick;
   const reducedMotion = { matches: true };
   const host = {
-    TestRenderer, atob, performance, innerWidth: width, innerHeight: height, devicePixelRatio: 2, matchMedia: () => reducedMotion,
+    TestRenderer, Date: clock, atob, performance, innerWidth: width, innerHeight: height, devicePixelRatio: 2, matchMedia: () => reducedMotion,
     Image: class { async decode() { assert.ok(this.src.startsWith('data:image/webp;base64,')); } },
     document: {
       getElementById: id => nodes[id], createElement: element, createElementNS: element,

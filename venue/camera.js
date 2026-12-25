@@ -4,7 +4,7 @@ const T=window.THREE, $=id=>document.getElementById(id);
 const field=$('field'), paths=$('paths'), pins=$('labels'), north=$('north');
 const scene=new T.Scene(), perspective=new T.PerspectiveCamera(48,1,.15,5900);
 const overhead=new T.OrthographicCamera(-1,1,1,-1,.1,4600);
-const vector=new T.Vector3(), sun=new T.DirectionalLight(), ambient=new T.HemisphereLight();
+const vector=new T.Vector3();
 const fov=2*Math.tan(24*PI/180), wrap=a=>Math.atan2(sin(a),cos(a));
 let w=1,h=1,dpr=1,renderDpr=0,active=perspective,renderer,model,plane=false;
 let state={},site={places:[],filter:'all'},cameraIntent={type:'home'};
@@ -22,7 +22,7 @@ function usable() {
   const right=state.sidePanel?w*.48:0;
   return {top,bottom,width:w-right,height:Math.max(94,h-top-bottom),ox:-right/2,oy:(top-bottom)/2};
 }
-let tabActive=true,lightTimer;
+let tabActive=true;
 const visibleScene=()=>tabActive&&!document.hidden;
 function requestDraw(){
   if(ready&&!raf&&(!reported||visibleScene())) raf=requestAnimationFrame(draw);
@@ -195,7 +195,6 @@ function tintMap(filter){
 }
 function failScene(){
   ready=false;
-  clearInterval(lightTimer);
   cancelAnimationFrame(raf);raf=0;
   renderer?.dispose();
   emit('error');
@@ -241,37 +240,23 @@ function vSmall(){return usable().height<265 || !!state.routes?.length;}
 // Render the first frame even when the host has just switched tabs, so
 // the WebView handshake can complete. Subsequent work waits for visibility.
 function syncActivity(){
-  clearInterval(lightTimer);
-  if(!visibleScene()){
-    if(!scene.fog)lighting();
-    resetGestures();
-    if(reported){cancelAnimationFrame(raf);raf=0;}
+  if(visibleScene()){
+    requestDraw();
     return;
   }
-  lighting();
-  lightTimer=setInterval(lighting,300000);
-}
-function lighting(){
-  const hour=(new Date().getUTCHours()+4)%24, night=hour>=22||hour<5;
-  scene.background=new T.Color(night?0x303c63:0xd1e4ed);
-  scene.fog=new T.FogExp2(night?0x334261:0xd6e7eb,.0004);
-  sun.color.set(night?0xdaddff:0xffefdc);sun.intensity=night?.83:2.17;
-  ambient.color.set(night?0xc7d8ff:0xf8fbff);
-  ambient.groundColor.set(night?0x8a91b5:0xa3a6ae);ambient.intensity=night?1.01:1.62;
-  for(const lamp of scene.children)if(lamp.isPointLight)lamp.visible=night;
-  requestDraw();
+  resetGestures();
+  if(reported){cancelAnimationFrame(raf);raf=0;}
 }
 async function loadImage(url){
   const img=new Image();img.src=url;await img.decode();return img;
 }
 async function start(){
-  sun.position.set(-315,500,219);scene.add(sun,ambient);
-  for(const s of stages) {
-    const lamp=new T.PointLight(s.color,580,45);
-    lamp.userData.stageName=s.name;
-    lamp.position.set(s.x+sin(s.a)*5,height(s.x,s.z)+8,s.z+cos(s.a)*5);
-    scene.add(lamp);
-  }
+  // Keep the same daylight in both views, including overnight performances.
+  scene.background=new T.Color(0xd1e4ed);
+  scene.fog=new T.FogExp2(0xd6e7eb,.0004);
+  const sun=new T.DirectionalLight(0xffefdc,2.17);
+  sun.position.set(-315,500,219);
+  scene.add(sun,new T.HemisphereLight(0xf8fbff,0xa3a6ae,1.62));
   try{
     // Decode the atlas while the graphics context is being created.
     const decoding=loadImage(atlasUrl).catch(()=>null);

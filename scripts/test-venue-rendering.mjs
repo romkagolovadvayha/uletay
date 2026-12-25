@@ -10,13 +10,28 @@ const html=readFileSync(require('./prepare-venue.cjs').prepareVenue(),'utf8');
 const unavailable=createVenueTestHost(html,{webgl:false});
 await unavailable.ready;
 assert.deepEqual(unavailable.events.map(e=>e.type),['error']);
-const host=createVenueTestHost(html);
+// The festival can run past midnight. Its map must keep the same daylight
+// on a cold start and after the app returns to the foreground.
+let time = '2027-07-10T00:30:00+04:00';
+class VenueClock extends Date {
+  constructor() { super(time); }
+  static now() { return Date.parse(time); }
+}
+const host=createVenueTestHost(html,{clock:VenueClock});
 const {nodes,events,commands,visible,cmd,draw,resize,ready,badges}=host;
 await ready;
 assert.deepEqual(events.map(e=>e.type),['ready']);
 cmd({type:'site',data:site('all')});
 cmd({type:'state',data:{top:116,bottom:175,mode:'3d'}});
 draw();
+function assertDaylight() {
+  assert.equal(host.scene.background.getHex(),0xd1e4ed);
+  assert.equal(host.scene.fog.color.getHex(),0xd6e7eb);
+  assert.equal(host.scene.children.find(m=>m.isDirectionalLight).intensity,2.17);
+  assert.equal(host.scene.children.find(m=>m.isHemisphereLight).intensity,1.62);
+  assert.ok(!host.scene.children.some(m=>m.isPointLight && m.visible));
+}
+assertDaylight();
 assert.ok(!nodes.field.hidden);
 assert.equal(events.at(-1).type,'drawn');
 assert.ok(visible().some(n=>n['aria-label']==='Сцена РЕН ТВ'));
@@ -85,7 +100,9 @@ const beforePause=host.frames;
 cmd({type:'activity',active:false});
 cmd({type:'focus',x:481.83,z:371.43,zoom:20});draw();
 assert.equal(host.frames,beforePause,'Hidden venue rendered a frame');
+time='2027-07-10T12:00:00+04:00';
 cmd({type:'activity',active:true});draw();
+assertDaylight();
 assert.equal(host.frames,beforePause+1);
 assert.deepEqual(frameCost(),detailCost);
 cmd({type:'state',data:{top:116,bottom:175,mode:'3d'}});

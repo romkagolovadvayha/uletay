@@ -63,14 +63,6 @@ function positionModel(entry,p){
   mesh.boundingSphere=null;
   mesh.boundingBox=null;
  }
- if(entry.category==='stage'){
-  const lamp=scene.children.find(m=>m.userData.stageName===entry.name);
-  if(lamp){
-   const s=stages.find(t=>t.name===entry.name);
-   lamp.position.set(x+sin(s.a)*5,y+8,z+cos(s.a)*5).applyMatrix4(transform);
-   lamp.intensity=p.hidden?0:580;
-  }
- }
 }
 function receiveObjects(data){
  if(!data||typeof data!=='object'||Array.isArray(data))return;
